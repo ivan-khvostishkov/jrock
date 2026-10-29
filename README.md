@@ -5891,12 +5891,28 @@ md5sum jrock.jar
 java -jar jrock.jar
 ```
 
+**The tests check it, and stub nothing.** They live in **`tests/`** on JUnit 5, and most are
+GUI tests: [AssertJ-Swing](https://github.com/assertj/assertj-swing) starts the real
+application with `JRock.main(...)` and works its window, pressing the real buttons and waiting
+on what JRock logs. They never move the mouse or type on the keyboard — the operating system
+delivers both to whichever window it believes is focused, which on a headless runner need not
+be JRock's. Each runs in a throwaway folder, so the key file is the empty one JRock creates and
+the startup model-list fetch is skipped for want of a key; **no test contacts AWS**, and nothing
+is read from the environment, so your own key cannot be picked up by one. Ghostscript and
+xpdf's `pdftohtml` are wanted by two of them, converting a real document rather than pretending
+to. CI runs the lot on every push under `xvfb` on JDK 11, the minimum JRock supports:
+
+```sh
+cd tests/
+mvn test
+```
+
 Build hashes, the same from all three runners — straight out of CI, which is the only place
 these numbers can honestly come from:
 
 ```
-1145c81a320fa1e4154c7e6c22cec501bf52886c020a77b0a6952788a440e96b  jrock.jar
-d3874558a6939e6cd8616c511ab0d2eb  jrock.jar
+f4c818536932df33465d99b36cced9f381052b29309a5a85226c726c64ec822c  jrock.jar
+16e34aaa82694f36ea410607e73be105  jrock.jar
 ```
 
 Or, if you want to modify the source and run it in place (no build step):
@@ -5904,32 +5920,3 @@ Or, if you want to modify the source and run it in place (no build step):
 ```sh
 java JRock.java
 ```
-
-**The tests, and what they do not stub.** They live in **`tests/`**, run on **JUnit 5**, and
-most of them are GUI tests: [AssertJ-Swing](https://github.com/assertj/assertj-swing) starts the
-real application with `JRock.main(...)` and then works its window — presses the real buttons,
-picks the real filters, sets text in the real fields and waits on what JRock logs. What they
-never do is move the mouse or type on the keyboard: both are delivered by the operating system
-to whichever window it believes is focused, and on a headless runner that need not be JRock's.
-
-Nothing is stubbed and no credentials are needed. Every test runs in a throwaway working
-directory, so its `__JRock/bedrock-key.txt` is the empty one JRock creates and the startup
-model-list fetch is skipped for want of a key; your own key cannot be picked up, because nothing
-is read from the environment. **No test contacts AWS** — of the two that set a key at all, one
-points the endpoint at a host that does not resolve and the other at a server of its own on
-`127.0.0.1`. Two real programs are wanted: **Ghostscript** for the PDF merge and **xpdf's
-`pdftohtml`/`pdftotext`** for the PDF text, both converting a real document rather than
-pretending to, and each test saying so as its failure message when its program is missing.
-
-One class per concern, each with a javadoc saying what it proves. A roll-call here would be a
-second copy to keep in step with the first and would go stale the day somebody adds a test, so
-the classes are the list:
-
-```sh
-cd tests/
-mvn test
-```
-
-`JRock.java` is compiled **in place** from the repository root — the root keeps its single Java
-file and nothing is copied; Maven writes to `tests/target/`, which is git-ignored. CI runs it on
-every push (`.github/workflows/tests.yml`) under `xvfb`, on JDK 11, the minimum JRock supports.
