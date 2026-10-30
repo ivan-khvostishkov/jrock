@@ -3078,6 +3078,11 @@ It starts JRock and takes it as an automation, like the timer, and opens a small
 - **Round to**: *Don't*, or 2–6 digits. Only the line sent to other agents is rounded; the
   fields keep every digit.
 - **Refresh GPS every**: *Don't*, 5 or 30 min.
+- **"Other agents get, for `#here`:" can be selected and copied.** It is the one string in the
+  window somebody else's agent is about to be handed, which makes it the one a person wants in
+  their hand too - to paste into a prompt by way of trying it, into a terminal, into a bug
+  report. Select it and **Ctrl+C**. It is not editable, because typing there would look like it
+  changed what `#here` answers and it would not.
 - **Looking things up on openstreetmap.org goes through the agent's own JRock.** For example,
   to name the place at some coordinates:
   1. `jrock-prompt-gps-to-place-url.txt` asks the model for a web address on openstreetmap.org.
@@ -3125,6 +3130,13 @@ the weather itself: the agent that asked does that.
 ![The weather agent: the lines it was asked for, the addresses it answered with, and a field to try one by hand](images/macos-15-the-weather-agent.png)
 
 *It answers with an address and fetches nothing: the agent that asked does that.*
+
+**The addresses it answered with can be copied.** Each row of that list is a location line and
+the address the model wrote for it, and the address is the evidence: paste it into a browser to
+see what was really asked for, into `curl`, into a bug report when the weather comes back wrong.
+**Ctrl+C** copies the address of the selected row; a right-click offers the address on its own or
+the whole line, the first being what goes into a browser and the second what goes into a report,
+where which location produced it is the question.
 
 ```mermaid
 sequenceDiagram
