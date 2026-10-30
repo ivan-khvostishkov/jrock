@@ -390,6 +390,7 @@ public final class JRockWeather {
         served = new javax.swing.DefaultListModel<>();
         javax.swing.JList<String> list = new javax.swing.JList<>(served);
         list.setFont(small);
+        copyable(list);
         javax.swing.JScrollPane scroll = new javax.swing.JScrollPane(list);
         scroll.setPreferredSize(new java.awt.Dimension(460, 180));
 
@@ -431,6 +432,68 @@ public final class JRockWeather {
         // handed the focus out on activation.
         window.getRootPane().setFocusable(true);
         later(() -> window.getRootPane().requestFocusInWindow());
+    }
+
+    /**
+     * Makes the answered-addresses list copyable: Ctrl+C, and a right-click or long-press
+     * menu with the two things worth copying.
+     *
+     * <p>WHY. Every row here is "a location line -> the address this agent answered with",
+     * and that address is the thing somebody wants in their hand: to paste into a browser
+     * and see what the model actually asked for, into curl, into a bug report when the
+     * weather comes back wrong. A JList lets a row be SELECTED and offers no way to get it
+     * out - no copy binding, no menu - so the one piece of evidence this window holds was
+     * on screen and unreachable.
+     *
+     * <p>TWO ITEMS, because the row has two halves and only one of them is ever pasted
+     * anywhere: the address on its own is what goes into a browser, and the whole row is
+     * what goes into a report, where the question is which location produced it.
+     */
+    private static void copyable(javax.swing.JList<String> list) {
+        javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
+        javax.swing.JMenuItem copyUrl = new javax.swing.JMenuItem("Copy the address");
+        javax.swing.JMenuItem copyRow = new javax.swing.JMenuItem("Copy the whole line");
+        copyUrl.addActionListener(e -> toClipboard(addressOf(list.getSelectedValue())));
+        copyRow.addActionListener(e -> toClipboard(list.getSelectedValue()));
+        menu.add(copyUrl);
+        menu.add(copyRow);
+        list.setComponentPopupMenu(menu);
+        // A right-click selects the row it is over before the menu opens, so the items
+        // act on what was clicked rather than on whatever was selected beforehand.
+        list.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mousePressed(java.awt.event.MouseEvent e) {
+                int row = list.locationToIndex(e.getPoint());
+                if (row >= 0 && e.isPopupTrigger()) list.setSelectedIndex(row);
+            }
+            @Override public void mouseReleased(java.awt.event.MouseEvent e) {
+                mousePressed(e);
+            }
+        });
+        // Ctrl+C copies the address, that being the half of the row anybody reaches for.
+        list.getInputMap(javax.swing.JComponent.WHEN_FOCUSED).put(
+                javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_C,
+                        java.awt.event.InputEvent.CTRL_DOWN_MASK), "copy-address");
+        list.getActionMap().put("copy-address", new javax.swing.AbstractAction() {
+            @Override public void actionPerformed(java.awt.event.ActionEvent e) {
+                toClipboard(addressOf(list.getSelectedValue()));
+            }
+        });
+        list.setToolTipText("The address this agent answered with. Ctrl+C copies it; "
+                + "right-click for the whole line.");
+    }
+
+    /** The address half of a "location   ->   address" row, or the row if it has none. */
+    private static String addressOf(String row) {
+        if (row == null) return null;
+        int arrow = row.indexOf("->");
+        return arrow < 0 ? row.trim() : row.substring(arrow + 2).trim();
+    }
+
+    private static void toClipboard(String text) {
+        if (text == null || text.isEmpty() || "(none)".equals(text)) return;
+        java.awt.Toolkit.getDefaultToolkit().getSystemClipboard()
+                .setContents(new java.awt.datatransfer.StringSelection(text), null);
+        say("Copied: " + text);
     }
 
     // The status line, wrapped rather than widening the window for a long message.

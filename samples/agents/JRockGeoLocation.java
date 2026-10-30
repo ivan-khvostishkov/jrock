@@ -270,7 +270,7 @@ public final class JRockGeoLocation {
     private static volatile int savedRoundTo = -1;
     private static javax.swing.JComboBox<String> refresh;
     private static javax.swing.JButton locateButton;
-    private static javax.swing.JLabel preview;
+    private static javax.swing.JTextArea preview;
     private static javax.swing.JTextArea status;
     private static javax.swing.JLabel listening;
     private static javax.swing.Timer refreshTimer;
@@ -769,8 +769,32 @@ public final class JRockGeoLocation {
         previewTitle.setFont(small);
         previewTitle.setForeground(MUTED);
         previewTitle.setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 0, 2, 4));
-        preview = new javax.swing.JLabel(" ");
+        // A READ-ONLY FIELD AND NOT A LABEL, so the line can be selected and copied.
+        // This is the one string in the window somebody else's agent is going to be
+        // handed, which makes it the one string a person wants in their hand too: to
+        // paste into a prompt by way of trying it, into a terminal, into a bug report.
+        // A label cannot be selected at all, so the value was readable and unreachable.
+        //
+        // Dressed as the label it replaces - no border, no background, the same font -
+        // because it is still a thing to read rather than a thing to fill in. Not
+        // editable: typing here would look like it changed what #here answers, and it
+        // would not. Ctrl+C needs no binding; a text component brings its own.
+        preview = new javax.swing.JTextArea(1, 1);
         preview.setFont(base.deriveFont(java.awt.Font.PLAIN, 14f));
+        preview.setEditable(false);
+        preview.setOpaque(false);
+        preview.setBorder(null);
+        preview.setLineWrap(true);
+        preview.setWrapStyleWord(false);
+        // FOCUSABLE, unlike the status area below it, and that is the whole change: this
+        // is the one string in the window another agent is going to be handed, which
+        // makes it the one a person wants in their hand too - to paste into a prompt by
+        // way of trying it, into a terminal, into a bug report. A label cannot be
+        // selected at all, so the value was readable and out of reach.
+        preview.setFocusable(true);
+        preview.setToolTipText("What #here hands another agent: select it and Ctrl+C to "
+                + "copy. Not editable - typing here would look like it changed the "
+                + "answer, and it would not.");
         // A WRAPPING TEXT AREA AND NOT A LABEL. A label wraps only where its HTML names a
         // width in CSS pixels, and Swing scales those by the display: "width:320px" asked
         // for 417 device pixels on a 130% screen, in a window with 451 to give, so the line
