@@ -157,7 +157,10 @@ class JRockIncludeCopyTest extends JRockGuiFixture {
      * words every time, so a second include can only be waited for on something the
      * first one did not already write.
      */
-    private void includeWithCopies(final boolean copies, Path file, String until) {
+    private void includeWithCopies(final boolean copies, Path file, String until)
+            throws Exception {
+        // No reference line, so the token is the prompt's first line.
+        field("includeMarkdownRefs").set(null, false);
         chooseInTheIncludeDialog(IMAGE_FILTER, copies, file);
         awaitLogLine(until, INCLUDE_TIMEOUT_SECONDS);
     }

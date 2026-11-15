@@ -236,6 +236,7 @@ cleanly.
 |---|---|---|
 | **[Ghostscript](https://ghostscript.com/releases/gsdnld.html)** | a PDF included as **page images** ([PDF conversion](#pdf-conversion-ghostscript) §14), **[merging PDFs](#merging-pdfs-ghostscript) §15**, **[merging duplex scans](#merging-duplex-scans-ghostscript) §15** | the PDF filter and both merges say so and stop; everything else works |
 | **[xpdf](https://www.xpdfreader.com/download.html)** (`pdftohtml`, `pdftotext`) | a PDF included **as HTML with its pictures**, or **as text** ([PDF as HTML or text](#pdf-as-html-or-text-xpdf) §14) | those two include modes say so; page images are unaffected |
+| **[ffmpeg](https://ffmpeg.org/download.html)** | an **MP4 video** included as frame images ([Ctrl+I](#multimodal-includes-ctrli) §13) | the MP4 include says so; everything else works |
 | **`sqlite3`** | the **Thunderbird agent** only, which reads the mail and calendar index ([the Thunderbird agent](#a-fifth-agent-thunderbird-your-calendar-and-your-mail-jrockthunderbirdjava) §23) | that one agent says so |
 
 Everything else is in-process on the bare JDK: RTF, DOCX and XLSX in **and** out, image sizing,
@@ -1210,8 +1211,9 @@ from inside the running application, and different for every way of launching it
 | `operator$` | your name on your header lines, and in the clock | not set, and nothing is sent |
 | `history$` / `history-limit$` | the **History** tick, and how many requests back | `false`, and unlimited |
 | `include-pdf-as$` / `include-rtf-as$` | which [conversion](#multimodal-includes-ctrli) §13 an include uses | page images, and Markdown |
+| `include-mp4-frames$` / `include-mp4-audio$` | how many frames an MP4 is included as, and whether each brings 10 s of its sound | `5`, and `true` |
 | `include-processed-copies$` | copy each picked file into `includes/` | `true` |
-| `include-markdown-references$` | write a `![...](name)` above an include | `false` |
+| `include-markdown-references$` | write a `![...](name)` above an include | `true` |
 | `include-missing-stops-send$` | refuse a send whose include has gone | `true` |
 | `local-prompt-cache$` | [answer from `messages/`](#local-prompt-cache) §08 | `true` |
 | `open-export$` | open an exported DOCX or RTF in the default program | `true` |
@@ -1320,7 +1322,7 @@ inside `__JRock/` either - that is the folder being packed. A target directory t
 directory, and [a folder may hold only one of the two
 names](#persistence-crash-recovery--full-local-history).
 
-**Autobackup log** (Configure dialog, on by default) does the same thing by itself: five minutes
+**Autobackup log** (Configure dialog, off by default) does the same thing by itself: five minutes
 after the cursor last moved in the prompt, it takes a backup with the dated default name and no
 dialog at all. Once per idle spell, not every five minutes - a window left open overnight has one
 backup, and the next keystroke arms it again.
@@ -1389,7 +1391,7 @@ it. That is the bargain: the words kept for ever, the bytes behind them for ten 
 ## Multimodal includes (Ctrl+I)
 
 Attach **text, image or audio** files to a prompt (and convert **PDFs**, **RTFs**, **DOCX** or
-**XLSX** documents into text or pictures):
+**XLSX** documents into text or pictures, and **MP4** videos into pictures):
 
 1. **Ctrl+I** opens a file picker. It's **multi-select**, so you can attach several files at
    once. It opens on **All supported files**, and the dropdown narrows that to one type at a
@@ -1413,6 +1415,17 @@ Attach **text, image or audio** files to a prompt (and convert **PDFs**, **RTFs*
      ([details](#rtf-and-docx-conversion-no-external-tool) §14)
    - **XLSX files, as CSV text, one file per sheet** —
      ([details](#xlsx-conversion-no-external-tool) §14)
+   - **MP4 videos, as frame images** — [ffmpeg](https://ffmpeg.org/download.html) on your PATH
+     cuts **MP4 frames** (Configure: 1, 2, 3, 4, 5 or 10; **5** by default) still frames out of
+     the video at equal intervals, each from the middle of its stretch — so 5 frames are at 10%,
+     30%, 50%, 70% and 90% of the way through. They are written to `__JRock/includes/` as
+     `<name>.mp4.ffmpeg.001.png` and on, and included as `@img`, downscaled to **Images DPI**
+     like any copied picture. With **MP4 audio** on (Configure, **on** by default) each frame is
+     followed by the **10 seconds of sound centred on it** — moved in to fit at the start and end
+     of the video — cut to a mono mp3 (`<name>.mp4.ffmpeg.001.mp3` and on) and included as
+     `@audio`, exactly as a picked mp3 or a [recording](#recording-from-the-microphone-ctrlspace)
+     §30 is. The prompt then reads picture, sound, picture, sound. A video with no sound track
+     gets its frames alone.
 
    **Include from processed copies in __JRock/includes/** (Configure, **on** by default): each picked file
    is copied under `__JRock/includes/` first and included from the copy
@@ -1420,7 +1433,7 @@ Attach **text, image or audio** files to a prompt (and convert **PDFs**, **RTFs*
    read on is **downscaled as it is copied**, to the **Images DPI** Configure is set to, so the
    copy is not always byte for byte. The conversions keep their results in its subfolders too.
    Turned **off**, files are included where they lie, and a PDF as page images, an RTF as
-   Markdown, a DOCX or an XLSX — each of which has to write its result under `__JRock/includes/` — is
+   Markdown, a DOCX, an XLSX or an MP4 — each of which has to write its result under `__JRock/includes/` — is
    refused, with a line in the log and a dialog naming the setting to turn back on.
 
    **Include directory...** (prompt context menu) picks a folder instead and includes every
@@ -1442,7 +1455,7 @@ Attach **text, image or audio** files to a prompt (and convert **PDFs**, **RTFs*
    - **Audio**: what the header says — format, sample rate, channels, bitrate, playing time —
      and file size in bytes.
 
-**Markdown reference above each include** (Configure, off by default) puts one line more above
+**Markdown reference above each include** (Configure, on by default) puts one line more above
 every token, naming the file and saying what it is — that same stats line as its text:
 
 ```
@@ -4529,11 +4542,11 @@ session report again, so what changed is visible in the log rather than taken on
   the list it already has and says it is unchanged. Re-asking regardless would make changing the
   narration voice cost an HTTP round trip to a models endpoint that was going to answer the same
   thing. A restart always asks.
-- **Autobackup log** — on a line of its own, right under the Model, and **on by default**: after five
+- **Autobackup log** — on a line of its own, right under the Model, and **off by default**: after five
   minutes without the cursor moving in the prompt, the whole `__JRock/` folder is zipped into
   `jrock-backup-yymmddhhmm.zip` in the working directory, with the Send button held for as
   long as it takes (see [**backup and restore**](#backup-and-restore) §12). Reported at startup
-  only when it is **off**, so nobody counts on a backup that isn't being taken.
+  only when it is **on**, so the zips it leaves in the working directory are no surprise.
 - **History limit** — how much of the conversation [**History**](#conversation-log) §08 sends with each
   message — which is only ever the messages that were sent with History ticked: the last *N* requests, each with the answer after it, so **4** is at most 8 earlier
   messages before the new prompt. **Unlimited** (the default) sends it all. The cut is always
@@ -4550,7 +4563,7 @@ the tab under a single **Includes:** label in its left column — the same place
 names what its row is about. A run of checkboxes against an empty column reads as one list of
 unrelated switches; a label over them says which three belong to each other.
 
-- **Markdown reference above each include** — off by default: every include gets a line above
+- **Markdown reference above each include** — on by default: every include gets a line above
   its token naming the file, with what the log says of it as its text (see
   [Multimodal includes](#multimodal-includes-ctrli) §13).
 - **Include from processed copies in __JRock/includes/** — on by default: each picked file is included

@@ -96,7 +96,7 @@ abstract class JRockGuiFixture {
             "operatorName",
             "autoBackupLog",
             "pdfIncludeMode", "rtfIncludeMode", "includeMarkdownRefs", "includeProcessedCopies",
-            "missingIncludeStopsSend", "promptCacheOn");
+            "missingIncludeStopsSend", "promptCacheOn", "mp4Frames", "mp4Audio");
 
     private final Map<String, Object> savedConfig = new LinkedHashMap<>();
 
