@@ -264,12 +264,12 @@ public class JRock {
 
     // "Autobackup log" in the Configure dialog: when on, a spell of inactivity in the
     // prompt takes a backup of the whole JRock folder (see the idle timer in
-    // createAndShowGui, and backupLog). On by default, because the work worth keeping
-    // is already on disk and a backup is what survives the disk.
+    // createAndShowGui, and backupLog). Off by default: a zip of the whole folder every
+    // idle spell is disk space nobody asked for, and Backup... takes one by hand.
     //
     // A setting rather than a checkbox in the window: it is decided once and then left
     // alone, and the top bar is for the two things that are toggled while working.
-    private static boolean autoBackupLog = true;
+    private static boolean autoBackupLog = false;
 
     // Working directory = the process current directory. When JRock is launched
     // from the "JRock here!" context menu, Explorer starts it in the clicked
@@ -1353,11 +1353,22 @@ public class JRock {
     private static final String CONFIG_RTF_MODE = "include-rtf-as";
     private static final String RTF_AS_MARKDOWN = "markdown", RTF_AS_TEXT = "text";
     private static volatile String rtfIncludeMode = RTF_AS_MARKDOWN;
+    // How many frames an MP4 is included as: one of MP4_FRAMES_OPTIONS, cut by ffmpeg at
+    // equal intervals through the video (see includeMp4); absent is 5.
+    private static final String CONFIG_MP4_FRAMES = "include-mp4-frames";
+    private static final int[] MP4_FRAMES_OPTIONS = { 1, 2, 3, 4, 5, 10 };
+    private static final int MP4_FRAMES_DEFAULT = 5;
+    private static volatile int mp4Frames = MP4_FRAMES_DEFAULT;
+    // Whether each MP4 frame is followed by MP4_AUDIO_SECONDS of the video's sound around
+    // it, as @audio: true or false, and absent is true (see includeMp4).
+    private static final String CONFIG_MP4_AUDIO = "include-mp4-audio";
+    private static final int MP4_AUDIO_SECONDS = 10;
+    private static volatile boolean mp4Audio = true;
     // Whether every include gets a Markdown reference above its token - an image's
     // "![...](name)", any other file's "[...](name)" - naming the file and saying what
-    // it is: true or false, and absent is false (see includeOne).
+    // it is: true or false, and absent is true (see includeOne).
     private static final String CONFIG_MARKDOWN_REFS = "include-markdown-references";
-    private static volatile boolean includeMarkdownRefs = false;
+    private static volatile boolean includeMarkdownRefs = true;
     // Whether an include is made from a processed copy under __JRock/includes/ - a picked
     // file copied there, an image downscaled to Images DPI on the way - and whether a
     // conversion may keep its result in a subfolder of it at all: true or false, and
@@ -1466,7 +1477,9 @@ public class JRock {
             pdfIncludeMode = pdfModeOf(settings.get(CONFIG_PDF_MODE));
             rtfIncludeMode = RTF_AS_TEXT.equalsIgnoreCase(trimmed(settings.get(CONFIG_RTF_MODE)))
                     ? RTF_AS_TEXT : RTF_AS_MARKDOWN;
-            includeMarkdownRefs = "true".equalsIgnoreCase(trimmed(settings.get(CONFIG_MARKDOWN_REFS)));
+            mp4Frames = mp4FramesOf(settings.get(CONFIG_MP4_FRAMES));
+            mp4Audio = !"false".equalsIgnoreCase(trimmed(settings.get(CONFIG_MP4_AUDIO)));
+            includeMarkdownRefs = !"false".equalsIgnoreCase(trimmed(settings.get(CONFIG_MARKDOWN_REFS)));
             includeProcessedCopies =
                     !"false".equalsIgnoreCase(trimmed(settings.get(CONFIG_PROCESSED_COPIES)));
             missingIncludeStopsSend =
@@ -1537,6 +1550,8 @@ public class JRock {
         }
         appendSetting(text, CONFIG_PDF_MODE, pdfIncludeMode);
         appendSetting(text, CONFIG_RTF_MODE, rtfIncludeMode);
+        appendSetting(text, CONFIG_MP4_FRAMES, String.valueOf(mp4Frames));
+        appendSetting(text, CONFIG_MP4_AUDIO, String.valueOf(mp4Audio));
         appendSetting(text, CONFIG_MARKDOWN_REFS, String.valueOf(includeMarkdownRefs));
         appendSetting(text, CONFIG_PROCESSED_COPIES, String.valueOf(includeProcessedCopies));
         appendSetting(text, CONFIG_MISSING_STOPS_SEND, String.valueOf(missingIncludeStopsSend));
@@ -1555,6 +1570,19 @@ public class JRock {
         String mode = trimmed(stored).toLowerCase(java.util.Locale.ROOT);
         if (isCheerpJ()) return PDF_AS_IMAGES;
         return mode.equals(PDF_AS_HTML) || mode.equals(PDF_AS_TEXT) ? mode : PDF_AS_IMAGES;
+    }
+
+    // A stored MP4 frame count, or the default for anything the Configure dialog does
+    // not offer - its dropdown is not editable, so a value outside the list would be
+    // shown as something else and written back as that.
+    private static int mp4FramesOf(String stored) {
+        try {
+            int n = Integer.parseInt(trimmed(stored));
+            for (int option : MP4_FRAMES_OPTIONS) {
+                if (option == n) return n;
+            }
+        } catch (NumberFormatException ignore) { /* absent or not a number */ }
+        return MP4_FRAMES_DEFAULT;
     }
 
     private static String trimmed(String s) { return s == null ? "" : s.trim(); }
@@ -3305,10 +3333,16 @@ public class JRock {
         if (imagesDpiNote != null) {
             log.gray("Stored images DPI: " + imagesDpiNote);
         }
-        // Same rule, and the more important one to say out loud: a backup that is not
-        // being taken is worth a line, so nobody counts on one that was switched off.
-        if (!autoBackupLog) {
-            log.gray("Autobackup log: off");
+        if (mp4Frames != MP4_FRAMES_DEFAULT) {
+            log.gray("MP4 frames: " + mp4Frames + " (default " + MP4_FRAMES_DEFAULT + ")");
+        }
+        if (!mp4Audio) {
+            log.gray("MP4 audio: off");
+        }
+        // Same rule: a backup being taken by itself is worth a line, so its zips in the
+        // working directory are no surprise.
+        if (autoBackupLog) {
+            log.gray("Autobackup log: on");
         }
         if (isCheerpJ()) {
             // No device to report in the browser: the page speaks through whatever it
@@ -7838,6 +7872,28 @@ public class JRock {
         rtfModeF.setFont(rtfModeF.getFont().deriveFont(java.awt.Font.PLAIN));
         javax.swing.JPanel rtfModeRow = new javax.swing.JPanel(new BorderLayout(12, 0));
         rtfModeRow.add(rtfModeF, BorderLayout.WEST);
+        // A fixed list, like the DPI: each frame is one more picture, and so more tokens.
+        javax.swing.JComboBox<Integer> mp4FramesF = new javax.swing.JComboBox<>();
+        for (int n : MP4_FRAMES_OPTIONS) mp4FramesF.addItem(n);
+        mp4FramesF.setName("mp4Frames");
+        mp4FramesF.setSelectedItem(mp4Frames);
+        mp4FramesF.setFont(mp4FramesF.getFont().deriveFont(java.awt.Font.PLAIN));
+        mp4FramesF.setToolTipText("How many frames of an MP4 are included, as pictures: "
+                + "ffmpeg (on PATH) cuts them at equal intervals through the video, each "
+                + "from the middle of its stretch. More frames show more of it and cost "
+                + "more tokens.");
+        javax.swing.JPanel mp4FramesRow = new javax.swing.JPanel(new BorderLayout(12, 0));
+        mp4FramesRow.add(mp4FramesF, BorderLayout.WEST);
+        mp4FramesRow.add(new javax.swing.JLabel("frames, with ffmpeg"), BorderLayout.CENTER);
+        javax.swing.JCheckBox mp4AudioF = new javax.swing.JCheckBox(
+                "MP4 audio: " + MP4_AUDIO_SECONDS + " s of sound around each frame", mp4Audio);
+        mp4AudioF.setName("mp4Audio");
+        mp4AudioF.setFont(mp4AudioF.getFont().deriveFont(java.awt.Font.PLAIN));
+        mp4AudioF.setToolTipText("Each frame of an MP4 is followed in the prompt by the "
+                + MP4_AUDIO_SECONDS + " seconds of its sound centred on it, cut by ffmpeg as "
+                + "an mp3 and included as @audio, the way a recording is - picture, sound, "
+                + "picture, sound. For a model that listens; a video with no sound gets "
+                + "the pictures alone.");
         javax.swing.JCheckBox refsF = new javax.swing.JCheckBox(
                 "Markdown reference above each include", includeMarkdownRefs);
         refsF.setName("includeMarkdownRefs");
@@ -7907,7 +7963,7 @@ public class JRock {
         // told exactly what a mouse is told.
         for (javax.swing.JCheckBox box : new javax.swing.JCheckBox[] {
                 autoBackupF, refsF, copiesF, missingF, cacheF, openExportF,
-                transcribeF, alwaysOnF }) {
+                transcribeF, alwaysOnF, mp4AudioF }) {
             if (box != null && box.getToolTipText() != null) {
                 explains(box, box.getText(), box.getToolTipText());
             }
@@ -7992,6 +8048,8 @@ public class JRock {
         addSection(fileTypes, c, row++, "Images", dpiRow);
         addSection(fileTypes, c, row++, "PDF *",  pdfModeRow);
         addSection(fileTypes, c, row++, "RTF *",  rtfModeRow);
+        addSection(fileTypes, c, row++, "MP4 *",  mp4FramesRow);
+        addRow(fileTypes, c, row++, "", mp4AudioF);
         // Where any of it is written, said ONCE: there is one folder now, so a line per
         // file type saying the same path was the repetition and not the information.
         // DOCX, XLSX, text, images and audio have nothing to choose and nowhere of their
@@ -8003,9 +8061,9 @@ public class JRock {
         // In a wrapper, so the layout's horizontal fill cannot stretch the note past the
         // width it was wrapped to and off the edge of the dialog.
         addRow(fileTypes, c, row++, "", narrow(
-                fileNote("* A PDF, RTF, DOCX or XLSX has to be converted, and needs "
+                fileNote("* A PDF, RTF, DOCX, XLSX or MP4 has to be converted, and needs "
                 + "\"Include from processed copies in __JRock/includes/\" on the General tab "
-                + "to have somewhere to write the result. With it off those four are "
+                + "to have somewhere to write the result. With it off those five are "
                 + "refused, and everything else is included where it already is.",
                 noteW)));
 
@@ -8218,6 +8276,9 @@ public class JRock {
         int pdfMode = pdfModeF.getSelectedIndex();
         pdfIncludeMode = pdfMode == 1 ? PDF_AS_HTML : pdfMode == 2 ? PDF_AS_TEXT : PDF_AS_IMAGES;
         rtfIncludeMode = rtfModeF.getSelectedIndex() == 1 ? RTF_AS_TEXT : RTF_AS_MARKDOWN;
+        Object frames = mp4FramesF.getSelectedItem();
+        if (frames instanceof Integer) { mp4Frames = (Integer) frames; }
+        mp4Audio = mp4AudioF.isSelected();
         includeMarkdownRefs = refsF.isSelected();
         includeProcessedCopies = copiesF.isSelected();
         missingIncludeStopsSend = missingF.isSelected();
@@ -11888,7 +11949,7 @@ public class JRock {
         all.addAll(java.util.Arrays.asList(IMAGE_EXTENSIONS));
         all.addAll(java.util.Arrays.asList(TEXT_EXTENSIONS));
         all.addAll(java.util.Arrays.asList(AUDIO_EXTENSIONS));
-        all.addAll(java.util.Arrays.asList("pdf", "rtf", "docx", "xlsx"));
+        all.addAll(java.util.Arrays.asList("pdf", "rtf", "docx", "xlsx", "mp4"));
         javax.swing.filechooser.FileNameExtensionFilter allFilter =
                 new javax.swing.filechooser.FileNameExtensionFilter(
                         ALL_FILTER_LABEL, all.toArray(new String[0]));
@@ -11909,6 +11970,8 @@ public class JRock {
                 "DOCX files, as Markdown text (*.docx)", "docx"));
         chooser.addChoosableFileFilter(new javax.swing.filechooser.FileNameExtensionFilter(
                 "XLSX files, as CSV text, one file per sheet (*.xlsx)", "xlsx"));
+        chooser.addChoosableFileFilter(new javax.swing.filechooser.FileNameExtensionFilter(
+                mp4FilterLabel(), "mp4"));
         chooser.setFileFilter(allFilter);
         chooser.setMultiSelectionEnabled(true);        // allow selecting several files
 
@@ -11952,7 +12015,7 @@ public class JRock {
     }
 
     private static final String ALL_FILTER_LABEL =
-            "All supported files (images, text, audio, PDF, RTF, DOCX, XLSX)";
+            "All supported files (images, text, audio, PDF, RTF, DOCX, XLSX, MP4)";
 
     // The PDF and RTF filters say how they read, as the Configure dialog has it, so the
     // chooser itself answers "what will this do with my PDF".
@@ -11960,6 +12023,12 @@ public class JRock {
         String how = pdfIncludeMode.equals(PDF_AS_HTML) ? "an HTML folder, with xpdf"
                 : pdfIncludeMode.equals(PDF_AS_TEXT) ? "text, with xpdf" : "page images";
         return "PDF files, as " + how + " (*.pdf)";
+    }
+
+    private static String mp4FilterLabel() {
+        return "MP4 videos, as " + mp4Frames + " frame image" + (mp4Frames == 1 ? "" : "s")
+                + (mp4Audio ? " with " + MP4_AUDIO_SECONDS + " s of sound each" : "")
+                + ", with ffmpeg (*.mp4)";
     }
 
     private static String rtfFilterLabel() {
@@ -12019,6 +12088,8 @@ public class JRock {
     //   an RTF                         -> Markdown, or its markup as is (Configure)
     //   a DOCX                         -> Markdown and its pictures
     //   an XLSX                        -> one CSV per sheet
+    //   an MP4                         -> frame images, as many as Configure says,
+    //                                     each followed by its sound (Configure)
     //
     // With "Include from processed copies in __JRock/includes/" on, a file included as itself is
     // copied into __JRock/includes/ first - an image downscaled to Images DPI on the way -
@@ -12033,7 +12104,7 @@ public class JRock {
         }
         boolean toJRock = kind.equals("pdf")
                 || (kind.equals("rtf") && rtfIncludeMode.equals(RTF_AS_MARKDOWN))
-                || kind.equals("docx") || kind.equals("xlsx");
+                || kind.equals("docx") || kind.equals("xlsx") || kind.equals("mp4");
         if (toJRock && !includeProcessedCopies) {
             String what = kind.toUpperCase(java.util.Locale.ROOT);
             act.log.gray("Not included: " + file + " - a " + what + " is converted into a "
@@ -12070,6 +12141,9 @@ public class JRock {
                 return;
             case "xlsx":
                 includeXlsxAsCsv(act.input, act.log, act.extend, file, act.namer());
+                return;
+            case "mp4":
+                includeMp4(act.frame, act.input, act.log, act.extend, file, act.namer());
                 return;
             default:
         }
@@ -12172,14 +12246,14 @@ public class JRock {
     }
 
     // The include kind of this file by its extension - "img", "txt", "audio", "pdf",
-    // "rtf", "docx" or "xlsx" - or null when Include file takes no such file.
+    // "rtf", "docx", "xlsx" or "mp4" - or null when Include file takes no such file.
     private static String includeKindOf(Path file) {
         String name = file.getFileName().toString();
         int dot = name.lastIndexOf('.');
         if (dot < 0) return null;
         String ext = name.substring(dot + 1).toLowerCase(java.util.Locale.ROOT);
         switch (ext) {
-            case "pdf": case "rtf": case "docx": case "xlsx": return ext;
+            case "pdf": case "rtf": case "docx": case "xlsx": case "mp4": return ext;
             default:
         }
         if (java.util.Arrays.asList(IMAGE_EXTENSIONS).contains(ext)) return "img";
@@ -13937,6 +14011,186 @@ public class JRock {
             log.gray("Inserted " + (added[0] ? 1 : 0) + " new @txt token(s) for "
                     + name + ".");
         }
+    }
+
+    // ---- MP4 as frame images (ffmpeg) ----------------------------------------
+    // Cuts mp4Frames still frames out of a video with the ffmpeg on PATH and includes
+    // each as @img. The video is split into that many equal stretches and the frame in
+    // the middle of each is taken, so 1 frame is the middle of the video and 5 are at
+    // 10%, 30%, 50%, 70% and 90% - never the very first frame, which is so often a black
+    // one or a title card.
+    //
+    // With mp4Audio on, each frame is followed by MP4_AUDIO_SECONDS of the video's sound
+    // centred on it (moved in to fit at either end) as an mp3, included as @audio the
+    // way a recording or a picked mp3 is - so the prompt reads picture, sound, picture,
+    // sound, and the model hears what was said while it sees what was shown. A video with
+    // no sound track gets its frames alone, and the log says so once.
+    //
+    // Written into __JRock/includes/ as "<name>.mp4.ffmpeg.NNN.png" and ".NNN.mp3", the
+    // way Ghostscript names a PDF's pages, replacing those of an earlier include of the
+    // same video; each frame is then downscaled to Images DPI like any processed copy of
+    // a picture.
+    //
+    // Runs on a background thread (see showIncludeDialog): ffmpeg seeks through the
+    // video once per frame. The include itself goes through onEdt().
+    private static void includeMp4(JFrame frame, JTextArea input, LogView log, boolean extend,
+                                   Path video, java.util.function.Function<Path, String> refs) {
+        String exe = findOnPath("ffmpeg");
+        if (exe == null) {
+            ffmpegMissing(frame, log);
+            return;
+        }
+        String name = video.getFileName().toString();
+        String source = video.toAbsolutePath().toString();
+        double seconds = videoSeconds(exe, source, log);
+        if (seconds <= 0) {
+            log.gray("ffmpeg could not tell how long " + name + " is; nothing included.");
+            return;
+        }
+        Path outDir = includesDir();
+        try {
+            Files.createDirectories(outDir);
+        } catch (IOException ex) {
+            log.gray("Could not create " + outDir + ": " + ex.getMessage());
+            return;
+        }
+
+        int count = mp4Frames;
+        boolean sound = mp4Audio;
+        log.gray("Cutting " + count + " frame(s)" + (sound ? ", each with "
+                + MP4_AUDIO_SECONDS + " s of sound," : "") + " out of " + name + " ("
+                + String.format(java.util.Locale.ROOT, "%.1f", seconds) + " s) with ffmpeg.");
+        // In prompt order: a frame, then its sound when there is any.
+        java.util.List<Path> parts = new java.util.ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            double middle = seconds * (i + 0.5) / count;
+            String at = String.format(java.util.Locale.ROOT, "%.3f", middle);
+            String stem = name + ".ffmpeg." + String.format(java.util.Locale.ROOT, "%03d", i + 1);
+            Path out = outDir.resolve(stem + ".png");
+            // -ss before -i seeks by the container's index, which is fast on a long video
+            // and still lands on the exact frame; -y replaces the earlier include's frame.
+            java.util.List<String> cmd = java.util.Arrays.asList(exe, "-hide_banner",
+                    "-loglevel", "error", "-y", "-ss", at, "-i", source,
+                    "-frames:v", "1", out.toString());
+            log.gray("ffmpeg: frame " + (i + 1) + " at " + at + " s: " + String.join(" ", cmd));
+            String said = runFfmpeg(cmd, log);
+            if (said == null) return;   // could not run at all - it has said why
+            if (!Files.isRegularFile(out)) {
+                log.gray("ffmpeg wrote no frame at " + at + " s"
+                        + (said.isBlank() ? "." : ": " + said.trim()));
+            } else {
+                parts.add(includeCopyOf(out, log, true));
+            }
+            if (!sound) continue;
+            Path clip = mp4AudioClip(exe, source, seconds, middle, outDir.resolve(stem + ".mp3"),
+                    log);
+            if (clip != null) {
+                parts.add(clip);
+            } else {
+                sound = false;   // no sound track: the next frames would only say so again
+            }
+        }
+        if (parts.isEmpty()) {
+            log.gray("ffmpeg produced nothing for " + name + "; nothing included.");
+            return;
+        }
+
+        int images = 0, clips = 0;
+        for (Path part : parts) {
+            boolean image = part.getFileName().toString().endsWith(".png");
+            boolean[] added = new boolean[1];
+            onEdt(() -> added[0] = includeOne(input, log, extend, part, image ? "img" : "audio",
+                    image, null, refs == null ? null : refs.apply(part)));
+            if (added[0] && image) images++;
+            if (added[0] && !image) clips++;
+        }
+        log.gray("Inserted " + images + " new @img and " + clips + " new @audio token(s) for "
+                + name + ".");
+    }
+
+    // The MP4_AUDIO_SECONDS of sound centred on middle, as a mono mp3 at out - moved in to
+    // fit when middle is near either end, and the whole of it for a shorter video. Null
+    // when ffmpeg wrote nothing, which is what a video without a sound track gives.
+    //
+    // Mono at 64 kbit/s: what a model listens to is speech and sound, not stereo, and
+    // ten seconds of it is then 80 KB rather than the 1.7 MB of a CD-quality wav.
+    private static Path mp4AudioClip(String exe, String source, double seconds, double middle,
+                                     Path out, LogView log) {
+        double length = Math.min(MP4_AUDIO_SECONDS, seconds);
+        double start = Math.max(0, Math.min(middle - length / 2, seconds - length));
+        String from = String.format(java.util.Locale.ROOT, "%.3f", start);
+        String span = String.format(java.util.Locale.ROOT, "%.3f", length);
+        try {
+            Files.deleteIfExists(out);   // so a file there afterwards is this run's
+        } catch (IOException ex) {
+            log.gray("Could not replace " + out + ": " + ex.getMessage());
+            return null;
+        }
+        java.util.List<String> cmd = java.util.Arrays.asList(exe, "-hide_banner",
+                "-loglevel", "error", "-y", "-ss", from, "-t", span, "-i", source,
+                "-vn", "-ac", "1", "-b:a", "64k", out.toString());
+        log.gray("ffmpeg: sound from " + from + " s for " + span + " s: " + String.join(" ", cmd));
+        String said = runFfmpeg(cmd, log);
+        if (said == null) return null;
+        try {
+            if (Files.isRegularFile(out) && Files.size(out) > 0) return out;
+        } catch (IOException ignore) { /* reported as no sound below */ }
+        log.gray("ffmpeg cut no sound out of the video" + (said.isBlank() ? "" : ": " + said.trim())
+                + " - including its frames alone.");
+        return null;
+    }
+
+    // The length of a video in seconds, read off the "Duration: 00:01:23.45" line that
+    // "ffmpeg -i" prints about its input - or 0 when there is none, as for a file that
+    // is not a video. ffmpeg exits with an error here, having been given no output, and
+    // that is expected: the line is printed before it says so.
+    private static double videoSeconds(String exe, String source, LogView log) {
+        String said = runFfmpeg(java.util.Arrays.asList(exe, "-hide_banner", "-i", source), log);
+        if (said == null) return 0;
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("Duration:\\s*(\\d+):(\\d{2}):(\\d{2}(?:\\.\\d+)?)").matcher(said);
+        if (!m.find()) {
+            for (String line : said.split("\\R")) {
+                if (!line.isBlank()) log.gray("ffmpeg: " + line.trim());
+            }
+            return 0;
+        }
+        return Integer.parseInt(m.group(1)) * 3600.0 + Integer.parseInt(m.group(2)) * 60.0
+                + Double.parseDouble(m.group(3));
+    }
+
+    // Runs ffmpeg and returns everything it printed, or null when it could not be run,
+    // which is logged. Its input is closed, so it never waits on a question nobody can
+    // see.
+    private static String runFfmpeg(java.util.List<String> cmd, LogView log) {
+        try {
+            Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
+            p.getOutputStream().close();
+            String said = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            p.waitFor();
+            return said;
+        } catch (IOException | InterruptedException ex) {
+            log.gray("ffmpeg failed to run: " + ex.getMessage());
+            return null;
+        }
+    }
+
+    // Says ffmpeg is missing - in the log, in a dialog, and by opening its download
+    // page - as ghostscriptMissing does for Ghostscript.
+    private static void ffmpegMissing(JFrame frame, LogView log) {
+        String url = "https://ffmpeg.org/download.html";
+        log.gray("ffmpeg was not found on PATH. Install it from " + url
+                + " to include MP4 videos, then try again.");
+        // Nothing more under an automation, for the reason xpdfMissing gives.
+        if (automating) return;
+        onEdt(() -> {
+            javax.swing.JOptionPane.showMessageDialog(frame,
+                    "ffmpeg is required to include an MP4 video but was not found on your "
+                        + "PATH.\n\nInstall it from " + url + "\nand restart JRock (or your "
+                        + "shell) so ffmpeg is on PATH.",
+                    "ffmpeg not found", javax.swing.JOptionPane.WARNING_MESSAGE);
+            openUrl(url);
+        });
     }
 
     // Says an xpdf tool is missing - in the log, in a dialog, and by opening xpdf's

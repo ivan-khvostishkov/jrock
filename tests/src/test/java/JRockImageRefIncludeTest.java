@@ -29,7 +29,7 @@ import org.junit.jupiter.api.Test;
 class JRockImageRefIncludeTest extends JRockGuiFixture {
 
     private static final String ALL_FILTER =
-            "All supported files (images, text, audio, PDF, RTF, DOCX, XLSX)";
+            "All supported files (images, text, audio, PDF, RTF, DOCX, XLSX, MP4)";
 
     /** Hashing one small file and reading its header; a slow CI runner needs the rest. */
     private static final long INCLUDE_TIMEOUT_SECONDS = 30;
