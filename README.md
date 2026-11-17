@@ -1204,6 +1204,7 @@ from inside the running application, and different for every way of launching it
 |---|---|---|
 | `endpoint$` | the Chat Completions address | the built-in `bedrock-mantle` one |
 | `model$` | the model id a send names | the built-in default |
+| `model-timeout$` | how many seconds a send waits for the answer | `60` |
 | `images-dpi$` | what a page image is rendered at | 150; a value the dropdown has no item for is reported and ignored |
 | `narrate-device$` / `narrate-voice$` | the one speaker, and the voice | nothing set — [Narrate](#narrate-and-record-the-speaker-and-the-microphone-windows-and-the-browser) §30 says so |
 | `crackle$` | which tone crackles on that speaker while a model thinks | none at all |
@@ -4547,6 +4548,10 @@ session report again, so what changed is visible in the log rather than taken on
   the list it already has and says it is unchanged. Re-asking regardless would make changing the
   narration voice cost an HTTP round trip to a models endpoint that was going to answer the same
   thing. A restart always asks.
+- **Model timeout** — under the Model: how long a send waits for the answer before giving up, from
+  10 seconds to 360, and **60** by default. A reasoning model on a long prompt can need minutes,
+  and a quick one that has not answered in ten seconds is not going to. Kept per folder as
+  `model-timeout$`.
 - **Autobackup log** — on a line of its own, right under the Model, and **off by default**: after five
   minutes without the cursor moving in the prompt, the whole `__JRock/` folder is zipped into
   `jrock-backup-yymmddhhmm.zip` in the working directory, with the Send button held for as
