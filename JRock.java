@@ -8484,6 +8484,7 @@ public class JRock {
             javax.swing.JFileChooser dc = new javax.swing.JFileChooser(field.getText().trim());
             dc.setDialogTitle(chooserTitle);
             dc.setFileSelectionMode(javax.swing.JFileChooser.DIRECTORIES_ONLY);
+            addCopyPasteMenu(findFileNameField(dc), null);   // a file copied in Explorer pastes as its path
             if (dc.showOpenDialog(frame) == javax.swing.JFileChooser.APPROVE_OPTION
                     && dc.getSelectedFile() != null) {
                 field.setText(dc.getSelectedFile().getAbsolutePath());
@@ -9187,6 +9188,7 @@ public class JRock {
         javax.swing.JFileChooser chooser = new javax.swing.JFileChooser(prompts.toFile());
         chooser.setDialogTitle("Save prompt copy as");
         chooser.setSelectedFile(new java.io.File(prompts.toFile(), "jrock-prompt-copy.txt"));
+        addCopyPasteMenu(findFileNameField(chooser), null);   // a file copied in Explorer pastes as its path
         if (chooser.showSaveDialog(frame) != javax.swing.JFileChooser.APPROVE_OPTION) return;
 
         Path target = chooser.getSelectedFile().toPath();
@@ -9218,6 +9220,7 @@ public class JRock {
         chooser.setDialogTitle(selection != null ? "Save selected text as" : "Save log copy as");
         chooser.setSelectedFile(logChooserDir.startFile(
                 selection != null ? "jrock-log-selection.txt" : "jrock-log-copy.txt"));
+        addCopyPasteMenu(findFileNameField(chooser), log);   // a file copied in Explorer pastes as its path
         if (chooser.showSaveDialog(frame) != javax.swing.JFileChooser.APPROVE_OPTION) return;
         logChooserDir.remember(chooser);
 
@@ -9300,6 +9303,7 @@ public class JRock {
             chooser.setAcceptAllFileFilterUsed(false);
             chooser.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter(
                     "Zip archives (*.zip)", "zip"));
+            addCopyPasteMenu(findFileNameField(chooser), log);   // a file copied in Explorer pastes as its path
             if (chooser.showSaveDialog(frame) != javax.swing.JFileChooser.APPROVE_OPTION) return;
             logChooserDir.remember(chooser);
             // The dialog says .zip; a name typed without it gets it anyway.
@@ -9814,6 +9818,7 @@ public class JRock {
                 fc.setCurrentDirectory(chosen.getParentFile());
                 fc.setSelectedFile(chosen);
             }
+            addCopyPasteMenu(findFileNameField(fc), null);   // a file copied in Explorer pastes as its path
             if (fc.showOpenDialog(frame) == javax.swing.JFileChooser.APPROVE_OPTION
                     && fc.getSelectedFile() != null) {
                 field.setText(fc.getSelectedFile().getAbsolutePath());
@@ -12045,6 +12050,7 @@ public class JRock {
         // (as text, as an image, as Markdown), a question a prompt never asks - it is
         // loaded as the text it is. What refuses a file that cannot be one is the
         // looksBinary check below, after it has been read.
+        addCopyPasteMenu(findFileNameField(chooser), log);   // a file copied in Explorer pastes as its path
         if (chooser.showOpenDialog(frame) != javax.swing.JFileChooser.APPROVE_OPTION) return;
 
         Path source = chooser.getSelectedFile().toPath();
@@ -12316,6 +12322,7 @@ public class JRock {
         chooser.setDialogTitle("Include directory");
         chooser.setFileSelectionMode(javax.swing.JFileChooser.DIRECTORIES_ONLY);
         chooser.setAcceptAllFileFilterUsed(false);
+        addCopyPasteMenu(findFileNameField(chooser), log);   // a file copied in Explorer pastes as its path
         if (chooser.showOpenDialog(frame) != javax.swing.JFileChooser.APPROVE_OPTION) return;
         includeChooserDir.remember(chooser);
         java.io.File chosen = chooser.getSelectedFile();
@@ -17550,6 +17557,7 @@ public class JRock {
                     kind + " document (*." + ext + ")", ext));
         }
         chooser.setSelectedFile(logChooserDir.startFile("jrock-selection." + ext));
+        addCopyPasteMenu(findFileNameField(chooser), log);   // a file copied in Explorer pastes as its path
         if (chooser.showSaveDialog(frame) != javax.swing.JFileChooser.APPROVE_OPTION) return;
         logChooserDir.remember(chooser);
         boolean landscape = asDocx && chooser.getFileFilter() == landscapeFilter;

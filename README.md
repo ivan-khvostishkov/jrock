@@ -5425,7 +5425,10 @@ waiting for.*
 - **The file name box of any file dialog** — Copy / Paste / Select all. Also for touch, and for
   one thing in particular: the include dialog is multi-select, but a tap selects a single file
   and there is no Shift to hold. Several names typed or pasted into that box, each in quotes —
-  `"cat.png" "dog.png"` — is how a phone attaches more than one file at a time.
+  `"cat.png" "dog.png"` — is how a phone attaches more than one file at a time. A file copied
+  in Explorer or another file manager (Ctrl+C on the file itself) pastes into that box as its
+  full path, with Ctrl+V or the menu, in the open, save and folder dialogs alike, and
+  several files copied at once paste in that quoted form.
 - **The `__JRock/` label beside Configure** — the window's own menu, and the one that opens on a
   plain click or tap rather than a right-click, the label being there for nothing else. *What is
   in the JRock folder...* first, naming every file and subfolder JRock can keep there (see
