@@ -1479,6 +1479,9 @@ public class JRock {
             operatorName = trimmed(settings.get(CONFIG_OPERATOR));
             historyLimit = parseHistoryLimit(settings.get(CONFIG_HISTORY_LIMIT), 0);
             historyOn = "true".equalsIgnoreCase(settings.get(CONFIG_HISTORY));
+            if (isCheerpJ()) {
+                promptLocked = "true".equalsIgnoreCase(trimmed(settings.get(CONFIG_PROMPT_LOCKED)));
+            }
             pdfIncludeMode = pdfModeOf(settings.get(CONFIG_PDF_MODE));
             pdfPageLimit = pdfPageLimitOf(settings.get(CONFIG_PDF_PAGE_LIMIT));
             rtfIncludeMode = RTF_AS_TEXT.equalsIgnoreCase(trimmed(settings.get(CONFIG_RTF_MODE)))
@@ -1551,6 +1554,7 @@ public class JRock {
         appendSetting(text, CONFIG_CLOCK, String.valueOf(clockOn));
         appendSetting(text, CONFIG_OPERATOR, operatorName);          // blank: left out
         appendSetting(text, CONFIG_HISTORY, String.valueOf(historyOn));
+        if (isCheerpJ()) appendSetting(text, CONFIG_PROMPT_LOCKED, String.valueOf(promptLocked));
         if (historyLimit > 0) {   // unlimited: left out, which reads back as unlimited
             appendSetting(text, CONFIG_HISTORY_LIMIT, String.valueOf(historyLimit));
         }
@@ -3247,6 +3251,9 @@ public class JRock {
         // mid-reconfiguration waits for the new session rather than the old one (see
         // automationAwaitReady).
         adoptSession();
+        // The folder's own Lock, in a browser tab, where it is remembered. Not while an
+        // automation holds the field: it puts back promptLocked itself when it ends.
+        if (!automating) setPromptLocked(input, promptLocked);
 
         // Recover any previous log from disk FIRST - it replaces the entry list, so it
         // has to be in place before anything is logged for this session or those lines
@@ -4716,20 +4723,26 @@ public class JRock {
         // keyboard nobody asked for, again and again. A read-only field is not focused
         // for typing, so no keyboard comes.
         //
-        // NOT REMEMBERED between runs, deliberately: a prompt that comes back locked is a
-        // prompt that looks broken, and the operator who locked it last week will not
-        // remember why they cannot type. One tap puts it back.
+        // REMEMBERED IN A BROWSER TAB, per folder (prompt-locked$), and only there. A
+        // phone reloads a tab whenever it likes, and a lock that a reload undoes brings
+        // back the very keyboard it was set to keep down. On the desktop it is not
+        // remembered: a prompt that comes back locked there is a prompt that looks
+        // broken, and nothing reloads it behind the operator's back.
         promptMenu.addSeparator();
         javax.swing.JCheckBoxMenuItem lockItem =
                 new javax.swing.JCheckBoxMenuItem(PROMPT_LOCK_LABEL, promptLocked);
         lockItem.setToolTipText("Makes the prompt read-only, so a tap cannot type into it "
                 + "and - on a phone - cannot raise the keyboard over what you are reading. "
-                + "Send still works, and the text is untouched. Not remembered between "
-                + "runs."
+                + "Send still works, and the text is untouched."
+                + (isCheerpJ() ? " Remembered after a reload." : " Not remembered between "
+                                 + "runs.")
                 + (isCheerpJ() ? " Locked, a single tap on the prompt opens the full "
                                  + "screen editor: the tap has nothing else to do, and "
                                  + "that is where the typing happens." : ""));
-        lockItem.addActionListener(e -> setPromptLocked(input, lockItem.isSelected()));
+        lockItem.addActionListener(e -> {
+            setPromptLocked(input, lockItem.isSelected());
+            if (isCheerpJ()) saveConfigQuietly();
+        });
         promptMenu.add(lockItem);
 
         // AND BELOW LOCK, THE WAY TO TYPE WITH IT ON. Only in a browser tab, because
@@ -19928,6 +19941,8 @@ public class JRock {
      * go back to what the OPERATOR chose - not to editable.
      */
     private static volatile boolean promptLocked = false;
+    /** Where a browser tab keeps promptLocked: true or false, absent is false. */
+    private static final String CONFIG_PROMPT_LOCKED = "prompt-locked";
     private static final String PROMPT_LOCK_LABEL = "Lock (read-only, no keyboard)";
     /** The browser-only editor, named for what it gives rather than where it runs. */
     private static final String FULL_SCREEN_EDIT_LABEL =
