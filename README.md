@@ -2260,10 +2260,8 @@ your own:
   URLs left as they are.
 - **`jrock-prompt-translate-to-arabic.txt`**, **`-chinese`**, **`-french`**, **`-russian`**,
   **`-spanish`** — the same prompt for the other official languages of the United Nations.
-  Only the target language changes, along with what goes with it: names written in the target
-  script (Arabic, Simplified Chinese, Cyrillic) or kept as they are in Latin script, the
-  example term translated into that language, and the `Translated from: <language>` line kept
-  in English so an agent can read it back.
+  Only the target language changes, and the `Translated from: <language>` line stays in
+  English so an agent can read it back.
 
 All of them end in bare `@img` / `@txt` lines. Those are **placeholders, not tokens** — a real
 include token carries a 12-hex-digit hash, so a bare one is only ever sent as the text it is.
