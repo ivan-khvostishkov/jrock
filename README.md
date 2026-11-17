@@ -2254,13 +2254,10 @@ your own:
   numbers and retention years come from. Open it with Ctrl+O, press Ctrl+I on each `@txt` line,
   and send it yourself.
 - **`jrock-prompt-translate-to-english.txt`** — translate a document into English and answer
-  with **nothing but the translation**, after one `Translated from: <language>` line. All of it,
-  not a summary; the original's paragraphs, headings, lists, tables and page separators kept;
-  numbers, dates, amounts, reference numbers, addresses and URLs copied rather than
-  reformatted; names transliterated with the original in parentheses the first time, and terms
-  with no English equivalent given the same treatment (*income tax return
-  (Einkommensteuererklaerung)*). What cannot be read becomes `[unreadable]` instead of a guess,
-  and what can — a stamp, a signature, a handwritten note — is translated and marked as such.
+  with **nothing but the translation**, after one `Translated from: <language>` line. A few
+  short lines: every sentence in English and none copied from the original; the paragraphs,
+  headings, lists, tables and page breaks kept; numbers, dates, amounts, names, addresses and
+  URLs left as they are.
 - **`jrock-prompt-translate-to-arabic.txt`**, **`-chinese`**, **`-french`**, **`-russian`**,
   **`-spanish`** — the same prompt for the other official languages of the United Nations.
   Only the target language changes, along with what goes with it: names written in the target
