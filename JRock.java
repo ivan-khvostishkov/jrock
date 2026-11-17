@@ -156,9 +156,13 @@ public class JRock {
     private static final String PROMPT = "Hello, assistant.";
 
     // Request timeouts (seconds). The model list is a quick metadata call; a
-    // completion can legitimately take much longer.
+    // completion can legitimately take much longer, and how much longer depends on the
+    // model - so its timeout is a setting (Configure's "Model timeout", kept per folder
+    // as model-timeout$), one of CHAT_TIMEOUT_OPTIONS, and absent is 60.
     private static final int MODELS_TIMEOUT_SECONDS  = 30;
-    private static final int CHAT_TIMEOUT_SECONDS    = 60;
+    private static final int[] CHAT_TIMEOUT_OPTIONS  = { 10, 20, 30, 60, 90, 120, 180, 300, 360 };
+    private static final int CHAT_TIMEOUT_DEFAULT    = 60;
+    private static volatile int chatTimeoutSeconds   = CHAT_TIMEOUT_DEFAULT;
     private static final int CONNECT_TIMEOUT_SECONDS = 30;
     // Downloading a page or an image the user asked for (see fetchUrl). Not
     // an API call at all - some other server's, on a link that may well be slow -
@@ -1284,6 +1288,7 @@ public class JRock {
     // typed for, a credential being nobody's idea of a convenience feature.
     private static final String CONFIG_ENDPOINT = "endpoint";
     private static final String CONFIG_MODEL  = "model";
+    private static final String CONFIG_MODEL_TIMEOUT = "model-timeout";
     // Kept per folder for the same reason the model is: one folder holds receipts to
     // read at 203 dpi and another holds drawings that need 300, and an agent installed
     // from each (the installer writes one entry per agent per folder) is then two
@@ -1462,6 +1467,7 @@ public class JRock {
             }
             String model = settings.get(CONFIG_MODEL);
             if (model != null) MODEL_ID = model;
+            chatTimeoutSeconds = chatTimeoutOf(settings.get(CONFIG_MODEL_TIMEOUT));
             adoptImagesDpi(settings.get(CONFIG_IMAGES_DPI));
             // Absent is a value here, not "keep what we had": a folder whose file names
             // no device has none, and Narrate says so rather than using the last one's.
@@ -1539,6 +1545,7 @@ public class JRock {
         StringBuilder text = new StringBuilder(CONFIG_HEADER);
         appendSetting(text, CONFIG_ENDPOINT, ENDPOINT);
         appendSetting(text, CONFIG_MODEL, MODEL_ID);
+        appendSetting(text, CONFIG_MODEL_TIMEOUT, String.valueOf(chatTimeoutSeconds));
         appendSetting(text, CONFIG_IMAGES_DPI, String.valueOf(imagesDpi));
         appendSetting(text, CONFIG_NARRATE_DEVICE, narrateDevice);   // blank: left out
         appendSetting(text, CONFIG_CRACKLE, crackleTone);            // blank: left out
@@ -1592,6 +1599,18 @@ public class JRock {
         } catch (NumberFormatException ignore) {
             return 0;
         }
+    }
+
+    // A stored model timeout in seconds, or 60 for anything the Configure dialog does
+    // not offer - its dropdown is not editable, as with the MP4 frames below.
+    private static int chatTimeoutOf(String stored) {
+        try {
+            int n = Integer.parseInt(trimmed(stored));
+            for (int option : CHAT_TIMEOUT_OPTIONS) {
+                if (option == n) return n;
+            }
+        } catch (NumberFormatException ignore) { /* absent or not a number */ }
+        return CHAT_TIMEOUT_DEFAULT;
     }
 
     // A stored MP4 frame count, or the default for anything the Configure dialog does
@@ -8033,6 +8052,16 @@ public class JRock {
         historyF.setToolTipText("With History ticked, how many earlier requests go with "
                 + "each message, each with its answer: 4 sends at most 8 earlier messages. "
                 + "Unlimited sends the whole conversation.");
+        javax.swing.JComboBox<Integer> timeoutF = new javax.swing.JComboBox<>();
+        for (int n : CHAT_TIMEOUT_OPTIONS) timeoutF.addItem(n);
+        timeoutF.setName("modelTimeout");
+        timeoutF.setSelectedItem(chatTimeoutSeconds);
+        timeoutF.setFont(timeoutF.getFont().deriveFont(java.awt.Font.PLAIN));
+        timeoutF.setToolTipText("How long a send waits for the model's answer before "
+                + "giving up. A reasoning model on a long prompt can need minutes.");
+        javax.swing.JPanel timeoutRow = new javax.swing.JPanel(new BorderLayout(12, 0));
+        timeoutRow.add(timeoutF, BorderLayout.WEST);
+        timeoutRow.add(new javax.swing.JLabel("seconds"), BorderLayout.CENTER);
         javax.swing.JPanel historyRow = new javax.swing.JPanel(new BorderLayout(12, 0));
         historyRow.add(historyF, BorderLayout.WEST);
 
@@ -8058,6 +8087,7 @@ public class JRock {
                 isCheerpJ() ? pasteRow(keyF, "key") : keyF);
         addRow(general, c, row++, "API endpoint:", endpointF);
         addRow(general, c, row++, "Model:", modelF);
+        addRow(general, c, row++, "Model timeout:", timeoutRow);
         addRow(general, c, row++, "Your name:", operatorF);
         addRow(general, c, row++, "", autoBackupF);
         addRow(general, c, row++, "History limit:", historyRow);
@@ -8305,6 +8335,8 @@ public class JRock {
         Object selected = modelF.getEditor().getItem();  // typed or picked value
         String m = (selected == null ? "" : selected.toString().trim());
         if (!m.isEmpty()) { MODEL_ID = m; }
+        Object timeout = timeoutF.getSelectedItem();
+        if (timeout instanceof Integer) { chatTimeoutSeconds = (Integer) timeout; }
 
         // The History limit: a value that is no number keeps the one there was.
         Object limit = historyF.getEditor().getItem();
@@ -20679,7 +20711,7 @@ public class JRock {
         // wall clock can step sideways mid-request and a negative duration would be
         // worse than none.
         long sentAt = System.nanoTime();
-        HttpReply resp = http.send("POST", endpoint(), headers, body, CHAT_TIMEOUT_SECONDS);
+        HttpReply resp = http.send("POST", endpoint(), headers, body, chatTimeoutSeconds);
         long rtt = (System.nanoTime() - sentAt) / 1_000_000L;
 
         if (resp.status != 200) {
