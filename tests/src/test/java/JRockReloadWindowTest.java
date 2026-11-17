@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
  * A push-to-talk JRock records every turn and attaches it, so a month of talking is
  * hundreds of audio includes in one log - and reading all of them back at every start is
  * work done for files no question will ever mention again. Startup reads the last few
- * requests instead (the folder's History limit, or ten), and the prompt menu's
+ * requests instead (the folder's Append limit, or ten), and the prompt menu's
  * <em>Reload all includes</em> reads the whole log.
  * <p>
  * What has to be true of that cut is the point of this test: it keeps the gray lines

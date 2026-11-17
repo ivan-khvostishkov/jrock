@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test;
  * The date itself is the locale's own, so what is asserted here is the SHAPE: the role,
  * the separators, the name at the end, and that no part of it is a clock with seconds in
  * it. And the one invariant underneath: a header suffix is what says a message was sent
- * with History on, so a side question has none at all and stays out of the conversation.
+ * with Append on, so a side question has none at all and stays out of the conversation.
  *
  * @see JRockGuiFixture for how the application is started and stopped
  */
@@ -62,7 +62,7 @@ class JRockHeaderTest extends JRockGuiFixture {
         awaitReadyCount(1);
         field("operatorName").set(null, "Ivan");
 
-        // History off is what withTimestamp=false means. The name is on the header all
+        // Append off is what withTimestamp=false means. The name is on the header all
         // the same; the missing time is what dialogHistory reads it by.
         dialogWithoutTime("human", "a side question");
         dialogWithoutTime("assistant", "a side answer");
@@ -77,8 +77,8 @@ class JRockHeaderTest extends JRockGuiFixture {
         awaitLogLine("its answer", LINE_TIMEOUT_SECONDS);
 
         List<String[]> history = dialogHistory();
-        assertThat(history).describedAs("what History would send").hasSize(2);
-        assertThat(history.get(0)[1]).describedAs("and it is the one asked with History on")
+        assertThat(history).describedAs("what Append would send").hasSize(2);
+        assertThat(history.get(0)[1]).describedAs("and it is the one asked with Append on")
                 .isEqualTo("a question in the conversation");
     }
 

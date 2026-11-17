@@ -53,8 +53,8 @@
 // quiet room and an unplugged microphone look identical to the listening call itself,
 // and they mean opposite things.
 //
-// The prompt is cleared before every recording, and History is as JRock has it: on, the
-// model hears the conversation so far - as much as the History limit in Configure lets
+// The prompt is cleared before every recording, and Append is as JRock has it: on, the
+// model hears the conversation so far - as much as the Append limit in Configure lets
 // through - so a question it asked can be answered in the next recording; off, each
 // turn stands alone. The whole conversation is in JRock's transcript either way, and
 // closing this window hands JRock back to you with it.
@@ -81,7 +81,7 @@
 // (JRockGeoLocation.java) on 127.0.0.1:LOCATION_PORT is sent "#here", and the line it sends
 // back - "Munich, Bavaria, Lat: 48.13, Lon: 11.59" - goes to the model as it is, as the
 // next prompt; its reply is the turn's answer. Once a turn. The model knows which
-// question that answers only with History on. Without the agent, or when it does not
+// question that answers only with Append on. Without the agent, or when it does not
 // know, the request is shown and read aloud after all, and the status line says why.
 //
 // Weather: an answer that is only "I need weather for this location: ..." is not shown or

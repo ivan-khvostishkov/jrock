@@ -1331,7 +1331,7 @@ public class JRock {
     // "Ivan" and the one a flow files letters in is nobody.
     private static final String CONFIG_OPERATOR = "operator";
     private static volatile String operatorName = "";
-    // How many earlier requests History sends, each with the answers after it: a
+    // How many earlier requests Append sends, each with the answers after it: a
     // positive number, and absent (or 0) is all of them. Per folder, like the model it
     // is usually a matter of - one model's context holds a long conversation, another's
     // does not.
@@ -1339,7 +1339,7 @@ public class JRock {
     private static volatile int historyLimit = 0;
     private static final String HISTORY_UNLIMITED = "Unlimited";
     private static volatile boolean clockOn = true;
-    // Whether the History checkbox is ticked: true or false, and absent is false - the
+    // Whether the Append checkbox is ticked: true or false, and absent is false - the
     // checkbox's default.
     private static final String CONFIG_HISTORY = "history";
     private static volatile boolean historyOn = false;
@@ -1650,7 +1650,7 @@ public class JRock {
         }
     }
 
-    // A History limit as the config file or the Configure dialog has it: a whole number
+    // An Append limit as the config file or the Configure dialog has it: a whole number
     // of requests, where 0, "Unlimited" or nothing at all is no limit. Anything else -
     // a typo, a negative - is `otherwise`, so a bad value never becomes a limit nobody
     // chose.
@@ -1666,7 +1666,7 @@ public class JRock {
         }
     }
 
-    // The part of the dialog History sends: the last `limit` requests, each with what
+    // The part of the dialog Append sends: the last `limit` requests, each with what
     // came after it - its answer, or answers - so 4 is at most 8 messages when every
     // request was answered once. 0 is everything. Cut at a request, never between one
     // and its answer, so the model never gets an answer without its question.
@@ -2408,7 +2408,7 @@ public class JRock {
             DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS");
 
     // Human-readable local date/time in the user's locale (e.g. "Mon, 14 Sep 2026,
-    // 10:01"). Used for the startup line and, with History on, the dialog header
+    // 10:01"). Used for the startup line and, with Append on, the dialog header
     // timestamps.
     //
     // TO THE MINUTE, not to the second. A header is read, not measured: nobody has ever
@@ -2855,12 +2855,12 @@ public class JRock {
             return sb.toString();
         }
 
-        // Returns the dialog turns History sends, in order, as {role, text} pairs
+        // Returns the dialog turns Append sends, in order, as {role, text} pairs
         // (role is ROLE_HUMAN or ROLE_ASSISTANT): the messages that were themselves
-        // sent - or answered - with History ticked, which are the ones whose header
+        // sent - or answered - with Append ticked, which are the ones whose header
         // carries the time (see dialog), in this session or restored from the log.
-        // A question asked with History off is a side question: it and its answer are
-        // left out, so the conversation History carries goes on as if it was never
+        // A question asked with Append off is a side question: it and its answer are
+        // left out, so the conversation Append carries goes on as if it was never
         // asked. Gray entries are excluded.
         //
         // AN OPERATOR MESSAGE NOBODY ANSWERED IS LEFT OUT TOO: one whose send failed,
@@ -2868,7 +2868,7 @@ public class JRock {
         // operator message (or the end). The model never saw it, and the usual next move
         // is to send the same prompt again - so 1, 2, 3 (timed out), 3 goes as 1, 2, 3,
         // not with the 3 twice, and the failed try does not use up a request of the
-        // History limit either.
+        // Append limit either.
         java.util.List<String[]> dialogHistory() {
             java.util.List<String[]> out = new ArrayList<>();
             for (Entry e : entries) {
@@ -3283,7 +3283,7 @@ public class JRock {
      * built, and nothing that touches the transcript.
      *
      * <p>Split off because the two halves are wanted at different moments. The controls
-     * are made from this folder's settings - the Clock and History checkboxes are
+     * are made from this folder's settings - the Clock and Append checkboxes are
      * constructed with its values in them - so this has to run before they exist. The
      * other half reads a log of any size off the disk and styles it into a text pane,
      * which is the slowest thing JRock does at startup and has no business happening
@@ -3779,16 +3779,16 @@ public class JRock {
         // put them in - which is the end of this method.
         adoptSession();
 
-        // "History" mode: when on, each send includes the full prior dialog so the model
+        // "Append" mode: when on, each send includes the full prior dialog so the model
         // sees a continuous conversation, not a single message.
         //
-        // Called History, one short word, because the bottom bar has to fit on a
-        // phone, and because a checkbox wants a noun: it sits beside Clock, and the
-        // pair reads as the two things that can travel with a message - the time, and
-        // what was said before. A verb like Continue or Append reads as a button that
-        // does something now, which is the one thing a checkbox never does.
-        // Kept per folder, as history$ in the config.
-        javax.swing.JCheckBox extendMode = new javax.swing.JCheckBox("History", historyOn);
+        // Called Append, one short word, because the bottom bar has to fit on a phone,
+        // and because it says what the box does to a send: the earlier dialog is
+        // appended to it. Unticked, nothing is appended - and nothing is lost either:
+        // every message is kept in the log and in __JRock/messages/ either way, which a
+        // name like "History" made sound otherwise. Kept per folder, as history$ in the
+        // config, the name it had before.
+        javax.swing.JCheckBox extendMode = new javax.swing.JCheckBox("Append", historyOn);
         extendMode.setToolTipText(
                 "Send the whole prior dialog with each message, so the model follows the "
                 + "conversation (Ctrl+E)");
@@ -3796,10 +3796,10 @@ public class JRock {
             historyOn = extendMode.isSelected();
             saveConfigQuietly();
         });
-        explains(extendMode, "History", "Ticked: what was already said in this "
+        explains(extendMode, "Append", "Ticked: what was already said in this "
                 + "conversation goes out with each new message, so the model follows it "
                 + "instead of reading one message on its own. How much goes is the "
-                + "History limit in Configure; every message sent is one you pay for, so "
+                + "Append limit in Configure; every message sent is one you pay for, so "
                 + "a long conversation costs more per send. Unticked, each message stands "
                 + "alone (Ctrl+E).\n\n"
                 + "With it on, each header in the log is dated as well, so the order of "
@@ -3823,7 +3823,7 @@ public class JRock {
                 + "to the model with each message, as one short extra message of its own, "
                 + "so \"today\", \"this evening\" and \"last week\" mean what you mean by "
                 + "them. Unticked, the model is told nothing about the time.\n\n"
-                + "This is not the date the log prints after a header, which History turns "
+                + "This is not the date the log prints after a header, which Append turns "
                 + "on: that one is written for you to read and is never sent. Each clock "
                 + "that is sent is saved as its own __JRock/messages/<date>-<time>-clock.txt, "
                 + "so the record shows exactly what the model was told.");
@@ -4020,7 +4020,7 @@ public class JRock {
             String calling = "Calling [" + MODEL_ID + "] at " + pathOf(endpoint());
             log.gray(extend
                     ? calling + " (extend: " + history.size() + " prior turns"
-                      + (historyLimit > 0 ? ", History limit " + historyLimit : "") + ") ..."
+                      + (historyLimit > 0 ? ", Append limit " + historyLimit : "") + ") ..."
                     : calling + " ...");
             // The line is not quite silent while the answer is on its way (see crackleOn).
             crackleOn();
@@ -4191,11 +4191,11 @@ public class JRock {
         split.setOneTouchExpandable(true);
 
         // Bottom bar: Send and what Enter does on the left, the two send-time checkboxes
-        // on the right, same row. Zero gaps in this layout keep History flush with the
+        // on the right, same row. Zero gaps in this layout keep Append flush with the
         // bar's own right margin, so the space before it is a strut rather than a hgap.
         //
         // Enter belongs beside the button and not with the other two: it says what a key
-        // does in this window, while Clock and History say what goes out with the next
+        // does in this window, while Clock and Append say what goes out with the next
         // message. Beside the button it also sits where the eye already is.
         javax.swing.JPanel sendSide = new javax.swing.JPanel(
                 new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 0, 0));
@@ -4265,7 +4265,7 @@ public class JRock {
 
         // THE ENTER TICK GOES WHEN THERE IS NO ROOM FOR IT, and comes back when there is.
         //
-        // This row is Send and Enter on one side, the microphone, Clock and History on the
+        // This row is Send and Enter on one side, the microphone, Clock and Append on the
         // other, and a BorderLayout gives each side the width it asks for: narrower than
         // the two of them together, it does not shrink either - they run into each other,
         // and what the operator sees is a checkbox clipped to "E" with the mic's red dot
@@ -4274,7 +4274,7 @@ public class JRock {
         //
         // So Enter is the one that gives way. It is the least of the four: it starts
         // unticked, it is never remembered, and what it does is also what Ctrl+Enter and
-        // Shift+Enter do whichever way it stands - while Clock and History say what goes
+        // Shift+Enter do whichever way it stands - while Clock and Append say what goes
         // out with the next message, and the mic says the microphone is open. Hidden, the
         // key simply types a new line, which is what the box says when it is unticked.
         //
@@ -4358,8 +4358,8 @@ public class JRock {
             @Override public void actionPerformed(ActionEvent e) { dialogOnly.doClick(); }
         });
 
-        // Ctrl+E toggles History (E for extend, which is what the field is named and
-        // what History does to a request; Ctrl+H is a text area's backspace).
+        // Ctrl+E toggles Append (E for extend, which is what the field is named and
+        // what Append does to a request; Ctrl+H is a text area's backspace).
         frame.getRootPane().getInputMap(javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW).put(
                 KeyStroke.getKeyStroke(KeyEvent.VK_E, InputEvent.CTRL_DOWN_MASK), "jrock-toggle-extend");
         frame.getRootPane().getActionMap().put("jrock-toggle-extend", new AbstractAction() {
@@ -5379,7 +5379,7 @@ public class JRock {
     // on a touch screen - with its name and a few plain sentences on what it does.
     //
     // A tooltip says less and says it only to a mouse: a phone has nothing to hover
-    // with, so without this the short labels the bottom bar needs - Clock, History,
+    // with, so without this the short labels the bottom bar needs - Clock, Append,
     // Enter - are names to be guessed at, and Clock in particular is guessed at wrongly
     // (it is the time sent to the model, not the date the log prints). A popup opens
     // where the finger is, closes on the next tap, and takes nothing away from the
@@ -6115,8 +6115,8 @@ public class JRock {
     //
     // what finishes the sentence "Automation started: ", so the transcript says which
     // automation this was - the log being the only record of it afterwards.
-    // History is left as it is: whether the model hears the conversation so far, and how
-    // much of it, is the History checkbox and the History limit in Configure.
+    // Append is left as it is: whether the model hears the conversation so far, and how
+    // much of it, is the Append checkbox and the Append limit in Configure.
     public static String automationBegin(String what) {
         String problem = offEdt();
         if (problem != null) return problem;
@@ -8034,7 +8034,7 @@ public class JRock {
         cacheF.setToolTipText("A prompt identical to one answered before - same text, same "
                 + "included files - gets that answer again, with no call to Bedrock. Every "
                 + "file in __JRock/messages/ counts: delete the ones whose answers should not "
-                + "be reused. Not for a prompt that goes with History's earlier messages.");
+                + "be reused. Not for a prompt that goes with Append's earlier messages.");
         // OPENING WHAT WAS JUST WRITTEN. Not offered in a browser tab, where there is no
         // default program to hand a file to: the export lands in the page's own storage
         // and the Files... browser is how it is reached, so a tick here would be a tick
@@ -8105,7 +8105,7 @@ public class JRock {
         dpiUnit.setToolTipText(dpiF.getToolTipText());
         dpiRow.add(dpiUnit, BorderLayout.CENTER);
 
-        // How much of the conversation History sends. Editable, since any number is a
+        // How much of the conversation Append sends. Editable, since any number is a
         // number worth having; the list only offers the usual ones.
         javax.swing.JComboBox<String> historyF = new javax.swing.JComboBox<>(new String[] {
                 HISTORY_UNLIMITED, "1", "2", "3", "4", "5", "8", "10", "20", "50" });
@@ -8113,7 +8113,7 @@ public class JRock {
         historyF.setName("historyLimit");
         historyF.setSelectedItem(historyLimit > 0 ? String.valueOf(historyLimit) : HISTORY_UNLIMITED);
         historyF.setFont(historyF.getFont().deriveFont(java.awt.Font.PLAIN));
-        historyF.setToolTipText("With History ticked, how many earlier requests go with "
+        historyF.setToolTipText("With Append ticked, how many earlier requests go with "
                 + "each message, each with its answer: 4 sends at most 8 earlier messages. "
                 + "Unlimited sends the whole conversation.");
         javax.swing.JComboBox<Integer> timeoutF = new javax.swing.JComboBox<>();
@@ -8154,10 +8154,10 @@ public class JRock {
         addRow(general, c, row++, "Model timeout:", timeoutRow);
         addRow(general, c, row++, "Your name:", operatorF);
         addRow(general, c, row++, "", autoBackupF);
-        addRow(general, c, row++, "History limit:", historyRow);
+        addRow(general, c, row++, "Append limit:", historyRow);
         addRow(general, c, row++, "", cacheF);
         // The three that are about includes, last and together, under one label in the
-        // left column - the same place "History limit:" names what its row is about. A
+        // left column - the same place "Append limit:" names what its row is about. A
         // run of checkboxes against an empty column reads as one list of unrelated
         // switches; a label over them says which three belong to each other.
         addRow(general, c, row++, "Includes:", refsF);
@@ -8402,7 +8402,7 @@ public class JRock {
         Object timeout = timeoutF.getSelectedItem();
         if (timeout instanceof Integer) { chatTimeoutSeconds = (Integer) timeout; }
 
-        // The History limit: a value that is no number keeps the one there was.
+        // The Append limit: a value that is no number keeps the one there was.
         Object limit = historyF.getEditor().getItem();
         historyLimit = parseHistoryLimit(limit == null ? "" : limit.toString(), historyLimit);
 
@@ -8883,7 +8883,7 @@ public class JRock {
     // open somewhere its bottom or its right edge would be past the edge of the screen,
     // it slides back by as much as it has to. Swing's own fitting keeps the top-left
     // corner where it was asked for, which for a tall popup opened from the bottom bar -
-    // the Clock and History checkboxes, Send - is a window with its last lines under the
+    // the Clock and Append checkboxes, Send - is a window with its last lines under the
     // edge of the screen.
     private static final class FittedPopupMenu extends javax.swing.JPopupMenu {
         @Override public void show(java.awt.Component invoker, int x, int y) {
@@ -8946,7 +8946,7 @@ public class JRock {
             + "bedrock-key.txt - the API key, on a line of its own, so it can be locked "
             + "down or deleted without touching anything else.\n\n"
             + "jrock-config.txt - every other setting of this folder: endpoint, model, "
-            + "Images DPI, History limit, the speaker and microphone, and the checkboxes "
+            + "Images DPI, Append limit, the speaker and microphone, and the checkboxes "
             + "Configure and the window remember.\n\n"
             + "includes/ - one folder holding everything an include is made from: a "
             + "copy of each file picked with Ctrl+I, and whatever a conversion made of it, "
@@ -9081,7 +9081,7 @@ public class JRock {
             + "and outputs are preserved.\n\n"
             + "Clock and the date in the log are two different things. Clock sends the "
             + "model the local time and zone with each message; the date printed after a "
-            + "role header, which History turns on, is written for you and is never sent. "
+            + "role header, which Append turns on, is written for you and is never sent. "
             + "Untick Clock and the model is told nothing about the time, however many "
             + "dates the transcript shows.\n\n"
             + "Your name, in Configure, is optional and off until you set it. Given one, "
@@ -9150,7 +9150,7 @@ public class JRock {
         keys.add(new String[] {"Ctrl+Shift+R", "The same selection as RTF"});
         keys.add(new String[] {"Ctrl+P", "Print log (or the selected text) / save as PDF"});
         keys.add(new String[] {"Ctrl+D", "Dialog only, Monolog only, everything"});
-        keys.add(new String[] {"Ctrl+E", "Toggle History (send the prior dialog too)"});
+        keys.add(new String[] {"Ctrl+E", "Toggle Append (send the prior dialog too)"});
         keys.add(new String[] {"Ctrl+M", "Window size and position (Configure, Window tab)"});
         keys.add(new String[] {"Ctrl+,", "Configure"});
         keys.add(new String[] {"F1", "This Help window"});
@@ -10886,7 +10886,7 @@ public class JRock {
     // A new file every time, named for the moment it was made (see stampedWav). For a
     // recording that is not only for troubleshooting but a requirement: a recording is an
     // include, and an include is checked at every send against the file it names
-    // (verifyIncludes), History's earlier turns included - so one file overwritten would
+    // (verifyIncludes), Append's earlier turns included - so one file overwritten would
     // change under every earlier token of it and stop the conversation from going on.
     //
     // With Transcribe recordings on (Windows), the recording is not included but heard:
@@ -13637,14 +13637,14 @@ public class JRock {
         return timeline;
     }
 
-    // How many requests back startup reads when no History limit says otherwise.
+    // How many requests back startup reads when no Append limit says otherwise.
     //
     // Ten, because that is about as far back as a conversation is carried on from by
     // hand, and because the limit it stands in for means "all of it" - which is the
     // setting an agent's folder has, and an agent's log is the long one.
     private static final int RELOAD_REQUESTS_DEFAULT = 10;
 
-    // The number startup uses: the History limit when this folder has one, since that is
+    // The number startup uses: the Append limit when this folder has one, since that is
     // already the operator's own answer to "how much of this conversation still matters",
     // and ten when it does not.
     private static int reloadRequests() {

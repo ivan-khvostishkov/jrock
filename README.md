@@ -772,9 +772,9 @@ bill, and a guess is not one.
   transcript. Click it once more, or press Ctrl+D again, and the box shows a dash and reads
   **Monolog only**: your own prompts are hidden too, and only the model's answers are left, to
   read straight through. A third click shows everything again.
-- **History** mode (Ctrl+E): each send includes the prior dialog so the model sees a
+- **Append** mode (Ctrl+E): each send has the prior dialog appended, so the model sees a
   continuous conversation (stateless multi-turn) — or only its last requests, each with its
-  answer, when a [**History limit**](#configure-dialog-top-left-button) §28 is set. In this mode role headers
+  answer, when an [**Append limit**](#configure-dialog-top-left-button) §28 is set. In this mode role headers
   carry **the time and who said it**:
 
   ```
@@ -792,8 +792,8 @@ bill, and a guess is not one.
   without it a question's header ends at the time. A transcript read a year later is a
   conversation between two parties neither of whom is otherwise named on it, and a log from a
   folder an agent works in is one where *who* is the question. That timestamp is also what
-  History goes by:
-  it sends **only the messages that were sent with History ticked**, and their answers. Untick
+  Append goes by:
+  it sends **only the messages that were sent with Append ticked**, and their answers. Untick
   it to ask a **side question**, and the question and its answer stay out of the conversation:
   tick it again and the dialog goes on as if they had never been asked. The headers are kept in
   `jrock-log.txt`, so this holds after a restart too.
@@ -804,7 +804,7 @@ bill, and a guess is not one.
   answer is "a new line, nothing else". It starts off, and stays off next time, so that answer
   never depends on a window that has already closed.
   **It goes when the bottom bar has no room for it**, and comes back when it has. That row is
-  Send and Enter on one side, the microphone, Clock and History on the other, and a `BorderLayout`
+  Send and Enter on one side, the microphone, Clock and Append on the other, and a `BorderLayout`
   gives each side the width it asks for: narrower than the two together, it does not shrink either
   — they run into each other, and what you see is a checkbox clipped to *"E"* against the mic's
   red dot. Which happens at an ordinary width, because [the mic label](#mic-always-on) §30 appears
@@ -812,7 +812,7 @@ bill, and a guess is not one.
 
   Enter is the one that gives way, being the least of the four: it starts unticked, it is never
   remembered, and what it does is also what Ctrl+Enter and Shift+Enter do whichever way it stands
-  — while Clock and History say what goes out with the next message and the mic says the
+  — while Clock and Append say what goes out with the next message and the mic says the
   microphone is open. Hidden, the key types a new line, which is what the box says when it is
   unticked. The test is **measured**, not a width in pixels: the preferred widths of both sides
   against the room there is, re-checked on every resize and twice a second (the mic's own timer),
@@ -936,9 +936,9 @@ bill, and a guess is not one.
   to the text it stands for, rather than a folder to be searched by the timestamp of a send. A
   send that failed wrote no reply file, and its response header stays bare.
 
-![Two timestamped turns with History and Dialog only both on](images/windows-04-two-turns-history-and-dialog-only.png)
+![Two timestamped turns with Append and Dialog only both on](images/windows-04-two-turns-history-and-dialog-only.png)
 
-*History (Ctrl+E) with Dialog only (Ctrl+D): the second question — "Answer from the page only" —
+*Append (Ctrl+E) with Dialog only (Ctrl+D): the second question — "Answer from the page only" —
 is answered against the page attached to the first, because the whole prior dialog was resent.
 Every gray line is hidden, so what's left is a clean, copy-pastable transcript, and the header
 timestamps keep the order of these stateless turns visible.*
@@ -979,7 +979,7 @@ Turning the setting **off** empties the table; turning it back **on** builds it 
 the folder — which is also the moment to clean `__JRock/messages/` up by hand, if old answers
 should not be reused.
 
-Only for a prompt that goes **without** [History](#conversation-log)'s earlier messages: a
+Only for a prompt that goes **without** [Append](#conversation-log)'s earlier messages: a
 message file holds the one message, and nothing on disk says what conversation an answer was
 given in. Nor does it say which model gave it, or what [Clock](#clock) §09 told it the time was —
 an answer is reused exactly as it was given.
@@ -989,14 +989,14 @@ an answer is reused exactly as it was given.
 | the same text, same includes, same bytes | **hit** — the old answer, no call, no charge |
 | one character changed | miss: a different prompt |
 | the same text, but an include's file edited since | miss — every token is re-hashed *before* the cache is asked |
-| [History](#conversation-log) on | not consulted: the request is a conversation, not a prompt |
+| [Append](#conversation-log) on | not consulted: the request is a conversation, not a prompt |
 | after a send that **failed** | miss: no answer was written after that message |
 | a different model, or [Clock](#clock) §09 now on | **hit** — nothing on disk records either, so an answer comes back exactly as it was given |
 | the setting turned off and on again | rebuilt from `__JRock/messages/`, which is the moment to delete what should not come back |
 
 ## Clock
 
-**Clock** — the checkbox left of *History*, **on by default** — sends the current
+**Clock** — the checkbox left of *Append*, **on by default** — sends the current
 local time with each message, as one extra `system` message ahead of the dialog — and with it
 **your name**, when one is set in [Configure](#configure-dialog-top-left-button) §28:
 
@@ -1043,7 +1043,7 @@ model turns out not to want a `system` message beside what you are sending it, u
 send again, which is one click in the same window.
 
 **Clock is the only time the model is told.** It is not the date printed after a role header,
-which [**History**](#conversation-log) §08 turns on: that one is written for you to read the transcript by
+which [**Append**](#conversation-log) §08 turns on: that one is written for you to read the transcript by
 and is never sent, however many dates the log shows. Right-click (or long-press) either checkbox
 and it says so itself — untick Clock and the model knows nothing about the time.
 
@@ -1196,8 +1196,8 @@ from inside the running application, and different for every way of launching it
   `clock$` (`true`/`false`) is the [**Clock**](#clock) §09 checkbox; absent is `true`.
   `operator$` is your own name, written after the time on your header lines and sent with
   the clock; absent is not set, and nothing is sent or shown.
-  `history$` (`true`/`false`) is the [**History**](#conversation-log) §08 checkbox; absent is `false`.
-  `history-limit$` is the [**History limit**](#configure-dialog-top-left-button) §28, a number of
+  `history$` (`true`/`false`) is the [**Append**](#conversation-log) §08 checkbox; absent is `false`.
+  `history-limit$` is the [**Append limit**](#configure-dialog-top-left-button) §28, a number of
   requests; absent is unlimited, and it is written only once there is a limit.
   `request-extra$` is [**extra fields for the request body**](#extra-request-fields-request-extra),
   the one setting with no row in the Configure dialog.
@@ -1215,7 +1215,7 @@ from inside the running application, and different for every way of launching it
 | `record-always-on$` | [Mic always on](#mic-always-on) §30 | `false` |
 | `clock$` | the **Clock** tick | `true` |
 | `operator$` | your name on your header lines, and in the clock | not set, and nothing is sent |
-| `history$` / `history-limit$` | the **History** tick, and how many requests back | `false`, and unlimited |
+| `history$` / `history-limit$` | the **Append** tick, and how many requests back | `false`, and unlimited |
 | `prompt-locked$` | the prompt's **Lock**, in a browser tab only | `false` |
 | `include-pdf-as$` / `include-rtf-as$` | which [conversion](#multimodal-includes-ctrli) §13 an include uses | page images, and Markdown |
 | `include-pdf-page-limit$` | how many pages of a PDF an include takes, from the first | `0`: every page |
@@ -1780,7 +1780,7 @@ Includes reloaded from the log: 1 of 3 referred to, 1 with a missing file, 1 not
 ```
 
 **A start reads the last few requests, not the whole log** — the folder's
-[**History limit**](#configure-dialog-top-left-button) §28 when it has one, since that is already
+[**Append limit**](#configure-dialog-top-left-button) §28 when it has one, since that is already
 your own answer to how much of this conversation still matters, and **ten** when it does not.
 The reason is an agent's folder rather than a person's: a
 [push-to-talk](#the-first-agent-push-to-talk-jrockpushtotalkjava) §19 JRock records every turn and
@@ -2563,7 +2563,7 @@ What it does *not* do is run headless. It starts the real window and drives it, 
 - **the prompt is read-only while the automation runs** — a keystroke landing in a prompt that
   is about to be sent is the one failure mode here that would be silent, so the field is locked,
   Send is held, and both are released at the end;
-- **History is forced off** for the duration (and restored afterwards), so pass two
+- **Append is forced off** for the duration (and restored afterwards), so pass two
   asks about a text file and not about pass one's page images all over again;
 - both turns stay in the transcript, and when the dialog closes the prompt is editable and the
   conversation is there to be continued by hand — asking the model *about* the document it just
@@ -2693,9 +2693,9 @@ the voice, so the microphone doesn't record the last answer as the next question
   that is the same gesture arriving as a failure. (The agent asks
   `automationMicReady()` for this: a quiet room and an unplugged microphone are
   indistinguishable to the listening call itself, and they mean opposite things.)
-- **History is JRock's.** The prompt is cleared before every recording; whether the model also
-  hears the conversation so far is the [**History**](#conversation-log) §08 checkbox, and how much
-  of it the [**History limit**](#configure-dialog-top-left-button) §28 in Configure. With History
+- **Append is JRock's.** The prompt is cleared before every recording; whether the model also
+  hears the conversation so far is the [**Append**](#conversation-log) §08 checkbox, and how much
+  of it the [**Append limit**](#configure-dialog-top-left-button) §28 in Configure. With Append
   on, a question the model asked can be answered in the next recording. The whole conversation
   is in JRock's transcript either way.
 - **The recording comes first in the prompt.** That is what Voxtral wants (see
@@ -2899,7 +2899,7 @@ the voice, so the microphone doesn't record the last answer as the next question
   comes back, unchanged, as the next prompt, e.g. `Munich, Bavaria, Lat: 48.13, Lon: 11.59`.
   The reply to that is the turn's answer. Once a turn: a place does not change between two
   sends, so a model that asks twice has its turn ended rather than answered. The model knows
-  which question the location answers only with History on.
+  which question the location answers only with Append on.
 - **Calendar.** When the whole answer is *"I need your calendar for today"* — or *"… for this
   week"*, or *"… for 2026-12-24 to 2026-12-26"* — the agent asks the [calendar
   agent](#a-fifth-agent-thunderbird-your-calendar-and-your-mail-jrockthunderbirdjava) on `127.0.0.1:47473`, puts the
@@ -3134,7 +3134,7 @@ It starts JRock and takes it as an automation, like the timer, and opens a small
 - **Caching.** Answers for places and coordinates are kept for the run. `#here` is kept only
   while Refresh GPS is on. Then the GPS is read again every 5 or 30 min, and the place is looked
   up again if it is automatic, so `#here` is answered at once.
-- **Run it in a folder of its own**, with History off there. A key is needed only for the
+- **Run it in a folder of its own**, with Append off there. A key is needed only for the
   openstreetmap.org lookups; GPS and typed values work without one.
 
 - **Two choices are remembered**, in `jrock-location.txt` beside the agent: **Determine
@@ -3202,7 +3202,7 @@ java -cp jrock.jar JRockWeather.java --working-dir D:\Weather
   `open-meteo.com` and its subdomains, and kept for the run by coordinates.
 - The window lists the lines asked for and the addresses given, and has a field and **Get
   address** to try one by hand.
-- It needs a key. **Run it in a folder of its own**, with History off there.
+- It needs a key. **Run it in a folder of its own**, with Append off there.
 
 ## A fifth agent: Thunderbird, your calendar and your mail (`JRockThunderbird.java`)
 
@@ -4440,7 +4440,7 @@ nothing more subtle than that. What each one does, in full:
 | Method | What it does |
 |---|---|
 | `automationAwaitReady(long millis)` | Blocks until the window is up and the model list is in. Returns why not — including the missing API key. |
-| `automationBegin(String what)` | Takes the window: prompt read-only, Send held, and a log line saying so. History is left as the checkbox has it. Mutes [Mic always on](#mic-always-on) §30 as well: nobody types into the prompt now, so nobody speaks into it either. The includes the log refers to are already known: every start [reloads them](#includes-that-outlive-the-session) §13. Refuses if an automation is already running. |
+| `automationBegin(String what)` | Takes the window: prompt read-only, Send held, and a log line saying so. Append is left as the checkbox has it. Mutes [Mic always on](#mic-always-on) §30 as well: nobody types into the prompt now, so nobody speaks into it either. The includes the log refers to are already known: every start [reloads them](#includes-that-outlive-the-session) §13. Refuses if an automation is already running. |
 | `automationLoadPrompt(Path file)` | Ctrl+O, from a path — **absolute**, or **a bare file name** of the folder this is running in, which is where an agent's own prompts are installed. Anything else is refused rather than resolved: what a relative path would be resolved against is the process's working directory, which an agent started from a right-click entry did not choose. |
 | `automationPromptText()` | The prompt's text as it stands, or `null` when there is no automation. What a loaded prompt's bare `@img` / `@txt` placeholders mean is the automation's to decide: read the text, change it, and put it back. |
 | `automationSetPrompt(String text)` | Replaces the prompt's text, the cursor at the end. |
@@ -4476,7 +4476,7 @@ that you cannot.
 
 ## Configure dialog (top-left button)
 
-![Configure's General tab: the working and prompts directories, the write-only key, the endpoint, the model, your name, the History limit, the prompt cache and the autobackup](images/windows-05-configure-general.png)
+![Configure's General tab: the working and prompts directories, the write-only key, the endpoint, the model, your name, the Append limit, the prompt cache and the autobackup](images/windows-05-configure-general.png)
 
 *Every send depends on this tab, and nothing here is guessed at: the key is write-only, the model
 is a free line over a dropdown of what the key can reach, and each row says which file keeps it.*
@@ -4492,7 +4492,7 @@ the one they are looking for.
 
 | Tab | Holds | Kept in |
 |---|---|---|
-| **General** | working directory, prompts directory, API key, endpoint, model, your name, History limit, Clock, History, the prompt cache, the autobackup | `bedrock-key.txt`, and `jrock-config.txt` for the rest |
+| **General** | working directory, prompts directory, API key, endpoint, model, your name, Append limit, Clock, Append, the prompt cache, the autobackup | `bedrock-key.txt`, and `jrock-config.txt` for the rest |
 | **Files** | in: Images DPI, how a PDF is included, how an RTF is, processed copies, Markdown references, whether a missing include stops a send — out: whether an exported DOCX or RTF opens | `jrock-config.txt` |
 | **Audio** | the speaker, the voices, the crackle, the microphone, transcribe, [Mic always on](#mic-always-on) §30 | `jrock-config.txt` — **absent in the browser**, which has neither to choose |
 | **Window** | where the window is and how big ([Ctrl+M](#the-window-its-size-place-title-and-icon) §28) | `window$` |
@@ -4536,9 +4536,9 @@ session report again, so what changed is visible in the log rather than taken on
   machine. Set it and two things follow: the model is told, with the clock, *"The operator
   you are talking to is called Ivan."*, and your own header lines in the transcript end
   with it (`[HUMAN OPERATOR] · Fri, 16 Oct 2026, 14:22 · Ivan`), where the model's end with
-  `JRock`. A question sent with History off has your name too, without the time
+  `JRock`. A question sent with Append off has your name too, without the time
   (`[HUMAN OPERATOR] · Ivan`): the time on a header is what marks a message as part of the
-  conversation History sends. Kept per folder as `operator$`, because a folder is often an agent's rather than a
+  conversation Append sends. Kept per folder as `operator$`, because a folder is often an agent's rather than a
   person's. Empty is the whole of "not set": nothing is sent, and nothing is shown.
 - **Model** — free text with a dropdown of recently fetched models. Kept in
   `__JRock/jrock-config.txt` too — as is the **Images DPI** on the Files tab, which is what makes one
@@ -4561,8 +4561,8 @@ session report again, so what changed is visible in the log rather than taken on
   `jrock-backup-yymmddhhmm.zip` in the working directory, with the Send button held for as
   long as it takes (see [**backup and restore**](#backup-and-restore) §12). Reported at startup
   only when it is **on**, so the zips it leaves in the working directory are no surprise.
-- **History limit** — how much of the conversation [**History**](#conversation-log) §08 sends with each
-  message — which is only ever the messages that were sent with History ticked: the last *N* requests, each with the answer after it, so **4** is at most 8 earlier
+- **Append limit** — how much of the conversation [**Append**](#conversation-log) §08 sends with each
+  message — which is only ever the messages that were sent with Append ticked: the last *N* requests, each with the answer after it, so **4** is at most 8 earlier
   messages before the new prompt. **Unlimited** (the default) sends it all. The cut is always
   at a request, never between one and its answer. Pick from the list or type any number; a
   value that is no number keeps the limit there was. An `#include` already sent in a request
@@ -4573,7 +4573,7 @@ session report again, so what changed is visible in the log rather than taken on
   [**Local prompt cache**](#local-prompt-cache) §08).
 
 The three below are the ones about includes, and the dialog keeps them together at the bottom of
-the tab under a single **Includes:** label in its left column — the same place **History limit:**
+the tab under a single **Includes:** label in its left column — the same place **Append limit:**
 names what its row is about. A run of checkboxes against an empty column reads as one list of
 unrelated switches; a label over them says which three belong to each other.
 
@@ -5201,7 +5201,7 @@ Windows, and in the browser (see [**recording in the browser**](#recording-in-th
   last word is still being said, and without the extra time that word is cut off. A recognizer
   then hears half a word as a different one.
 - **A new file for every recording**, named for the moment it was made. An include is checked
-  against its file at every send, including every earlier turn that History sends again. If one
+  against its file at every send, including every earlier turn that Append sends again. If one
   file were overwritten, every earlier `@audio` token would name a file that has changed since,
   and the conversation could not go on.
 - **Transcribe recordings into the prompt** (Windows; the checkbox under **Record from:**, kept
@@ -5443,11 +5443,11 @@ waiting for.*
   here: they are Configure's [**Window** tab](#the-window-its-size-place-title-and-icon) §28,
   where a Set button applies them without closing anything.
 - **Every button and checkbox in the window, and every checkbox in Configure** — its own name and
-  a few plain sentences on what it does, on a right-click or a long press. *Clock* and *History*
+  a few plain sentences on what it does, on a right-click or a long press. *Clock* and *Append*
   in particular say which of them the model is told about: Clock sends the model the local time,
   while the date the log prints after a role header is written for you and is never sent. A
   tooltip says the same thing in one line, but only to a mouse — a phone has nothing to hover
-  with, and short labels like *Clock*, *History* and *Enter* are otherwise names to be guessed at.
+  with, and short labels like *Clock*, *Append* and *Enter* are otherwise names to be guessed at.
 
 ## Windows: the Explorer entries
 
@@ -5604,15 +5604,16 @@ second variant** of its plain twin. The same list is in the window itself, behin
 | Ctrl+Shift+R | The same selection as **RTF** |
 | Ctrl+P | Print log (or the selected text) / save as PDF |
 | Ctrl+D | Dialog only, then Monolog only, then everything again |
-| Ctrl+E | Toggle History (send the prior dialog too) |
+| Ctrl+E | Toggle Append (send the prior dialog too) |
 | Ctrl+M | Open Configure on its **Window** tab (size and on-screen position) |
 | Ctrl+, | Configure |
 | F1 | Help |
 | Ctrl+Z / Ctrl+Y | Undo / redo in the prompt |
 
 Saving the log is `Ctrl+Shift+S`, under the rule above: `Ctrl+S` saves the prompt, and the log
-is its `Ctrl+Shift` twin. **`Ctrl+E`** for History is the one letter that fits nothing — `H` is
-unusable, since the toolkit makes `Ctrl+H` a backspace inside a text area. `Ctrl+Space` and
+is its `Ctrl+Shift` twin. **`Ctrl+E`** for Append is the one letter that fits nothing — `A` is
+Select all, and `H`, for what the checkbox used to be called, is unusable, since the toolkit
+makes `Ctrl+H` a backspace inside a text area. `Ctrl+Space` and
 `Ctrl+N` are bound only where the machine can record and narrate, and the window's own list
 leaves out whichever it cannot do.
 

@@ -15,7 +15,7 @@
 //
 //   1. JRock is started and taken as an automation: its prompt read-only and Mic always
 //      on muted. This JRock is the agent's own - it asks the model for the address - so
-//      run it in a folder of its own, with History off there. It needs a Bedrock API key.
+//      run it in a folder of its own, with Append off there. It needs a Bedrock API key.
 //   2. A small window opens beside JRock's: what it has been asked, and what it answered.
 //      A location typed into it and Get address asks the same way another agent would.
 //   3. Other agents ask over TCP, on the loopback interface only: connect to
