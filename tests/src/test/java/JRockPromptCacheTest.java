@@ -11,7 +11,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * The Local prompt cache and the History filter, through the real Send button (driven
+ * The Local prompt cache and the Append filter, through the real Send button (driven
  * by the automation API, which presses it).
  * <p>
  * Offline: no API key is set, so a send that does reach Bedrock fails at once - which is
@@ -107,7 +107,7 @@ class JRockPromptCacheTest extends JRockGuiFixture {
     }
 
     @Test
-    @DisplayName("History sends only the messages that were sent with History ticked")
+    @DisplayName("Append sends only the messages that were sent with Append ticked")
     @SuppressWarnings("unchecked")
     void historyLeavesOutTheSideQuestions() throws Exception {
         awaitReadyCount(1);
@@ -116,7 +116,7 @@ class JRockPromptCacheTest extends JRockGuiFixture {
         Method assistant = log.getClass().getDeclaredMethod("assistant", String.class, boolean.class);
         human.setAccessible(true);
         assistant.setAccessible(true);
-        human.invoke(log, "Let us plan a trip.", true);         // with History
+        human.invoke(log, "Let us plan a trip.", true);         // with Append
         assistant.invoke(log, "Where to?", true);
         human.invoke(log, "Side question: what is 2+2?", false); // without
         assistant.invoke(log, "4.", false);
@@ -140,7 +140,7 @@ class JRockPromptCacheTest extends JRockGuiFixture {
     }
 
     @Test
-    @DisplayName("History leaves out a request nobody answered, so a retry is not sent twice")
+    @DisplayName("Append leaves out a request nobody answered, so a retry is not sent twice")
     @SuppressWarnings("unchecked")
     void historyLeavesOutTheUnansweredRequests() throws Exception {
         awaitReadyCount(1);

@@ -237,9 +237,9 @@ public final class Screenshots {
         // own ** shows in it - and the usage and cost of the send on the line below.
         send("03-the-answer-in-the-log", window);
 
-        // A second turn with History on, so the log shows a conversation rather than one
+        // A second turn with Append on, so the log shows a conversation rather than one
         // exchange, and Dialog only on, which hides the gray machinery around it.
-        tick(window, "History");
+        tick(window, "Append");
         JRock.automationSetPrompt("Who do I pay, and how? Answer from the page only.\n");
         send(null, window);
         tick(window, "Dialog only");

@@ -14,7 +14,7 @@
 //
 //   1. JRock is started and taken as an automation: its prompt read-only and Mic always
 //      on muted. This JRock is the agent's own - it asks the model what the agent cannot
-//      work out by itself - so run it in a folder of its own, with History off there.
+//      work out by itself - so run it in a folder of its own, with Append off there.
 //   2. A small window opens beside JRock's. Nothing in it is kept across runs:
 //        - Place: as you would say it, "Munich, Bavaria" - typed at every start, or, with
 //          Determine automatically, found from the coordinates.
