@@ -57,17 +57,20 @@ class JRockHeaderTest extends JRockGuiFixture {
     }
 
     @Test
-    @DisplayName("a side question has no suffix at all, and stays out of the conversation")
-    void aSideQuestionCarriesNothing() throws Exception {
+    @DisplayName("a side question carries the name but no time, and stays out of the conversation")
+    void aSideQuestionCarriesTheNameAlone() throws Exception {
         awaitReadyCount(1);
         field("operatorName").set(null, "Ivan");
 
-        // History off is what withTimestamp=false means, and the empty suffix is what
-        // dialogHistory reads it by - so the name must not be written there either.
+        // History off is what withTimestamp=false means. The name is on the header all
+        // the same; the missing time is what dialogHistory reads it by.
         dialogWithoutTime("human", "a side question");
-        awaitLogLine("a side question", LINE_TIMEOUT_SECONDS);
+        dialogWithoutTime("assistant", "a side answer");
+        awaitLogLine("a side answer", LINE_TIMEOUT_SECONDS);
         assertThat(headerBefore("a side question")).describedAs("a side question's header")
-                .isEqualTo(HUMAN);
+                .isEqualTo(HUMAN + " \u00B7 Ivan");
+        assertThat(headerBefore("a side answer")).describedAs("a side answer's header")
+                .isEqualTo(ASSISTANT);
 
         dialog("human", "a question in the conversation");
         dialog("assistant", "its answer");
