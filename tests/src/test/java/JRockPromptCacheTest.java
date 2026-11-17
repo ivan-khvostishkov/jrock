@@ -139,6 +139,41 @@ class JRockPromptCacheTest extends JRockGuiFixture {
                 "Rome it is.");
     }
 
+    @Test
+    @DisplayName("History leaves out a request nobody answered, so a retry is not sent twice")
+    @SuppressWarnings("unchecked")
+    void historyLeavesOutTheUnansweredRequests() throws Exception {
+        awaitReadyCount(1);
+        Object log = log();
+        Method human = log.getClass().getDeclaredMethod("human", String.class, boolean.class);
+        Method assistant = log.getClass().getDeclaredMethod("assistant", String.class, boolean.class);
+        human.setAccessible(true);
+        assistant.setAccessible(true);
+        human.invoke(log, "One.", true);
+        assistant.invoke(log, "Answer one.", true);
+        human.invoke(log, "Two.", true);
+        assistant.invoke(log, "Answer two.", true);
+        human.invoke(log, "Three.", true);      // timed out: nothing came back
+        human.invoke(log, "Three.", true);      // sent again
+        assistant.invoke(log, "Answer three.", true);
+        human.invoke(log, "Four.", true);       // failed too, and the last thing in the log
+        awaitLogLine("Four.", 10);
+
+        Method history = log.getClass().getDeclaredMethod("dialogHistory");
+        history.setAccessible(true);
+        List<String[]> turns = new java.util.ArrayList<>();
+        org.assertj.swing.edt.GuiActionRunner.execute(new org.assertj.swing.edt.GuiTask() {
+            @Override
+            protected void executeInEDT() throws Exception {
+                turns.addAll((List<String[]>) history.invoke(log));
+            }
+        });
+        List<String> texts = new java.util.ArrayList<>();
+        for (String[] turn : turns) texts.add(turn[1]);
+        assertThat(texts).containsExactly("One.", "Answer one.", "Two.", "Answer two.",
+                "Three.", "Answer three.");
+    }
+
     /** Builds the table afresh from the working folder, as turning the setting on does. */
     private void rebuildCache() throws Exception {
         field("promptCache").set(null, null);

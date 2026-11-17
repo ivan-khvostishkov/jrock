@@ -2861,12 +2861,27 @@ public class JRock {
         // A question asked with History off is a side question: it and its answer are
         // left out, so the conversation History carries goes on as if it was never
         // asked. Gray entries are excluded.
+        //
+        // AN OPERATOR MESSAGE NOBODY ANSWERED IS LEFT OUT TOO: one whose send failed,
+        // timed out or was stopped, with no assistant message after it before the next
+        // operator message (or the end). The model never saw it, and the usual next move
+        // is to send the same prompt again - so 1, 2, 3 (timed out), 3 goes as 1, 2, 3,
+        // not with the 3 twice, and the failed try does not use up a request of the
+        // History limit either.
         java.util.List<String[]> dialogHistory() {
             java.util.List<String[]> out = new ArrayList<>();
             for (Entry e : entries) {
                 if (e.dialog && !e.headerSuffix.isEmpty()) out.add(new String[] { e.role, e.text });
             }
-            return out;
+            java.util.List<String[]> answered = new ArrayList<>(out.size());
+            for (int i = 0; i < out.size(); i++) {
+                if (ROLE_HUMAN.equals(out.get(i)[0])
+                        && (i + 1 == out.size() || ROLE_HUMAN.equals(out.get(i + 1)[0]))) {
+                    continue;   // never answered
+                }
+                answered.add(out.get(i));
+            }
+            return answered;
         }
 
         // Every entry in order, as {role, text} pairs with role null for a gray line:

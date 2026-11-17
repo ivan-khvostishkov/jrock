@@ -70,10 +70,11 @@ class JRockHeaderTest extends JRockGuiFixture {
                 .isEqualTo(HUMAN);
 
         dialog("human", "a question in the conversation");
-        awaitLogLine("a question in the conversation", LINE_TIMEOUT_SECONDS);
+        dialog("assistant", "its answer");
+        awaitLogLine("its answer", LINE_TIMEOUT_SECONDS);
 
         List<String[]> history = dialogHistory();
-        assertThat(history).describedAs("what History would send").hasSize(1);
+        assertThat(history).describedAs("what History would send").hasSize(2);
         assertThat(history.get(0)[1]).describedAs("and it is the one asked with History on")
                 .isEqualTo("a question in the conversation");
     }
