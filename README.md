@@ -1210,6 +1210,7 @@ from inside the running application, and different for every way of launching it
 | `clock$` | the **Clock** tick | `true` |
 | `operator$` | your name on your header lines, and in the clock | not set, and nothing is sent |
 | `history$` / `history-limit$` | the **History** tick, and how many requests back | `false`, and unlimited |
+| `prompt-locked$` | the prompt's **Lock**, in a browser tab only | `false` |
 | `include-pdf-as$` / `include-rtf-as$` | which [conversion](#multimodal-includes-ctrli) §13 an include uses | page images, and Markdown |
 | `include-pdf-page-limit$` | how many pages of a PDF an include takes, from the first | `0`: every page |
 | `include-mp4-frames$` / `include-mp4-audio$` | how many frames an MP4 is included as, and whether each brings 10 s of its sound | `5`, and `true` |
@@ -5377,8 +5378,11 @@ waiting for.*
   window, so reading a long answer on a phone otherwise means dismissing a keyboard nobody
   asked for, over and over. Send still works, the text is untouched, and the field is tinted
   while it holds, because a read-only field the same colour as an editable one is a field that
-  looks broken. **Not remembered between runs**: a prompt that came back locked would look
-  broken too, and nobody would remember why they could not type. An agent or flow locks the same
+  looks broken. **In a browser tab it is remembered**, per folder, as `prompt-locked$`: a phone
+  reloads a tab whenever it likes, and a lock that a reload undid would bring back the keyboard
+  it was set to keep down. **On the desktop it is not remembered between runs**: a prompt that
+  came back locked there would look broken, and nobody would remember why they could not type.
+  An agent or flow locks the same
   field for its own reasons, and when it finishes the prompt goes back to what *you* chose
   rather than to editable.
 
