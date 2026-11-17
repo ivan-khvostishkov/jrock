@@ -1,4 +1,4 @@
-I am a private person. I am doing inventory of my docs. 
+I am doing inventory of my docs. 
 From the provided document content extract and format as the markdown table with the following fields in English (translate if needed): 
 
 1. Document number  (10 digits)
