@@ -272,7 +272,8 @@
         <button id="filesSweep" class="danger">Delete every name ending in ~</button>
         <span class="meta" id="filesStatus"></span>
         <span class="note">Deleting a folder deletes everything in it. <code>uploads/</code>
-        and <code>downloads/</code> are CheerpJ's own and are left alone.</span>
+        and <code>downloads/</code> are CheerpJ's own and stay; <code>downloads/</code> keeps
+        what JRock saved there across reloads, and its Empty button clears it out.</span>
       </div>
     </div>
   </div>
@@ -1510,8 +1511,12 @@
       // CheerpJ's own two: uploads/ holds what the Java title bar's upload button put
       // there (and the browser empties it anyway), downloads/ is the drop box whatever
       // is written into gets downloaded from. They can be looked into - knowing what is
-      // in them is half the point of a browser - and nothing in them is deleted here.
+      // in them is half the point of a browser - and neither folder is deleted here.
       var PROTECTED = ["/files/uploads", "/files/downloads"];
+      // downloads/ is kept across reloads, where uploads/ is not, so every file JRock
+      // ever saved is still there: its row has an Empty button that deletes what is in
+      // it and leaves the folder itself, which CheerpJ needs.
+      var EMPTYABLE = "/files/downloads";
 
       var filesList     = document.getElementById("filesList");
       var filesPathEl   = document.getElementById("filesPath");
@@ -1605,15 +1610,17 @@
       // Depth first, because java.io.File.delete refuses a folder with anything left in
       // it. Counted rather than thrown: one file the browser will not let go of should
       // not abandon the nine hundred behind it.
-      async function deleteTree(path, tally) {
-        if (isProtected(path)) { tally.kept++; return; }
+      // "within" is a protected folder whose contents may go all the same - Empty's.
+      async function deleteTree(path, tally, within) {
+        var allowed = within && path.indexOf(within + "/") === 0;
+        if (isProtected(path) && !allowed) { tally.kept++; return; }
         var JFile = await javaFileClass();
         var file = await new JFile(path);
         if (await file.isDirectory()) {
           var names = await file.list();
           if (names) {
             for (var i = 0; i < names.length; i++) {
-              await deleteTree(childOf(path, await asText(names[i])), tally);
+              await deleteTree(childOf(path, await asText(names[i])), tally, within);
             }
           }
         }
@@ -1661,9 +1668,16 @@
             : human(entry.size);
         row.appendChild(meta);
 
-        // The last cell is either the Delete button or the reason there isn't one.
+        // The last cell is the Delete button, downloads/'s Empty, or the reason there
+        // is neither.
         var action;
-        if (isProtected(entry.path)) {
+        if (entry.path === EMPTYABLE) {
+          action = document.createElement("button");
+          action.className = "danger";
+          action.textContent = "Empty";
+          action.disabled = entry.items === 0;
+          action.addEventListener("click", function () { filesEmpty(entry); });
+        } else if (isProtected(entry.path)) {
           action = document.createElement("span");
           action.className = "kept";
           action.textContent = "CheerpJ's own";
@@ -1730,6 +1744,35 @@
           filesSay(filesReport(tally));
         } catch (e) {
           filesSay("Could not delete " + entry.path + ": " + e);
+        } finally {
+          filesBusy = false;
+        }
+      }
+
+      // Everything inside the folder, and not the folder.
+      async function filesEmpty(entry) {
+        if (filesBusy) return;
+        if (!window.confirm("Delete everything in " + entry.path + " ("
+                + entry.items + (entry.items === 1 ? " item" : " items")
+                + ")? The folder itself stays.")) {
+          return;
+        }
+        filesBusy = true;
+        filesSay("Emptying " + entry.path + " ...");
+        var tally = { deleted: 0, failed: 0, kept: 0 };
+        try {
+          var JFile = await javaFileClass();
+          var names = await (await new JFile(entry.path)).list();
+          if (names) {
+            for (var i = 0; i < names.length; i++) {
+              await deleteTree(childOf(entry.path, await asText(names[i])), tally,
+                               entry.path);
+            }
+          }
+          filesRender(await entriesOf(filesCwd));
+          filesSay(filesReport(tally));
+        } catch (e) {
+          filesSay("Could not empty " + entry.path + ": " + e);
         } finally {
           filesBusy = false;
         }
