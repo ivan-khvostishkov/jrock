@@ -1211,6 +1211,7 @@ from inside the running application, and different for every way of launching it
 | `operator$` | your name on your header lines, and in the clock | not set, and nothing is sent |
 | `history$` / `history-limit$` | the **History** tick, and how many requests back | `false`, and unlimited |
 | `include-pdf-as$` / `include-rtf-as$` | which [conversion](#multimodal-includes-ctrli) §13 an include uses | page images, and Markdown |
+| `include-pdf-page-limit$` | how many pages of a PDF an include takes, from the first | `0`: every page |
 | `include-mp4-frames$` / `include-mp4-audio$` | how many frames an MP4 is included as, and whether each brings 10 s of its sound | `5`, and `true` |
 | `include-processed-copies$` | copy each picked file into `includes/` | `true` |
 | `include-markdown-references$` | write a `![...](name)` above an include | `true` |
@@ -4592,6 +4593,9 @@ unrelated switches; a label over them says which three belong to each other.
   browser), *HTML folder (xpdf)* or *Text (xpdf)*: how
   the include dialog, **Include directory...** and `"auto"` automation includes read a PDF (see
   [Multimodal includes](#multimodal-includes-ctrli) §13). The browser offers page images only.
+- **Page limit** — under it, a number of pages, `0` by default, which is every page. Set it to
+  include only the first that many pages of a PDF, in any of the three readings: the first few
+  pages of a long manual are often all a question needs, and you pay for none of the rest.
 - **Include RTF as** — *Markdown (converted)*, the default, or *Text as is (RTF markup)*.
 
 - **Open an exported DOCX or RTF in the default program** — on, and the one thing on this tab
@@ -4604,8 +4608,8 @@ unrelated switches; a label over them says which three belong to each other.
   opens anything**, whichever way this is set: a flow filing fifty answers would be fifty windows
   nobody asked for. Not offered in a browser tab, which has no default program to hand a file to.
 
-These three and the four on General above them are kept in `__JRock/jrock-config.txt`, per folder,
-as `include-pdf-as$`, `include-rtf-as$`, `include-markdown-references$`,
+These four and the four on General above them are kept in `__JRock/jrock-config.txt`, per folder,
+as `include-pdf-as$`, `include-pdf-page-limit$`, `include-rtf-as$`, `include-markdown-references$`,
 `include-processed-copies$`, `include-missing-stops-send$`, `local-prompt-cache$` and
 `open-export$`.
 

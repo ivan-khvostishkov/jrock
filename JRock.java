@@ -1350,6 +1350,11 @@ public class JRock {
     private static final String PDF_AS_IMAGES = "images", PDF_AS_HTML = "html",
                                 PDF_AS_TEXT = "text";
     private static volatile String pdfIncludeMode = PDF_AS_IMAGES;
+    // How many pages of a PDF are included, counted from the first: a whole number, and
+    // 0 (the default) is every page. Applies to all three readings, so a 300-page manual
+    // can be asked about by its first few pages without paying for the rest.
+    private static final String CONFIG_PDF_PAGE_LIMIT = "include-pdf-page-limit";
+    private static volatile int pdfPageLimit = 0;
     private static final String CONFIG_RTF_MODE = "include-rtf-as";
     private static final String RTF_AS_MARKDOWN = "markdown", RTF_AS_TEXT = "text";
     private static volatile String rtfIncludeMode = RTF_AS_MARKDOWN;
@@ -1475,6 +1480,7 @@ public class JRock {
             historyLimit = parseHistoryLimit(settings.get(CONFIG_HISTORY_LIMIT), 0);
             historyOn = "true".equalsIgnoreCase(settings.get(CONFIG_HISTORY));
             pdfIncludeMode = pdfModeOf(settings.get(CONFIG_PDF_MODE));
+            pdfPageLimit = pdfPageLimitOf(settings.get(CONFIG_PDF_PAGE_LIMIT));
             rtfIncludeMode = RTF_AS_TEXT.equalsIgnoreCase(trimmed(settings.get(CONFIG_RTF_MODE)))
                     ? RTF_AS_TEXT : RTF_AS_MARKDOWN;
             mp4Frames = mp4FramesOf(settings.get(CONFIG_MP4_FRAMES));
@@ -1549,6 +1555,7 @@ public class JRock {
             appendSetting(text, CONFIG_HISTORY_LIMIT, String.valueOf(historyLimit));
         }
         appendSetting(text, CONFIG_PDF_MODE, pdfIncludeMode);
+        appendSetting(text, CONFIG_PDF_PAGE_LIMIT, String.valueOf(pdfPageLimit));
         appendSetting(text, CONFIG_RTF_MODE, rtfIncludeMode);
         appendSetting(text, CONFIG_MP4_FRAMES, String.valueOf(mp4Frames));
         appendSetting(text, CONFIG_MP4_AUDIO, String.valueOf(mp4Audio));
@@ -1570,6 +1577,17 @@ public class JRock {
         String mode = trimmed(stored).toLowerCase(java.util.Locale.ROOT);
         if (isCheerpJ()) return PDF_AS_IMAGES;
         return mode.equals(PDF_AS_HTML) || mode.equals(PDF_AS_TEXT) ? mode : PDF_AS_IMAGES;
+    }
+
+    // A stored PDF page limit: a whole number of pages, or 0 - every page - for anything
+    // else, absent, negative or not a number.
+    static int pdfPageLimitOf(String stored) {
+        try {
+            int n = Integer.parseInt(trimmed(stored));
+            return Math.max(0, n);
+        } catch (NumberFormatException ignore) {
+            return 0;
+        }
     }
 
     // A stored MP4 frame count, or the default for anything the Configure dialog does
@@ -7865,6 +7883,16 @@ public class JRock {
                 + "asked and no document folder is written into.");
         javax.swing.JPanel pdfModeRow = new javax.swing.JPanel(new BorderLayout(12, 0));
         pdfModeRow.add(pdfModeF, BorderLayout.WEST);
+        javax.swing.JSpinner pdfPageLimitF = new javax.swing.JSpinner(
+                new javax.swing.SpinnerNumberModel(pdfPageLimit, 0, 99999, 1));
+        pdfPageLimitF.setName("pdfPageLimit");
+        pdfPageLimitF.setFont(pdfPageLimitF.getFont().deriveFont(java.awt.Font.PLAIN));
+        pdfPageLimitF.setToolTipText("Only the first this many pages of a PDF are included "
+                + "- as images, HTML or text alike. 0 includes every page.");
+        javax.swing.JPanel pdfPageLimitRow = new javax.swing.JPanel(new BorderLayout(12, 0));
+        pdfPageLimitRow.add(pdfPageLimitF, BorderLayout.WEST);
+        pdfPageLimitRow.add(new javax.swing.JLabel("page limit (0 = all pages)"),
+                BorderLayout.CENTER);
         javax.swing.JComboBox<String> rtfModeF = new javax.swing.JComboBox<>(
                 new String[] { "Markdown (converted)", "Text as is (RTF markup)" });
         rtfModeF.setName("rtfIncludeMode");
@@ -8047,6 +8075,7 @@ public class JRock {
         row = 0;
         addSection(fileTypes, c, row++, "Images", dpiRow);
         addSection(fileTypes, c, row++, "PDF *",  pdfModeRow);
+        addRow(fileTypes, c, row++, "", pdfPageLimitRow);
         addSection(fileTypes, c, row++, "RTF *",  rtfModeRow);
         addSection(fileTypes, c, row++, "MP4 *",  mp4FramesRow);
         addRow(fileTypes, c, row++, "", mp4AudioF);
@@ -8275,6 +8304,9 @@ public class JRock {
         // The include settings: from fixed lists and checkboxes, so always valid.
         int pdfMode = pdfModeF.getSelectedIndex();
         pdfIncludeMode = pdfMode == 1 ? PDF_AS_HTML : pdfMode == 2 ? PDF_AS_TEXT : PDF_AS_IMAGES;
+        // A number typed and not yet committed by Enter or a focus change still counts.
+        try { pdfPageLimitF.commitEdit(); } catch (java.text.ParseException ignore) { }
+        pdfPageLimit = Math.max(0, ((Number) pdfPageLimitF.getValue()).intValue());
         rtfIncludeMode = rtfModeF.getSelectedIndex() == 1 ? RTF_AS_TEXT : RTF_AS_MARKDOWN;
         Object frames = mp4FramesF.getSelectedItem();
         if (frames instanceof Integer) { mp4Frames = (Integer) frames; }
@@ -13869,7 +13901,7 @@ public class JRock {
             return;
         }
         String prefix = pdf.getFileName().toString() + "." + engine.tag() + ".";
-        List<Path> pages = engine.render(pdf, imagesDpi, outDir, prefix, log);
+        List<Path> pages = engine.render(pdf, imagesDpi, pdfPageLimit, outDir, prefix, log);
         if (pages == null) return;   // the engine has said why
         if (pages.isEmpty()) {
             log.gray(engine.name() + " produced no pages for " + pdf.getFileName() + ".");
@@ -13964,11 +13996,17 @@ public class JRock {
             }
         }
 
-        java.util.List<String> cmd = html
-                ? java.util.Arrays.asList(exe, "-nofonts", pdf.toAbsolutePath().toString(),
-                        out.toString())
-                : java.util.Arrays.asList(exe, "-enc", "UTF-8",
-                        pdf.toAbsolutePath().toString(), out.toString());
+        java.util.List<String> cmd = new java.util.ArrayList<>();
+        cmd.add(exe);
+        if (html) cmd.add("-nofonts");
+        else { cmd.add("-enc"); cmd.add("UTF-8"); }
+        int limit = pdfPageLimit;
+        if (limit > 0) {                      // page limit (Configure)
+            cmd.add("-f"); cmd.add("1");
+            cmd.add("-l"); cmd.add(String.valueOf(limit));
+        }
+        cmd.add(pdf.toAbsolutePath().toString());
+        cmd.add(out.toString());
         log.gray("Converting PDF with xpdf: " + String.join(" ", cmd));
         int code;
         try {
@@ -14243,11 +14281,13 @@ public class JRock {
         boolean ready(JFrame frame, LogView log, String task);
 
         /**
-         * Renders every page of pdf at dpi to PNG files in outDir, named prefix + NNN
-         * + ".png", and returns them in page order - or null once it has logged why
-         * there are none. Off the EDT: it can take minutes.
+         * Renders the first maxPages pages of pdf (every page when maxPages is 0) at dpi
+         * to PNG files in outDir, named prefix + NNN + ".png", and returns them in page
+         * order - or null once it has logged why there are none. Off the EDT: it can
+         * take minutes.
          */
-        List<Path> render(Path pdf, int dpi, Path outDir, String prefix, LogView log);
+        List<Path> render(Path pdf, int dpi, int maxPages, Path outDir, String prefix,
+                          LogView log);
 
         /** How many pages pdf has, or -1 when it would not say. Off the EDT. */
         int pageCount(Path pdf, LogView log);
@@ -14326,8 +14366,8 @@ public class JRock {
         }
 
         @Override
-        public List<Path> render(Path pdf, int dpi, Path outDir, String prefix,
-                                 LogView log) {
+        public List<Path> render(Path pdf, int dpi, int maxPages, Path outDir,
+                                 String prefix, LogView log) {
             String gs = findGhostscript();
             if (gs == null) {
                 log.gray("Ghostscript is no longer on PATH; no pages included.");
@@ -14359,6 +14399,10 @@ public class JRock {
             // then sit there empty.
             cmd.add("-sDEVICE=png16m");
             cmd.add("-r" + dpi);                  // page raster resolution (Configure)
+            if (maxPages > 0) {                   // page limit (Configure)
+                cmd.add("-dFirstPage=1");
+                cmd.add("-dLastPage=" + maxPages);
+            }
             cmd.add("-o"); cmd.add(outPattern);
             cmd.add(pdf.toAbsolutePath().toString());
 
@@ -14409,6 +14453,9 @@ public class JRock {
                         return n.startsWith(prefix) && n.endsWith(suffix);
                     })
                     .sorted(java.util.Comparator.comparing(pp -> pp.getFileName().toString()))
+                    // Pages past the limit left by an earlier, longer conversion are not
+                    // this one's.
+                    .limit(maxPages > 0 ? maxPages : Long.MAX_VALUE)
                     .forEach(pages::add);
             } catch (IOException ex) {
                 log.gray("Could not list produced pages: " + ex.getMessage());
@@ -14455,12 +14502,13 @@ public class JRock {
         }
 
         @Override
-        public List<Path> render(Path pdf, int dpi, Path outDir, String prefix,
-                                 LogView log) {
+        public List<Path> render(Path pdf, int dpi, int maxPages, Path outDir,
+                                 String prefix, LogView log) {
             log.gray("Rendering PDF with PDF.js at " + dpi + " dpi: " + pdf);
             String[] opened = open(pdf, log);
             if (opened == null) return null;
             int count = leadingInt(opened[1]);
+            if (maxPages > 0) count = Math.min(count, maxPages);
             List<Path> pages = new ArrayList<>();
             try {
                 for (int page = 1; page <= count; page++) {
