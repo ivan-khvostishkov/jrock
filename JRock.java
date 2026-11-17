@@ -2554,7 +2554,9 @@ public class JRock {
     //                   main log stores only a reference: the header line + "@<stamp>".
     //
     // "Dialog only" mode hides GRAY entries, leaving a clean transcript of just
-    // the headers + dialog, which matches `cat __JRock/messages/*.txt`.
+    // the headers + dialog, which matches `cat __JRock/messages/*.txt`. "Monolog only",
+    // the same checkbox's third state, hides the operator's messages as well and leaves
+    // the assistant's answers alone.
     private static final class LogView {
         private static final class Entry {
             final boolean dialog;      // true = dialog message, false = gray inline
@@ -2577,7 +2579,9 @@ public class JRock {
         // in, and those belong in the old folder's log, not at the top of the new one.
         // Null until the first load, when it is wherever the working directory says.
         private Path file;
-        private boolean dialogOnly = false;
+        // What the pane shows: everything, the dialog, or the assistant's answers alone.
+        static final int VIEW_ALL = 0, VIEW_DIALOG = 1, VIEW_MONOLOG = 2;
+        private int view = VIEW_ALL;
 
         // Tracks whether the log has been exported (Ctrl+Shift+S) since it last changed.
         // An empty/just-cleared log counts as "saved" (nothing worth keeping). Set
@@ -2721,8 +2725,8 @@ public class JRock {
                     + text.substring(at + header.length());
         }
 
-        void setDialogOnly(boolean on) {
-            SwingUtilities.invokeLater(() -> { dialogOnly = on; rebuild(); });
+        void setView(int v) {
+            SwingUtilities.invokeLater(() -> { view = v; rebuild(); });
         }
 
         // Clears the on-screen log AND the main log file, but never touches logs/.
@@ -3059,7 +3063,11 @@ public class JRock {
         }
 
         // ---- Rendering -----------------------------------------------------
-        private boolean isVisible(Entry e) { return !dialogOnly || e.dialog; }
+        private boolean isVisible(Entry e) {
+            if (view == VIEW_ALL) return true;
+            if (view == VIEW_DIALOG) return e.dialog;
+            return e.dialog && ROLE_ASSISTANT.equals(e.role);
+        }
 
         private void rebuild() {
             pane.setText("");
@@ -3087,7 +3095,7 @@ public class JRock {
             appendStyled("[" + e.role + "]" + e.headerSuffix, BRAND);
             appendStyled("", java.awt.Color.BLACK);
             appendStyled(e.text, java.awt.Color.BLACK);
-            if (dialogOnly) appendStyled("", java.awt.Color.BLACK);
+            if (view != VIEW_ALL) appendStyled("", java.awt.Color.BLACK);
         }
 
         private void renderGray(String text) { renderGray(text, true); }
@@ -3620,15 +3628,41 @@ public class JRock {
                 javax.swing.BorderFactory.createLineBorder(java.awt.Color.LIGHT_GRAY),
                 javax.swing.BorderFactory.createEmptyBorder(2, 6, 2, 6)));
 
+        // THREE STATES, clicked round in order: off (everything), ticked (Dialog only)
+        // and a dash in the box (Monolog only). Swing's checkbox has two, so the third
+        // is the unticked box with a dash drawn over it, and the label says which.
         javax.swing.JCheckBox dialogOnly = new javax.swing.JCheckBox("Dialog only");
-        dialogOnly.setToolTipText("Show only the headers and dialog (hide gray system text)");
-        dialogOnly.addActionListener(e -> log.setDialogOnly(dialogOnly.isSelected()));
+        dialogOnly.setToolTipText("Click round: everything, the dialog only (no gray system "
+                + "text), the assistant's answers only (your prompts hidden too)");
+        final javax.swing.Icon box = javax.swing.UIManager.getIcon("CheckBox.icon");
+        final javax.swing.Icon partial = box == null ? null : new javax.swing.Icon() {
+            @Override public void paintIcon(java.awt.Component c, java.awt.Graphics g,
+                                            int x, int y) {
+                box.paintIcon(c, g, x, y);
+                int w = box.getIconWidth(), h = box.getIconHeight();
+                g.setColor(c.getForeground());
+                g.fillRect(x + w / 4, y + h / 2 - 1, w - 2 * (w / 4), 2);
+            }
+            @Override public int getIconWidth()  { return box.getIconWidth(); }
+            @Override public int getIconHeight() { return box.getIconHeight(); }
+        };
+        final int[] logView = { LogView.VIEW_ALL };
+        dialogOnly.addActionListener(e -> {
+            logView[0] = (logView[0] + 1) % 3;
+            boolean monolog = logView[0] == LogView.VIEW_MONOLOG;
+            dialogOnly.setSelected(logView[0] == LogView.VIEW_DIALOG);
+            dialogOnly.setIcon(monolog ? partial : null);
+            dialogOnly.setText(monolog ? "Monolog only" : "Dialog only");
+            log.setView(logView[0]);
+        });
         explains(dialogOnly, "Dialog only", "Ticked: the log shows the conversation and "
                 + "nothing else - your messages and the model's answers, under their "
                 + "headers. The gray lines go: what was called, what an include was made "
-                + "from, the tokens and what they cost, every warning. Nothing is lost by "
-                + "hiding them - untick it and they are all back, and __JRock/jrock-log.txt "
-                + "has them either way (Ctrl+D).");
+                + "from, the tokens and what they cost, every warning. Click again for "
+                + "Monolog only, a dash in the box: the model's answers alone, your own "
+                + "prompts hidden as well - an answer read straight through. Nothing is "
+                + "lost by hiding any of it - click round to the empty box and it is all "
+                + "back, and __JRock/jrock-log.txt has it either way (Ctrl+D).");
 
         JButton clear = new JButton("Clear log");
         clear.addActionListener(e -> clearLogConfirmed(frame, log));
@@ -4286,8 +4320,8 @@ public class JRock {
             }
         });
 
-        // Ctrl+D toggles the "Dialog only" checkbox (doClick keeps the checkbox,
-        // its action listener and the view in sync).
+        // Ctrl+D steps the "Dialog only" checkbox round its three states (doClick keeps
+        // the checkbox, its action listener and the view in sync).
         frame.getRootPane().getInputMap(javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW).put(
                 KeyStroke.getKeyStroke(KeyEvent.VK_D, InputEvent.CTRL_DOWN_MASK), "jrock-toggle-dialog-only");
         frame.getRootPane().getActionMap().put("jrock-toggle-dialog-only", new AbstractAction() {
@@ -9085,7 +9119,7 @@ public class JRock {
                 "Export the selected Markdown as DOCX (the prompt's selection, or the log's)"});
         keys.add(new String[] {"Ctrl+Shift+R", "The same selection as RTF"});
         keys.add(new String[] {"Ctrl+P", "Print log (or the selected text) / save as PDF"});
-        keys.add(new String[] {"Ctrl+D", "Toggle Dialog only"});
+        keys.add(new String[] {"Ctrl+D", "Dialog only, Monolog only, everything"});
         keys.add(new String[] {"Ctrl+E", "Toggle History (send the prior dialog too)"});
         keys.add(new String[] {"Ctrl+M", "Window size and position (Configure, Window tab)"});
         keys.add(new String[] {"Ctrl+,", "Configure"});

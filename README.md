@@ -769,7 +769,9 @@ bill, and a guess is not one.
   model there is, and the model is the thing that differs between two sends — and the one the
   cost line below it is only meaningful next to.
 - **Dialog only** mode (Ctrl+D) hides the gray system lines, leaving a clean, copy-pastable
-  transcript.
+  transcript. Click it once more, or press Ctrl+D again, and the box shows a dash and reads
+  **Monolog only**: your own prompts are hidden too, and only the model's answers are left, to
+  read straight through. A third click shows everything again.
 - **History** mode (Ctrl+E): each send includes the prior dialog so the model sees a
   continuous conversation (stateless multi-turn) — or only its last requests, each with its
   answer, when a [**History limit**](#configure-dialog-top-left-button) §28 is set. In this mode role headers
@@ -5599,7 +5601,7 @@ second variant** of its plain twin. The same list is in the window itself, behin
 | Ctrl+Shift+D | Export the selection as **DOCX** — the prompt's selection, or the log's (each menu has its own item for its own side) |
 | Ctrl+Shift+R | The same selection as **RTF** |
 | Ctrl+P | Print log (or the selected text) / save as PDF |
-| Ctrl+D | Toggle Dialog only |
+| Ctrl+D | Dialog only, then Monolog only, then everything again |
 | Ctrl+E | Toggle History (send the prior dialog too) |
 | Ctrl+M | Open Configure on its **Window** tab (size and on-screen position) |
 | Ctrl+, | Configure |
