@@ -4536,7 +4536,9 @@ session report again, so what changed is visible in the log rather than taken on
   machine. Set it and two things follow: the model is told, with the clock, *"The operator
   you are talking to is called Ivan."*, and your own header lines in the transcript end
   with it (`[HUMAN OPERATOR] · Fri, 16 Oct 2026, 14:22 · Ivan`), where the model's end with
-  `JRock`. Kept per folder as `operator$`, because a folder is often an agent's rather than a
+  `JRock`. A question sent with History off has your name too, without the time
+  (`[HUMAN OPERATOR] · Ivan`): the time on a header is what marks a message as part of the
+  conversation History sends. Kept per folder as `operator$`, because a folder is often an agent's rather than a
   person's. Empty is the whole of "not set": nothing is sent, and nothing is shown.
 - **Model** — free text with a dropdown of recently fetched models. Kept in
   `__JRock/jrock-config.txt` too — as is the **Images DPI** on the Files tab, which is what makes one

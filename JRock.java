@@ -2640,15 +2640,16 @@ public class JRock {
                 // between two parties neither of whom is named on it otherwise - and a
                 // log from a folder an agent works in is one where "who" is the question.
                 //
-                // ONLY WHERE THERE IS A TIMESTAMP, and that is not cosmetic: a header
-                // suffix is what says this message was sent with History on, and
-                // dialogHistory sends exactly the messages whose suffix is not empty. A
-                // name on a side question would put it back into the conversation it was
-                // asked outside of.
+                // THE OPERATOR'S NAME IS THERE EITHER WAY, a side question included: who
+                // asked is worth knowing whether or not the question went with the
+                // conversation. What says it went is the TIMESTAMP, and only that -
+                // dialogHistory sends exactly the messages whose header has the time on
+                // it (see hasTimestamp). An answer to a side question gets nothing after
+                // its header: nobody else gives it.
                 String who = ROLE_ASSISTANT.equals(role) ? PRODUCT : operatorName.trim();
                 String suffix = withTimestamp
                         ? " \u00B7 " + humanNow() + (who.isEmpty() ? "" : " \u00B7 " + who)
-                        : "";
+                        : ROLE_HUMAN.equals(role) && !who.isEmpty() ? " \u00B7 " + who : "";
                 Entry e = new Entry(true, role, stamp, text, suffix);
                 entries.add(e);
                 logCopySaved = false;
@@ -2871,7 +2872,7 @@ public class JRock {
         java.util.List<String[]> dialogHistory() {
             java.util.List<String[]> out = new ArrayList<>();
             for (Entry e : entries) {
-                if (e.dialog && !e.headerSuffix.isEmpty()) out.add(new String[] { e.role, e.text });
+                if (e.dialog && hasTimestamp(e.headerSuffix)) out.add(new String[] { e.role, e.text });
             }
             java.util.List<String[]> answered = new ArrayList<>(out.size());
             for (int i = 0; i < out.size(); i++) {
@@ -2882,6 +2883,20 @@ public class JRock {
                 answered.add(out.get(i));
             }
             return answered;
+        }
+
+        // Whether a header suffix starts with the time - " . Fri, 16 Oct 2026, 14:22",
+        // perhaps with " . Ivan" after it - rather than being a name alone or nothing.
+        // The time is in the locale's own format, so it is known by what every locale's
+        // has: the weekday and a comma in front, and digits. A name with both a comma and
+        // a digit in it would be taken for one; nobody is called that.
+        static boolean hasTimestamp(String suffix) {
+            String sep = " \u00B7 ";
+            if (suffix == null || !suffix.startsWith(sep)) return false;
+            String first = suffix.substring(sep.length());
+            int next = first.indexOf(sep);
+            if (next >= 0) first = first.substring(0, next);
+            return first.contains(", ") && first.matches(".*\\d.*");
         }
 
         // Every entry in order, as {role, text} pairs with role null for a gray line:
