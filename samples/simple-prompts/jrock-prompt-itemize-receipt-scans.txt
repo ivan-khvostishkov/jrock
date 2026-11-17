@@ -1,0 +1,28 @@
+I'm preparing the expense report (SAP Concur, Expensify, Chrome River, Certify, Nexonia, Zoho Expense, Abacus, Rydoo etc). Analyze the scanned receipts below. For long receipts multiple consequent pages will contain overlapping scanned parts. 
+Produce and format in markdown all receipts. One receipt one section (with header). Produce header as short title followed by the following fields (format in markdown as numbered list):
+0/ sequence number (starting from 1)
+1/ expense type: local transport - metro/bus/taxi/tram/trolleybus/ferri/cablecar, meal - breakfast time, meal - lunch time, meal - dinner time, meal - snack/refreshment (out of usual breakfast/lunch/dinner times), groceries, hygiene/medication (pharmacy)/health products, clothes, mobile phone/internet/communication 
+2/ expense/receipt date & time 
+2a/ for hotel bill -> check-in, checkout date, number of nights, room number (if present), is breakfast included into the room price -> yes/no
+2b/ for itinerary bills (flight, train, inter-city bus travel): from city, country to city, country, departure date & time with timezone, arrival date& time with timezone, booking reference, agency location reference, ticket(s) number(s)
+3/ expence geographical location (including city & country)
+4/ expense counterparty (organization name)
+5/ counterparty's address / phone / contact person/ contact person's title / email (if provided)
+5/ expense total amount including tips , currency
+5a/ tips amount, currency
+5b/ payment method (cash, card ending with, card type - visa, master, amex) 
+5b/ payment date -> if already known, to match with the bank statement or cash register posted operations
+7/ itemization of the receipt (formatted table, mandatory even if it's 1 single row) with columns:
+
+- For simple (basic need) receipts: ## , item name, item amount, item price with currency, item total with currency, VAT % (incl. 0%) or NO VAT (not the same as 0% VAT)
+- For hotel, additionally, room charges, per day: date (day no.), room charge, room tax 1, room tax 2, (all taxes separate from main charge before tax, ie city tax), minibar refreshment/snacks (with date, too), hotel bar, hotel breakfast (if not included into the room price).
+
+8/ itemization total (sum of all items) with currency
+9/ itemization total - difference with receipt total (underitemized or overitemized amount, usually 0,00) 
+10/ comments: page(s), #(##): from the original sequence (multiple, if long receipt consists of multiple overlapping parts), If there's anything else critical worth noticing, i.e. potential duplicate of expense seq.no ###.
+
+The scanned images with recepts go below (one page per image):
+
+@img
+@img
+@img
