@@ -2413,6 +2413,12 @@ every direction: pick any and the others are found beside it. The rename at the 
 the layout was made in, a spreadsheet appendix, a scanner's sidecar: whatever in that folder
 carries the document's name, whatever its extension — all to the same name, together or not at
 all. Half a document renamed is the mess this automation exists to clear up, not to make.
+So **a file that cannot be renamed is asked about** rather than ending the flow: the usual reason
+is that it is open in another program — the PDF in a viewer, the DOCX in Word — and the dialog
+names the file and what Windows said. Close it there and press **Retry**, and the flow goes on
+from where it was. **Cancel** stops it, and the dialog says which files were already renamed.
+The two scans a duplex document was merged from are asked about the same way when they will not
+delete, and are kept if you cancel.
 
 **A suffix on the name is another file of the same document, not another document.**
 `3703093896-en.docx` and `3703093896_SA.txt` beside `3703093896.pdf` are the translations and

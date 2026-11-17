@@ -497,7 +497,17 @@ public final class JRockDocInventory {
                             + "\nThe suggested name was\n\n    " + base + "\n");
         }
         java.util.List<Path> renamed = new java.util.ArrayList<>();
-        for (Path file : files) renamed.add(renameTo(file, name, filedAs));
+        for (Path file : files) {
+            try {
+                renamed.add(retrying("rename", file, () -> renameTo(file, name, filedAs)));
+            } catch (IOException ex) {
+                // Cancelled, or --auto: what is already renamed stays renamed, and the
+                // reason says which, so the folder can be put right by hand.
+                throw new Stop("could not rename\n\n    " + file + "\n\n" + reasonOf(ex)
+                        + (renamed.isEmpty() ? "\n\nNothing was renamed."
+                                : "\n\nAlready renamed:\n\n" + listed(renamed)));
+            }
+        }
         System.out.println("Renamed to " + named(renamed));
 
         // ---- The two passes the document was merged from -------------------
@@ -537,10 +547,13 @@ public final class JRockDocInventory {
                 java.util.List<String> stayed = new java.util.ArrayList<>();
                 for (Path oneScan : java.util.Arrays.asList(frontPass, backPass)) {
                     try {
-                        Files.delete(oneScan);
+                        retrying("delete", oneScan, () -> {
+                            Files.delete(oneScan);
+                            return oneScan;
+                        });
                         gone.add(oneScan.getFileName().toString());
                     } catch (IOException ex) {
-                        stayed.add(oneScan.getFileName() + " (" + ex.getMessage() + ")");
+                        stayed.add(oneScan.getFileName() + " (" + reasonOf(ex) + ")");
                     }
                 }
                 scansNote = gone.isEmpty() ? "" : String.join(" and ", gone) + " deleted";
@@ -1333,6 +1346,50 @@ public final class JRockDocInventory {
                 dot > 0 ? name.substring(dot) : "");
         Files.move(file, target);
         return target;
+    }
+
+    // A rename or a delete, given the chance to fail and be tried again.
+    //
+    // ON WINDOWS A FILE OPEN IN ANOTHER PROGRAM CANNOT BE RENAMED OR DELETED - the PDF
+    // still up in a viewer, the DOCX in Word - and that is the usual reason one of these
+    // fails, and the one the operator can put right in a moment. So a failure asks
+    // Retry or Cancel, naming the file and the reason: close it there, press Retry, and
+    // the flow goes on from where it was, nothing done twice and nothing left undone.
+    // Cancel throws the failure on to the caller, which decides what it means. --auto
+    // has nobody to ask, so there it is thrown on at once.
+    private interface FileStep<T> { T run() throws IOException; }
+
+    private static <T> T retrying(String what, Path file, FileStep<T> step) throws IOException {
+        while (true) {
+            try {
+                return step.run();
+            } catch (IOException ex) {
+                System.out.println("Could not " + what + " " + file + ": " + reasonOf(ex));
+                if (!asking) throw ex;
+                String message = "Could not " + what + "\n\n    " + file + "\n\n"
+                        + reasonOf(ex) + "\n\nIf it is open in another program, close it "
+                        + "there\nand press Retry.";
+                int[] picked = { -1 };
+                onEdt(() -> picked[0] = javax.swing.JOptionPane.showOptionDialog(
+                        JRock.automationWindow(), message, "Could not " + what,
+                        javax.swing.JOptionPane.DEFAULT_OPTION,
+                        javax.swing.JOptionPane.WARNING_MESSAGE, null,
+                        new Object[] { "Retry", "Cancel" }, "Retry"));
+                if (picked[0] != 0) throw ex;
+                System.out.println("Retrying.");
+            }
+        }
+    }
+
+    // What went wrong, in the system's own words: Windows says "The process cannot
+    // access the file because it is being used by another process", which is the
+    // sentence that tells the operator what to do.
+    private static String reasonOf(IOException ex) {
+        String reason = ex instanceof java.nio.file.FileSystemException
+                ? ((java.nio.file.FileSystemException) ex).getReason() : null;
+        if (reason == null || reason.isBlank()) reason = ex.getMessage();
+        if (reason == null || reason.isBlank()) reason = ex.getClass().getSimpleName();
+        return reason;
     }
 
     // ---- Dialogs -----------------------------------------------------------
