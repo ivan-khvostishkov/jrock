@@ -236,7 +236,7 @@ cleanly.
 |---|---|---|
 | **[Ghostscript](https://ghostscript.com/releases/gsdnld.html)** | a PDF included as **page images** ([PDF conversion](#pdf-conversion-ghostscript) §14), **[merging PDFs](#merging-pdfs-ghostscript) §15**, **[merging duplex scans](#merging-duplex-scans-ghostscript) §15** | the PDF filter and both merges say so and stop; everything else works |
 | **[xpdf](https://www.xpdfreader.com/download.html)** (`pdftohtml`, `pdftotext`) | a PDF included **as HTML with its pictures**, or **as text** ([PDF as HTML or text](#pdf-as-html-or-text-xpdf) §14) | those two include modes say so; page images are unaffected |
-| **[ffmpeg](https://ffmpeg.org/download.html)** | an **MP4 video** included as frame images ([Ctrl+I](#multimodal-includes-ctrli) §13) | the MP4 include says so; everything else works |
+| **[ffmpeg](https://ffmpeg.org/download.html)** | an **MP4 video** included as frame images and sound ([Ctrl+I](#multimodal-includes-ctrli) §13) | the MP4 include says so; everything else works |
 | **`sqlite3`** | the **Thunderbird agent** only, which reads the mail and calendar index ([the Thunderbird agent](#a-fifth-agent-thunderbird-your-calendar-and-your-mail-jrockthunderbirdjava) §23) | that one agent says so |
 
 Everything else is in-process on the bare JDK: RTF, DOCX and XLSX in **and** out, image sizing,
@@ -4133,7 +4133,7 @@ flowchart LR
         WEB["The sites on the list<br/>and open-meteo"]
         THUND["Thunderbird<br/>its files and command line"]
         CHROME["A Chromium<br/>DevTools protocol"]
-        TOOLS["Ghostscript, xpdf, sqlite3"]
+        TOOLS["Ghostscript, xpdf, ffmpeg, sqlite3"]
         DISK["The scanner folder<br/>and Documents"]
     end
 
@@ -5743,7 +5743,7 @@ Nine pages, in this order:
    in — editable for an agent, `Flows\` for a flow. Each is copied with the prompt files its own
    source names, and the **simple prompts** — the ones no agent and no flow reads — are offered
    their own tick into `SimplePrompts\`, together, as the library they are.
-5. **Ghostscript, xpdf and sqlite3** — looked for on `PATH`, with where to get each and a
+5. **Ghostscript, xpdf, ffmpeg and sqlite3** — looked for on `PATH`, with where to get each and a
    **Retry** when you have. After the agents, because which tools are wanted depends on which
    agents are going in: `sqlite3` is only looked for when the **Thunderbird** agent is in the
    set, since nothing else here reads your calendar and mail index. Or continue without any of

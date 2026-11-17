@@ -37,7 +37,7 @@
 //   1. finds jrock.jar and samples/ beside itself;
 //   2. copies jrock.jar into the folder you choose, with its SHA-256 and MD5 beside it,
 //      as the release publishes them;
-//   3. looks for Ghostscript and xpdf on PATH, and says where to get them;
+//   3. looks for Ghostscript, xpdf and ffmpeg on PATH, and says where to get them;
 //   4. offers Start menu and Desktop shortcuts called "JRock Assistant";
 //   5. installs the agents and flows you tick, each with the prompt files its own source
 //      names, and - if you want them - the simple prompts, which belong to no sample at
@@ -152,9 +152,10 @@ public final class InstallJRock {
     private static final String AGENTS_SUB = "agents";
     private static final String FLOWS_SUB = "flows";
 
-    // Where to send anybody missing the two outside tools.
+    // Where to send anybody missing one of the outside tools.
     private static final String GS_URL = "https://ghostscript.com/releases/gsdnld.html";
     private static final String XPDF_URL = "https://www.xpdfreader.com/download.html";
+    private static final String FFMPEG_URL = "https://ffmpeg.org/download.html";
     private static final String SQLITE_URL = "https://sqlite.org/download.html";
 
     // The registry names. This installer is the only thing that writes them - JRock
@@ -449,6 +450,8 @@ public final class InstallJRock {
         System.out.println("Ghostscript:         " + or(ghostscript(), "NOT on PATH"));
         System.out.println("xpdf pdftohtml:      " + or(onPath("pdftohtml"), "NOT on PATH"));
         System.out.println("xpdf pdftotext:      " + or(onPath("pdftotext"), "NOT on PATH"));
+        System.out.println("ffmpeg:              " + or(onPath("ffmpeg"), "NOT on PATH")
+                + "   (MP4 frames and sound)");
         System.out.println("sqlite3:             " + or(onPath("sqlite3"), "NOT on PATH")
                 + "   (the Thunderbird agent's)");
         System.out.println("javaw/java:          " + or(launcher(), "NOT found"));
@@ -1005,20 +1008,23 @@ public final class InstallJRock {
 
         // 5. The outside tools - after the agents, because which ones are wanted
         // depends on which agents are going in.
-        steps.add(new Step("Ghostscript, xpdf and sqlite3", panel -> {
+        steps.add(new Step("Ghostscript, xpdf, ffmpeg and sqlite3", panel -> {
             Path gs = ghostscript();
             Path html = onPath("pdftohtml");
             Path txt = onPath("pdftotext");
+            Path ffmpeg = onPath("ffmpeg");
             boolean mail = installing(THUNDERBIRD);
             Path sqlite = mail ? onPath("sqlite3") : null;
-            panel.add(text("JRock converts PDFs with two tools it does not ship, and the "
-                    + "Thunderbird agent reads your calendar and mail index with a third. "
-                    + "Everything else works without them."));
+            panel.add(text("JRock converts PDFs with two tools it does not ship and MP4 "
+                    + "videos with a third, and the Thunderbird agent reads your calendar and "
+                    + "mail index with a fourth. Everything else works without them."));
             panel.add(found(gs != null, "Ghostscript" + (gs == null ? "" : " - " + gs)
                     + " - PDF pages as images, and merging duplex scans"));
             panel.add(found(html != null && txt != null, "xpdf"
                     + (html == null || txt == null ? "" : " - " + html.getParent())
                     + " - PDF as HTML or as text"));
+            panel.add(found(ffmpeg != null, "ffmpeg" + (ffmpeg == null ? "" : " - " + ffmpeg)
+                    + " - an MP4 as frame images, each with its sound"));
             if (mail) {
                 panel.add(found(sqlite != null, "sqlite3"
                         + (sqlite == null ? "" : " - " + sqlite)
@@ -1031,10 +1037,12 @@ public final class InstallJRock {
             if (html == null || txt == null) {
                 panel.add(link("xpdf command line tools", XPDF_URL));
             }
+            if (ffmpeg == null) panel.add(link("ffmpeg downloads", FFMPEG_URL));
             if (mail && sqlite == null) {
                 panel.add(link("sqlite3 command line tools", SQLITE_URL));
             }
-            if (gs == null || html == null || txt == null || (mail && sqlite == null)) {
+            if (gs == null || html == null || txt == null || ffmpeg == null
+                    || (mail && sqlite == null)) {
                 panel.add(note("Install what is missing, add it to PATH, then press Retry. "
                         + "Or press Next without them: JRock and the agents say which tool "
                         + "is missing when something is asked of them that needs one, and "
@@ -1047,6 +1055,10 @@ public final class InstallJRock {
                 toolsSkipped = true;
                 say("Ghostscript or xpdf not on PATH: the PDF conversions will say so "
                         + "when asked.");
+            }
+            if (onPath("ffmpeg") == null) {
+                toolsSkipped = true;
+                say("ffmpeg not on PATH: an MP4 include will say so when asked.");
             }
             if (installing(THUNDERBIRD) && onPath("sqlite3") == null) {
                 toolsSkipped = true;
