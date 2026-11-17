@@ -478,7 +478,9 @@ as WebAssembly), so nothing runs on a server.
   tree below where you are standing, after showing you the list and asking. It works through
   CheerpJ's [library mode](https://cheerpj.com/docs/guides/library-mode), calling the same
   `java.io.File` JRock itself uses, so a listing there is the listing the app sees. `uploads/` and
-  `downloads/` are CheerpJ's own: you can look in them, and nothing in them is deleted from here.
+  `downloads/` are CheerpJ's own: you can look in them, and neither folder is deleted from here.
+  `downloads/` keeps everything JRock ever saved there across reloads, unlike `uploads/`, so its
+  row has an **Empty** button that deletes what is inside it and leaves the folder.
   The button is **only there before JRock starts** — deleting the log, the prompt or the key out
   from under a running session would be a crash report rather than a cleanup.
 - **Right-click is a long tap.** On touch devices, press and hold to open the context menus.
@@ -518,7 +520,8 @@ storage inside the browser. No key is set yet, so the model list is skipped and 
 
 *The page's `/files` browser, open on `/files/__JRock`: the log, the prompt, the settings and an
 as-yet-empty `bedrock-key.txt`, each with its own **Delete**, and one button for every editor
-leftover ending in `~`. `uploads/` and `downloads/` are CheerpJ's own and are left alone. This is
+leftover ending in `~`. `uploads/` and `downloads/` are CheerpJ's own and stay, with **Empty** on
+`downloads/` to clear it out. This is
 how a browser session is read and cleared, there being no file manager on that side of the tab.*
 
 ## Mobile support for iOS and Android
