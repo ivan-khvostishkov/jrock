@@ -12308,7 +12308,8 @@ public class JRock {
     // Every file in one folder and the folders inside it, each included as includeFile
     // includes it. The folder's own files come first, in name order, then each folder in
     // it, in name order, the same way down - so the order is the same every time, and a
-    // folder's files sit together in the prompt. A file of a type Include file does not
+    // folder's files sit together in the prompt. Name order reads a number in a name as a
+    // number, so page2 comes before page10, the way a file listing shows them. A file of a type Include file does not
     // take is skipped with a line in the log saying so. JRock's own folder is never
     // gone into, nor a link to a folder (which could lead back up the tree).
     //
@@ -12365,10 +12366,11 @@ public class JRock {
         try (java.util.stream.Stream<Path> list = Files.list(dir)) {
             list.forEach(entries::add);
         }
-        java.util.Comparator<Path> byName = java.util.Comparator
-                .comparing((Path p) -> p.getFileName().toString(), String.CASE_INSENSITIVE_ORDER)
-                .thenComparing(p -> p.getFileName().toString());
-        entries.sort(byName);
+        // Numbers in names as numbers (see naturalCompare): xpdf's HTML folder holds
+        // page1.html ... page10.html unpadded, and a string sort would put page10 before
+        // page2, so the model would read the pages out of order.
+        entries.sort((a, b) -> naturalCompare(a.getFileName().toString(),
+                b.getFileName().toString()));
         java.util.List<Path> folders = new java.util.ArrayList<>();
         for (Path entry : entries) {
             if (Files.isDirectory(entry, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
