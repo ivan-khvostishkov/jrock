@@ -1,11 +1,11 @@
-// A JRock flow (one run, on something you point it at): one PDF, image, DOCX, RTF or
-// TXT in; a DOCX with the pictures, a plain-text twin and a file name out.
+// A JRock flow (one run, on something you point it at): one PDF, image, DOCX, RTF,
+// XLSX or TXT in; a DOCX with the pictures, a plain-text twin and a file name out.
 //
 // Run it the way JRock itself runs - no build step, no Maven, one file - with the jar on
 // the class path:
 //
 //     java -cp jrock.jar JRockDocInventory.java [--working-dir <dir>] [--prompts-dir <dir>]
-//                                               [document.pdf|.png|.jpg|.docx|.rtf|.txt]
+//                                               [document.pdf|.png|.jpg|.docx|.rtf|.xlsx|.txt]
 //
 // Without the document it asks for one in a file chooser, opened in the folder this was
 // started in - which, from the right-click menu, is the folder that was clicked. CANCEL
@@ -62,7 +62,7 @@
 //      keep their suffix.
 //
 // Each pass starts from what the one before it left, so a run can start part of the
-// way down: a DOCX (or an RTF) starts at pass 2, a TXT at pass 3. And files of the same
+// way down: a DOCX (or an RTF, or an XLSX) starts at pass 2, a TXT at pass 3. And files of the same
 // name beside the document are the same document, so a PDF whose .txt or .docx is
 // already there - an earlier run's, or Acrobat's "Export to Word" - is offered the one
 // furthest down the chain instead (see laterStep): every pass skipped is a send not
@@ -92,26 +92,28 @@ public final class JRockDocInventory {
     private static final String PROMPT_NAME = "jrock-prompt-doc-inventory.txt";
 
     // The kinds of file this automation files, and the only ones: a scan (a PDF, or a
-    // picture of a single page), the word-processor documents one becomes, and plain
-    // text. Constants because every step asks the extension the same questions - which
+    // picture of a single page), the word-processor documents one becomes, a
+    // spreadsheet, and plain text. Constants because every step asks the extension the same questions - which
     // pass the file starts at, which files are its twins, and whether a path handed
-    // over by the right-click menu is one this agent reads at all. "docx" and "rtf" are
-    // also the include kinds JRock's automationInclude takes for them.
+    // over by the right-click menu is one this agent reads at all. "docx", "rtf" and
+    // "xlsx" are also the include kinds JRock's automationInclude takes for them - an
+    // XLSX arriving as one CSV per sheet, which the plain-text pass lays out as tables.
     private static final String EXT_PDF = "pdf";
     private static final String EXT_RTF = "rtf";
     private static final String EXT_DOCX = "docx";
+    private static final String EXT_XLSX = "xlsx";
     private static final String EXT_TXT = "txt";
     private static final java.util.List<String> EXT_IMAGES =
             java.util.List.of("png", "jpg", "jpeg", "gif", "webp");
 
     // The passes, by where a file of each kind starts: a scan at the Markdown pass, a
-    // DOCX or an RTF at the plain-text one, a TXT at the naming one.
+    // DOCX, an RTF or an XLSX at the plain-text one, a TXT at the naming one.
     private static final int PASS_MARKDOWN = 1, PASS_TEXT = 2, PASS_NAME = 3;
 
     // The copies of one document worth starting from instead, best first: the further
     // down the chain, the fewer sends are left to pay for.
     private static final java.util.List<String> LATER_FIRST =
-            java.util.List.of(EXT_TXT, EXT_DOCX, EXT_RTF);
+            java.util.List.of(EXT_TXT, EXT_DOCX, EXT_RTF, EXT_XLSX);
 
     // JRock's own flags, spelled out here because this automation both reads them and
     // passes them on (see parseArgs).
@@ -299,10 +301,11 @@ public final class JRockDocInventory {
         // .jpg arriving that way would otherwise be sent and paid for before anything
         // noticed it is not a document this agent files.
         if (passOf(chosen) == 0) {
-            throw new Stop("this files a PDF, an image, a DOCX, an RTF or a TXT, and that "
-                    + "is none of them:\n\n    " + chosen.getFileName() + "\n\nA PDF goes "
-                    + "in as HTML, an image as itself, a DOCX or an RTF as Markdown text, a "
-                    + "TXT as it is; nothing else is read here.");
+            throw new Stop("this files a PDF, an image, a DOCX, an RTF, an XLSX or a TXT, "
+                    + "and that is none of them:\n\n    " + chosen.getFileName() + "\n\nA "
+                    + "PDF goes in as HTML, an image as itself, a DOCX or an RTF as Markdown "
+                    + "text, an XLSX as CSV text, one per sheet, a TXT as it is; nothing else "
+                    + "is read here.");
         }
 
         // The same document in the other formats, when they are there - and the offer to
@@ -413,7 +416,8 @@ public final class JRockDocInventory {
 
         // ---- Pass two: the DOCX as plain text -------------------------------
         // The DOCX goes in as Markdown - which is how a DOCX becomes plain text here: the
-        // model lays that Markdown out for a fixed-width page.
+        // model lays that Markdown out for a fixed-width page. An XLSX goes in the same
+        // way as one CSV per sheet, and comes out as its tables drawn in plain text.
         Path textFile = document;
         if (pass <= PASS_TEXT) {
             System.out.println("Pass 2: " + PROMPT_ASCII);
@@ -1000,7 +1004,7 @@ public final class JRockDocInventory {
     private static String nameSafe(String text) {
         String name = java.text.Normalizer
                 .normalize(text.trim(), java.text.Normalizer.Form.NFC)
-                .replaceAll("(?i)\\.(pdf|rtf|docx|txt|png|jpe?g|gif|webp)$", "");
+                .replaceAll("(?i)\\.(pdf|rtf|docx|xlsx|txt|png|jpe?g|gif|webp)$", "");
         name = name.replaceAll("[^" + NAME_CHARS + "._-]+", "-")
                 .replaceAll("-{2,}", "-");
         if (name.length() > 120) {
@@ -1054,7 +1058,9 @@ public final class JRockDocInventory {
     private static int passOf(Path file) {
         String ext = extension(file);
         if (ext.equals(EXT_PDF) || EXT_IMAGES.contains(ext)) return PASS_MARKDOWN;
-        if (ext.equals(EXT_DOCX) || ext.equals(EXT_RTF)) return PASS_TEXT;
+        if (ext.equals(EXT_DOCX) || ext.equals(EXT_RTF) || ext.equals(EXT_XLSX)) {
+            return PASS_TEXT;
+        }
         if (ext.equals(EXT_TXT)) return PASS_NAME;
         return 0;
     }
@@ -1153,7 +1159,7 @@ public final class JRockDocInventory {
     }
 
     // The sibling furthest down the chain from file, when one is further down than file
-    // itself: a .txt before a .docx before an .rtf. Null when there is none - and for a
+    // itself: a .txt before a .docx before an .rtf before an .xlsx. Null when there is none - and for a
     // TXT, which starts at the last pass already.
     private static Path laterStep(Path file) {
         int from = passOf(file);
@@ -1394,7 +1400,7 @@ public final class JRockDocInventory {
 
     // ---- Dialogs -----------------------------------------------------------
     // The document, chosen in a file chooser with one filter and no "All files": this
-    // automation files a scan, a text export of one, or plain text, and has nothing to
+    // automation files a scan, a text export of one, a spreadsheet, or plain text, and has nothing to
     // say about anything else. It opens where Args.chooserStart says - the folder this process was
     // started in, which from the right-click menu is the folder that was clicked. Null
     // when the chooser was cancelled.
@@ -1403,13 +1409,13 @@ public final class JRockDocInventory {
         onEdt(() -> {
             javax.swing.JFileChooser chooser =
                     new javax.swing.JFileChooser(startIn.toFile());
-            chooser.setDialogTitle("Choose the PDF, image, DOCX, RTF or TXT to inventory");
+            chooser.setDialogTitle("Choose the PDF, image, DOCX, RTF, XLSX or TXT to inventory");
             chooser.setAcceptAllFileFilterUsed(false);
             java.util.List<String> kinds = new java.util.ArrayList<>(
-                    java.util.List.of(EXT_PDF, EXT_DOCX, EXT_RTF, EXT_TXT));
+                    java.util.List.of(EXT_PDF, EXT_DOCX, EXT_RTF, EXT_XLSX, EXT_TXT));
             kinds.addAll(EXT_IMAGES);
             chooser.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter(
-                    "Documents (*.pdf, *.docx, *.rtf, *.txt, *.png, *.jpg, *.jpeg, *.gif, "
+                    "Documents (*.pdf, *.docx, *.rtf, *.xlsx, *.txt, *.png, *.jpg, *.jpeg, *.gif, "
                             + "*.webp)", kinds.toArray(new String[0])));
             if (chooser.showOpenDialog(null) == javax.swing.JFileChooser.APPROVE_OPTION) {
                 chosen[0] = chooser.getSelectedFile().toPath().toAbsolutePath().normalize();
@@ -1428,7 +1434,7 @@ public final class JRockDocInventory {
     // files are renamed at the end whichever way this goes.
     private static boolean askStartFrom(Path document, Path later) {
         String what = extension(later).toUpperCase(java.util.Locale.ROOT);
-        String an = what.equals("RTF") ? "an " : "a ";
+        String an = what.equals("RTF") || what.equals("XLSX") ? "an " : "a ";
         int skipped = passOf(later) - passOf(document);
         String skips = later.getFileName() + " is "
                 + (passOf(later) == PASS_NAME ? "the text the file name is made from"
