@@ -44,6 +44,10 @@ class JRockIncludeDirectoryTest extends JRockGuiFixture {
         Path deep = Files.createDirectories(dir.resolve("d-inner").resolve("deeper"));
         write(dir.resolve("d-inner").resolve("z.txt"), "In d.");
         write(deep.resolve("y.txt"), "Deeper.");
+        // Unpadded numbers, as xpdf's pdftohtml names its pages: 2 before 10.
+        Path pages = Files.createDirectories(dir.resolve("e-pages"));
+        write(pages.resolve("page10.txt"), "Page ten.");
+        write(pages.resolve("page2.txt"), "Page two.");
 
         chooseInThePromptMenu("Include directory...");
         JFileChooserFixture chooser =
@@ -59,8 +63,10 @@ class JRockIncludeDirectoryTest extends JRockGuiFixture {
         int inA = prompt.indexOf("](folder/A-sub/x.txt)");
         int inD = prompt.indexOf("](folder/d-inner/z.txt)");
         int deeper = prompt.indexOf("](folder/d-inner/deeper/y.txt)");
+        int page2 = prompt.indexOf("](folder/e-pages/page2.txt)");
+        int page10 = prompt.indexOf("](folder/e-pages/page10.txt)");
         assertThat(picture).describedAs("the picture's reference in " + prompt).isNotNegative();
-        assertThat(new int[] { picture, notes, inA, inD, deeper })
+        assertThat(new int[] { picture, notes, inA, inD, deeper, page2, page10 })
                 .describedAs("the references in the order they went in").isSorted();
         assertThat(notes).isPositive();
         assertThat(prompt).describedAs("an image's reference, then its token")
@@ -69,7 +75,7 @@ class JRockIncludeDirectoryTest extends JRockGuiFixture {
         // 2. What was not taken is named in the log, and counted.
         assertThat(logPane().text()).describedAs("the log pane's text")
                 .contains("Skipped " + dir.resolve("c-archive.xyz") + ": not a type Include file takes.")
-                .contains("Include directory " + dir + ": 5 file(s) included, 1 skipped.");
+                .contains("Include directory " + dir + ": 7 file(s) included, 1 skipped.");
     }
 
     private static void write(Path file, String text) throws Exception {

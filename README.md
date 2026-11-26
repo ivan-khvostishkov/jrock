@@ -1447,7 +1447,9 @@ Attach **text, image or audio** files to a prompt (and convert **PDFs**, **RTFs*
    **Include directory...** (prompt context menu) picks a folder instead and includes every
    file in it the same way, by its type: first the folder's own files in name order, then each
    folder inside it in name order, the same way down — so the order is the same every time and
-   a folder's files sit together in the prompt. `__JRock/` itself is never gone into, nor a link
+   a folder's files sit together in the prompt. A number in a name counts as a number, so
+   `page2` comes before `page10` — which keeps the pages of a PDF included as an HTML folder in
+   reading order. `__JRock/` itself is never gone into, nor a link
    to a folder. A file of any other type is skipped, and the log says so for each. The log
    then gives the count of files included and skipped.
 2. Each file is hashed (SHA-256, shortened to 12 hex digits). The hash → path mapping is kept **in memory only**
