@@ -2851,8 +2851,8 @@ the voice, so the microphone doesn't record the last answer as the next question
     `#material`. **Nothing of what comes back is read aloud**: reading a letter to somebody who
     asked for it in writing is a minute of listening to something they are going to read anyway.
 
-  All three end the same way: the document goes into **`Incoming/`** as a Word document named by
-  the doc inventory flow, and the agent **says where it went** — *"Saved into Incoming as DHL,
+  All three end the same way: the document goes into **`Documents/`** as a Word document named by
+  the doc inventory flow, and the agent **says where it went** — *"Saved into Documents as DHL,
   Follow Up On Parcel Delivery, 14 June 2026, document number 5 2 8 1 8 8 3 2 1 7."* That
   sentence replaces the model's own: a save asked for across a room would otherwise be answered on
   a screen nobody is looking at, and two narrations at once would cut each other off. A save
@@ -3404,7 +3404,7 @@ So *"have I answered that?"* is a **fact out of the index** rather than a guess 
 
 | | |
 |---|---|
-| `#mail` | what arrived today — time, who, subject, which account and folder, and which are unread |
+| `#mail` | what arrived today — time, who, subject, which account and folder, and which are unread — and never fewer than the latest 10 messages, however old |
 | `#mail 3` | the same over three days, grouped by day |
 | `#unanswered` | received in the last fortnight with no reply sent, newest first (`#unanswered 30` for longer) |
 | `#with acme` | the last mail each way with somebody, and how much there has been — matched on the address **and** on the name in the address book |
@@ -3873,17 +3873,17 @@ Protocol is JSON over a WebSocket, and a WebSocket client has been in the JDK si
 ## A seventh agent: paper docs, in and out (`JRockPaperDocs.java`)
 
 The post that comes through the door, and the documents that arrive by every other route — what
-the scanner has put in its folder, what arrived when, what a filed letter says, and what was
-kept as a document of its own.
+is in your documents folder, what arrived when, what a filed letter says, and what was kept as a
+document of its own.
 
 **Paper docs, not mail.** The [Thunderbird
 agent](#a-fifth-agent-thunderbird-your-calendar-and-your-mail-jrockthunderbirdjava) reads
-e-mail; this one reads what is on paper. A scan is a **letter**, a file in the incoming folder
-is a **document**, and the answer says which it is, by the folder it came from.
+e-mail; this one reads what is on paper. A document with a scan in it is a **letter**, anything
+else is a **document**, and the answer says which it is.
 
 ```sh
-java -cp jrock.jar JRockPaperDocs.java --folder D:\HPNetworkScan
-java -cp jrock.jar JRockPaperDocs.java --folder D:\HPNetworkScan --print recent
+java -cp jrock.jar JRockPaperDocs.java
+java -cp jrock.jar JRockPaperDocs.java --folder D:\Papers --print recent
 ```
 
 **No JRock of its own.** It lists folders and reads text files, which needs no model and no
@@ -3893,15 +3893,13 @@ own. The flow opens a JRock, does the work, prints one line saying what it did, 
 its window. So the part that runs all day holds no key, and the part that uses a model lives for
 one document.
 
-![The paper docs agent: two folder rows, six question buttons, and what an agent is told](images/macos-12-the-papers-agent.png)
+![The paper docs agent: the documents folder row, the question buttons, and what an agent is told](images/macos-12-the-papers-agent.png)
 
-*Both folders on top, each with **Browse...** and **Use**, then the questions as buttons — the
+*The documents folder on top, with **Browse...** and **Use**, then the questions as buttons — the
 same ones the push-to-talk agent asks it over the socket, so anything an agent can ask, a person
 can press. The box is headed **What an agent is told**: the answer it would hand a model, word
-for word, including which folder it read and that the folder is read-only except when a letter is
-filed. The line at the bottom is the socket it is listening on. Here it has answered `#recent 60`
-with "nothing has been scanned in the last 60 minutes", which is what an empty demo folder
-honestly says.*
+for word, including which folder it read. The line at the bottom is the socket it is listening
+on. Here it has answered `#recent` with the newest documents in the folder.*
 
 ```mermaid
 sequenceDiagram
@@ -3965,12 +3963,12 @@ sequenceDiagram
     rect rgb(220, 235, 255)
         PM-->>PTT: "I need the post: save"
         PTT->>Pap: #35;save + the markdown of the answer before that sentence
-        Note over Pap: writes saved-#60;stamp#62;.txt into Incoming - no model, no key
+        Note over Pap: writes saved-#60;stamp#62;.txt into Documents - no model, no key
         Pap->>Flow: java -cp jrock.jar JRockDocInventory.java #45;#45;auto saved-#60;stamp#62;.txt
         Flow->>FM: starts it, takes it as an automation
         Note over Flow,FM: a TXT on its own: the DOCX from that markdown (no send), then the name
         Flow-->>Pap: AUTO-RESULT name=... files=2
-        Pap-->>PTT: Saved in Incoming as #60;name#62;.docx
+        Pap-->>PTT: Saved in Documents as #60;name#62;.docx
         PTT->>PM: that answer as the next prompt
     end
     rect rgb(255, 245, 200)
@@ -4014,21 +4012,30 @@ sequenceDiagram
   183 days and the cap is 366. Weeks, months, half a year and a year are turned into the days
   the agent counts in, and the model is told to reach for a long span whenever the question is
   not about something recent. Forty lines come back at the most, newest first, and the answer
-  says when there were more.
-- **Two folders, read the same way: the scanner's, and `Documents\Incoming`.** The scanner's
-  is where paper arrives; the incoming one is where documents arrive by **every other route** —
-  something downloaded, something copied off a phone, and anything this agent was asked to keep.
-  `#incoming` lists it newest first, whatever is in it, and anything in it can be asked for by
-  name like a filed letter. The rule in each folder differs, and the difference is the point: a
-  scan is readable once it has been **filed** (the `.txt` beside it is the flow's receipt, and
-  reading an unfiled scan would be reading a picture), while in the incoming folder everything
-  readable is readable **now** — nothing there arrived as paper, so there is nothing to convert
-  first. That is what makes that folder *always filed by design*.
-
-  **Both are rows in the window**, each with its own *Browse…* and *Use*, and both are
-  remembered in `jrock-papers.txt` (`folder=`, `incoming=`). `#folder` answers with both.
-- **A file that is not already text is read through the flow.** Asked about a `.docx`, a PDF or
-  a photograph in the incoming folder, the agent runs the **doc inventory flow** on it — the
+  says when there were more. **The latest ten always come back**, however old: *"what is my
+  latest mail"* on a quiet Sunday is answered with the last ten messages, not with "nothing
+  arrived today".
+- **One folder: `Documents` in your home folder.** Point the scanner at it; kept answers are
+  saved into it; anything downloaded or copied off a phone lands there too. Only the folder
+  itself is read, not the folders inside it — those are your own filing. Hidden files and
+  Windows' and Office's own bookkeeping (`desktop.ini`, `~$` lock files) are left out. A
+  different folder can be picked in the window (*Browse…* and *Use*) or given with `--folder`,
+  and is remembered in `jrock-papers.txt` (`documents=`). `#folder` says which it is and what is
+  in it.
+- **One document is several files.** A filed letter is a PDF with a `.txt` beside it, a kept
+  answer a DOCX with the text it was made from: files with the same name but for the extension
+  are listed as one document. It arrived when its **first** file did, so filing a letter does
+  not make it new.
+- **"The last one" is the newest, whenever it arrived.** A letter scanned last night is still
+  the last letter in the morning. `#recent` lists the newest five documents with the **date**
+  and time each arrived, however long ago; `#recent 10` the newest ten. And *last*, *latest* or
+  *newest* in place of a name means the newest document there is: `#file last` reads it out,
+  `#print the latest letter` prints it, `#inventory last` files the newest scan.
+- **A scan is read once it has been filed** — the `.txt` beside it is the flow's receipt.
+  Asked about an unfiled scan, the answer says so rather than filing it on the spot, because it
+  may be one pass of a two-sided letter. Everything else readable is readable **now**.
+- **A file that is not already text is read through the flow.** Asked about a `.docx` or a
+  photograph, the agent runs the **doc inventory flow** on it — the
   same run that files a scanned letter — and reads the `.txt` it leaves beside it. So a document
   is converted once however often it is asked about, the text stays on the disk where you can
   see what was read, and the agent itself needs no key, model or window.
@@ -4039,9 +4046,8 @@ sequenceDiagram
 - **On paper: the file's own print action, not a page the agent draws.** `#print <name>` hands
   the document to the shell with the **print** verb — the same thing as right-clicking it in
   Explorer and choosing *Print* — so a PDF goes to the PDF reader, a DOCX to Word, and the pages
-  come out of whichever printer is the default one. Either folder, a scanned letter or a
-  document that arrived some other way, and `#print` with nothing after it prints the newest
-  scan.
+  come out of whichever printer is the default one. A scanned letter or a document that
+  arrived some other way, and `#print` with nothing after it prints the newest document.
 
   **The best kind there is of that document is the one that prints.** One document is usually
   several files — a filed letter is a PDF with a `.txt` beside it, a kept answer is a DOCX with
@@ -4055,7 +4061,7 @@ sequenceDiagram
 - **Keeping an answer, a handed-over document, or one written to order** — *"I'm saving the last
   answer to a file"*, *"I'm saving the message to a file"*, *"I'm writing a document: …"* — all
   three send the Markdown here.
-  The agent writes it to `saved-<stamp>.txt` in the incoming folder and runs the flow on that. A
+  The agent writes it to `saved-<stamp>.txt` in the documents folder and runs the flow on that. A
   `.txt` standing on its own is a document in its own right, so the flow exports it as a **DOCX
   with its pictures placed** (JRock's own Markdown writer, no send — the text is already the
   text) and names both files. One kept answer, end to end: `Heading1` for the `#` line, a bold
@@ -4088,17 +4094,20 @@ sequenceDiagram
 
 | | |
 |---|---|
-| `#recent [minutes]` | what the scanner has put there lately, counted as documents (10 minutes by default) |
-| `#scans [n]` | the last *n* scans, newest first, with their times and whether they are filed |
+| `#recent [n]` | the newest *n* documents, whenever they arrived (5 by default) |
+| `#documents [n]` | the same, 20 by default |
+| `#scans [n]` | the newest *n* scans, with their dates and times and whether they are filed |
 | `#filed [n]` | the letters that have been filed and named |
-| `#file <name>` | the text of a filed letter, by any part of its name |
+| `#file <name>` | the text of a document, by any part of its name |
+| `#file last` | the text of the newest document |
 | `#inventory` | file the newest scan, by itself |
 | `#inventory <name>` | file that one, by itself |
 | `#inventory duplex` | file the newest **two** as one two-sided letter, merged |
 | `#inventory <a> <b>` | file those two as one two-sided letter, merged |
-| `#print` | print the newest scan on the default printer |
+| `#print` | print the newest document on the default printer |
 | `#print <name>` | print that document, in the best kind there is of it |
-| `#folder` | where it is looking, and whether that folder is there |
+| `#save <markdown>` | keep it as a named Word document in the folder |
+| `#folder` | where it is looking, and what is in it |
 
 ## Multi-agent collaboration
 
@@ -4138,7 +4147,7 @@ flowchart LR
         THUND["Thunderbird<br/>its files and command line"]
         CHROME["A Chromium<br/>DevTools protocol"]
         TOOLS["Ghostscript, xpdf, ffmpeg, sqlite3"]
-        DISK["The scanner folder<br/>and Documents"]
+        DISK["Documents"]
     end
 
     Op -->|"speaks"| PTT

@@ -1,14 +1,20 @@
-// A JRock agent (it loops, and is started with JRock): the PAPER post. What the scanner
-// has put in a folder, what arrived when, and - once a letter has been filed - what it
-// says.
+// A JRock agent (it loops, and is started with JRock): the PAPER post. What is in the
+// operator's documents folder, what arrived when, and - once a letter has been filed -
+// what it says.
 //
 // PAPERS, NOT MAIL. The Thunderbird agent reads e-mail; this one reads what is on paper.
-// A scan is a letter, a kept answer or a file dropped in the incoming folder is a
-// document, and the answer says which it is (see kindOfPlace).
+// ONE FOLDER, ~/Documents by default: the scanner writes its PDFs there, a kept answer is
+// saved there, and anything downloaded or copied in lands there too. A document with a
+// PDF in it is a letter, anything else a document, and the answer says which (see kindOf).
+//
+// "THE LAST ONE" IS THE NEWEST, WHENEVER IT ARRIVED. A letter scanned yesterday evening is
+// still the last letter this morning, so nothing here looks back a number of minutes:
+// #recent lists the newest few documents, and "last", "latest" or "newest" in place of a
+// name means the newest document there is (see isNewest).
 //
 // Run it the way JRock itself runs - no build step, no Maven, one file:
 //
-//     java -cp jrock.jar JRockPaperDocs.java [--folder <where the scanner writes>]
+//     java -cp jrock.jar JRockPaperDocs.java [--folder <the documents folder>]
 //     java -cp jrock.jar JRockPaperDocs.java --print recent
 //
 // NO JROCK OF ITS OWN: AN AGENT THAT DRIVES A FLOW.
@@ -25,16 +31,19 @@
 //
 // What it answers, over TCP on 127.0.0.1:PORT - one line in, read until closed:
 //
-//     #recent [minutes]   what the scanner has put there lately (10 minutes by default)
-//     #scans [n]          the last n scans, newest first, with their times
-//     #file <name>        the TEXT of a filed letter, by any part of its name
+//     #recent [n]         the newest n documents, whenever they arrived (5 by default)
+//     #documents [n]      the same, 20 by default - everything in the folder
+//     #scans [n]          the newest n scans (PDFs), with their times
+//     #file <name>        the TEXT of a document, by any part of its name
+//     #file last          the text of the newest document
 //     #filed [n]          the letters that have been filed and named, newest first
 //     #inventory          file the newest scan, by itself
 //     #inventory <name>   file that one, by itself
 //     #inventory duplex   file the newest TWO as one two-sided letter, merged
 //     #inventory <a> <b>  file those two as one two-sided letter, merged
-//     #print              print the newest scan on the default printer
+//     #print [last]       print the newest document on the default printer
 //     #print <name>       print that document, in the best kind there is of it
+//     #save <markdown>    keep an answer as a named Word document in the folder
 //     #folder             where it is looking, and whether that folder is there
 //
 // PRINTING IS THE DESKTOP'S OWN PRINT ACTION, not a page this agent draws. It hands the
@@ -82,7 +91,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -100,12 +108,10 @@ public final class JRockPaperDocs {
     // The next port after the browser's.
     private static final int PORT = 47475;
 
-    // Where this agent keeps the one thing it is told: the folder the scanner writes to.
-    // The file name is the old one on purpose: this agent was called
-    // JRockPapers, and a folder whose scanner and incoming folders are already
-    // set should not lose them to a rename. What it is called and what it keeps
-    // its settings in are two different questions.
+    // Where this agent keeps the one thing it is told: the documents folder, as
+    // "documents=" in this file beside the agent.
     private static final String SETTINGS = "jrock-papers.txt";
+    private static final String SETTINGS_KEY = "documents=";
 
     // The flow it drives, and the flag that stops it asking.
     private static final String FLOW = "JRockDocInventory.java";
@@ -116,19 +122,25 @@ public final class JRockPaperDocs {
     private static final String SCAN_EXT = ".pdf";
     private static final String TEXT_EXT = ".txt";
 
-    // THE OTHER FOLDER, and the symmetry is the point. The scanner's folder is where
-    // paper ARRIVES; this is where documents arrive by every other route - a DOCX this
-    // agent was asked to keep, something downloaded, something copied off a phone - and
-    // where this agent writes. One folder in, one folder out, both of them read.
-    //
-    // Default: Documents\Incoming. Not inside this agent's own folder, and that is
-    // deliberate: a folder somebody synchronises has to be somewhere they would look for
-    // it, and the inside of an agent's working directory is not that place.
-    private static final String INCOMING_DEFAULT = "Incoming";
+    // THE ONE FOLDER: Documents in the operator's home, where they would look for their
+    // papers anyway. The scanner is set to write there, kept answers are saved there,
+    // and whatever else arrives - downloaded, copied off a phone - lands there too. Not
+    // recursive: a folder of the operator's own inside it is theirs, not this agent's.
+    private static final String DOCUMENTS_DEFAULT = "Documents";
 
-    // The kinds of file in there this agent can read out. Anything JRock can include as
-    // text or as a document, which is what makes "always filed by design" true of that
-    // folder: a file in it can be ASKED about whatever it arrived as.
+    // Files in that folder that are not documents of anybody's: Windows' and Office's
+    // own bookkeeping. Never listed, never "the newest".
+    private static final String[] NOT_DOCUMENTS = { "desktop.ini", "thumbs.db" };
+
+    // The words that, in place of a name, mean THE NEWEST DOCUMENT - "#file last",
+    // "#print the latest letter" - and the words that may come with them without
+    // naming anything.
+    private static final Set<String> NEWEST_WORDS = Set.of(
+            "last", "latest", "newest", "recent", "new");
+    private static final Set<String> FILLER_WORDS = Set.of(
+            "the", "my", "a", "one", "most", "letter", "document", "doc", "scan", "file",
+            "post", "paper", "thing", "that", "came", "arrived", "in", "received", "got");
+
     // What can be read out, which is what the doc inventory flow converts and nothing
     // else: text, the word-processor documents, a PDF, and a picture of a page. A
     // spreadsheet is not on it, so a .xlsx in the folder is listed and said to be a kind
@@ -163,8 +175,9 @@ public final class JRockPaperDocs {
     // Nothing here measures how alike two scans are, on purpose: see the note at the top
     // of this file. Which files make up one letter is said by the operator, not inferred.
 
-    // How far back #recent looks when it is not told, and how many scans #scans lists.
-    private static final int RECENT_MINUTES = 10;
+    // How many documents #recent lists when it is not told, and how many the longer
+    // lists show.
+    private static final int RECENT_COUNT = 5;
     private static final int LIST_MAX = 20;
 
     // How much of a letter goes back in one answer. A letter is a page or two; a hundred
@@ -182,11 +195,8 @@ public final class JRockPaperDocs {
 
     private static final DateTimeFormatter STAMP =
             DateTimeFormatter.ofPattern("EEE d MMM HH:mm:ss", Locale.ENGLISH);
-    private static final DateTimeFormatter CLOCK =
-            DateTimeFormatter.ofPattern("HH:mm:ss", Locale.ENGLISH);
 
     private static volatile Path folder;
-    private static volatile Path incoming;
     private static volatile Process flowRunning;
 
     // THE SMALLEST THIS WINDOW CAN BE, as a whole number of cells on JRock's 32x27
@@ -206,7 +216,6 @@ public final class JRockPaperDocs {
 
     private static javax.swing.JFrame window;
     private static javax.swing.JTextField folderField;
-    private static javax.swing.JTextField incomingField;
     private static javax.swing.JTextArea result;
     private static javax.swing.JTextArea status;
     private static javax.swing.JLabel listening;
@@ -217,8 +226,6 @@ public final class JRockPaperDocs {
         for (int i = 0; i < args.length; i++) {
             if (args[i].equals("--folder") && i + 1 < args.length) {
                 folder = Paths.get(args[++i]);
-            } else if (args[i].equals("--incoming") && i + 1 < args.length) {
-                incoming = Paths.get(args[++i]);
             } else if (args[i].equals("--print") && i + 1 < args.length) {
                 printing = args[++i];
             }
@@ -256,9 +263,15 @@ public final class JRockPaperDocs {
             case "#folder":
                 return where();
             case "#recent":
-                return recent(minutes(rest, RECENT_MINUTES));
+            case "#latest":
+            case "#newest":
+                return listed(count(rest, RECENT_COUNT), false);
+            case "#documents":
+            case "#incoming":
+            case "#all":
+                return listed(count(rest, LIST_MAX), false);
             case "#scans":
-                return scans(count(rest, LIST_MAX));
+                return listed(count(rest, LIST_MAX), true);
             case "#filed":
                 return filed(count(rest, LIST_MAX));
             case "#file":
@@ -268,21 +281,19 @@ public final class JRockPaperDocs {
                 return text(rest);
             case "#inventory":
                 return fileIt(rest);
-            case "#incoming":
-                return incomingList(count(rest, LIST_MAX));
             case "#save":
                 return save(rest);
             case "#print":
                 return print(rest);
             default:
                 throw new Stop("\"" + line + "\" is not something this agent answers. Ask "
-                        + "#recent [minutes], #scans [n], #filed [n], #incoming [n], "
-                        + "#save <markdown>, #file <name>, "
-                        + "#inventory [name], #print [name] or #folder.");
+                        + "#recent [n], #documents [n], #scans [n], #filed [n], "
+                        + "#save <markdown>, #file <name|last>, "
+                        + "#inventory [name], #print [name|last] or #folder.");
         }
     }
 
-    private static int minutes(String text, int whenMissing) {
+    private static int count(String text, int whenMissing) {
         if (text.isBlank()) return whenMissing;
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d{1,5})")
                 .matcher(text);
@@ -290,51 +301,48 @@ public final class JRockPaperDocs {
                 : whenMissing;
     }
 
-    private static int count(String text, int whenMissing) {
-        return minutes(text, whenMissing);
-    }
-
-    private static Path scanFolder() {
+    // The documents folder: the one set, or ~/Documents.
+    private static Path documentsFolder() {
         Path at = folder;
         if (at == null) {
-            throw new Stop("no scan folder is set. Set it in the agent's window - it is "
-                    + "the folder the scanner writes its PDFs into.");
-        }
-        if (!Files.isDirectory(at)) {
-            throw new Stop(at + " is not a folder. The scanner's folder is what this "
-                    + "agent watches, and that is not one.");
+            at = Paths.get(System.getProperty("user.home", ".")).resolve(DOCUMENTS_DEFAULT);
+            folder = at;
         }
         return at;
     }
 
-    // BOTH folders, because there are two and the difference between them is the whole
-    // shape of this agent: one is written by a scanner and read here, the other is where
-    // a document that nobody scanned arrives and where everything saved is put.
+    // The same, made when it is not there yet, so the first scan or the first kept
+    // answer has somewhere to go.
+    private static Path scanFolder() {
+        Path at = documentsFolder();
+        if (!Files.isDirectory(at)) {
+            try {
+                Files.createDirectories(at);
+            } catch (IOException ex) {
+                throw new Stop(at + " is not a folder, and could not be made: "
+                        + ex.getMessage());
+            }
+        }
+        return at;
+    }
+
     private static String where() {
-        StringBuilder out = new StringBuilder();
-        Path at = folder;
-        if (at == null) {
-            out.append("No scan folder is set yet.");
-        } else if (!Files.isDirectory(at)) {
-            out.append("The scan folder is set to ").append(at)
-               .append(", which is not there.");
-        } else {
-            List<Scan> scans = scansIn(at);
-            out.append("Watching ").append(at).append(": ").append(scans.size())
-               .append(scans.size() == 1 ? " PDF" : " PDFs").append(", ")
-               .append(filedIn(at).size()).append(" of them filed and named.");
+        Path at = documentsFolder();
+        if (!Files.isDirectory(at)) {
+            return "The documents folder is " + at + ", which does not exist yet - it is "
+                    + "made the first time something is written into it.";
         }
-        Path in = incomingFolder();
-        out.append("\nDocuments arrive in, and are saved into, ").append(in);
-        if (!Files.isDirectory(in)) {
-            out.append(" - which does not exist yet, and is made the first time something "
-                    + "is written into it.");
-        } else {
-            int many = filesIn(in, null).size();
-            out.append(": ").append(many)
-               .append(many == 1 ? " file." : " files.");
+        List<Doc> docs = documentsIn(at);
+        int scans = 0;
+        int filed = 0;
+        for (Doc doc : docs) {
+            if (doc.scan()) scans++;
+            if (doc.filed()) filed++;
         }
-        return out.toString();
+        return "Reading " + at + ": " + docs.size()
+                + (docs.size() == 1 ? " document" : " documents") + ", " + scans
+                + (scans == 1 ? " of them a scan" : " of them scans") + ", " + filed
+                + " filed and named. Scans arrive here, and kept answers are saved here.";
     }
 
     // ---- What is in the folder -------------------------------------------------
@@ -359,21 +367,22 @@ public final class JRockPaperDocs {
         }
     }
 
-    // Every PDF in the folder, newest first. Not recursive: a scanner writes where it is
-    // told to write, and a folder tree would turn "what just arrived" into a search.
+    // Every PDF in the folder, newest first. Not recursive: the folders inside it are
+    // the operator's own filing, and a tree would turn "what just arrived" into a search.
     private static List<Scan> scansIn(Path at) {
         return filesIn(at, SCAN_EXT);
     }
 
-    // The same for any one extension, or for ALL files when ext is null - which is what
-    // the incoming folder wants: a document that arrived there is a document, whatever
-    // it arrived as.
+    // The same for any one extension, or for ALL files when ext is null: a document that
+    // arrived is a document, whatever it arrived as. Hidden files, Office's "~$" lock
+    // files and Windows' own bookkeeping are nobody's documents, and are left out.
     private static List<Scan> filesIn(Path at, String ext) {
         List<Scan> scans = new ArrayList<>();
         try (java.util.stream.Stream<Path> files = Files.list(at)) {
             for (Path file : (Iterable<Path>) files.filter(Files::isRegularFile)::iterator) {
                 String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
                 if (ext != null && !name.endsWith(ext)) continue;
+                if (!isDocument(file)) continue;
                 try {
                     scans.add(new Scan(file, Files.getLastModifiedTime(file).toInstant(),
                             Files.size(file)));
@@ -386,6 +395,19 @@ public final class JRockPaperDocs {
         }
         scans.sort(Comparator.comparing((Scan s) -> s.at).reversed());
         return scans;
+    }
+
+    private static boolean isDocument(Path file) {
+        String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
+        if (name.startsWith(".") || name.startsWith("~$")) return false;
+        for (String not : NOT_DOCUMENTS) {
+            if (name.equals(not)) return false;
+        }
+        try {
+            return !Files.isHidden(file);
+        } catch (IOException ex) {
+            return true;
+        }
     }
 
     // The ones that have been filed: a PDF with a .txt of the same name beside it, which
@@ -404,33 +426,138 @@ public final class JRockPaperDocs {
         return pdf.resolveSibling((dot > 0 ? name.substring(0, dot) : name) + TEXT_EXT);
     }
 
-    // What arrived lately, counted as DOCUMENTS rather than files.
-    private static String recent(int minutes) {
+    // ONE DOCUMENT, which is usually several files: a filed letter is a PDF with the .txt
+    // the flow wrote beside it, a kept answer a DOCX with the text it was made from. They
+    // share a name without the extension, and that name is the document.
+    //
+    // It arrived when its FIRST file did - a letter scanned on Monday and filed on
+    // Wednesday is Monday's letter, and filing it does not make it new.
+    private static final class Doc {
+        final String stem;
+        final List<Scan> kinds = new ArrayList<>();
+        Instant at = Instant.MAX;
+
+        Doc(String stem) {
+            this.stem = stem;
+        }
+
+        boolean has(String ext) {
+            return kind(ext) != null;
+        }
+
+        Scan kind(String ext) {
+            for (Scan file : kinds) {
+                if (file.name().toLowerCase(Locale.ROOT).endsWith(ext)) return file;
+            }
+            return null;
+        }
+
+        boolean scan() {
+            return has(SCAN_EXT);
+        }
+
+        boolean filed() {
+            return scan() && has(TEXT_EXT);
+        }
+
+        // The file that stands for it: the best kind to print, else whatever it is.
+        Scan main() {
+            for (String ext : PRINTABLE) {
+                Scan file = kind(ext);
+                if (file != null) return file;
+            }
+            return kinds.get(0);
+        }
+
+        String name() {
+            return main().name();
+        }
+
+        boolean readable() {
+            for (Scan file : kinds) {
+                if (JRockPaperDocs.readable(file.file)) return true;
+            }
+            return false;
+        }
+    }
+
+    // Every document in the folder, NEWEST FIRST, however long ago that was.
+    private static List<Doc> documentsIn(Path at) {
+        java.util.LinkedHashMap<String, Doc> byStem = new java.util.LinkedHashMap<>();
+        for (Scan file : filesIn(at, null)) {
+            String stem = withoutExtension(file.file).toLowerCase(Locale.ROOT);
+            Doc doc = byStem.computeIfAbsent(stem, Doc::new);
+            doc.kinds.add(file);
+            if (file.at.isBefore(doc.at)) doc.at = file.at;
+        }
+        List<Doc> docs = new ArrayList<>(byStem.values());
+        docs.sort(Comparator.comparing((Doc d) -> d.at).reversed()
+                .thenComparing(d -> d.stem));
+        return docs;
+    }
+
+    // The newest document, whenever it arrived.
+    private static Doc newest(Path at) {
+        List<Doc> docs = documentsIn(at);
+        if (docs.isEmpty()) throw new Stop("there is nothing in " + at + " yet.");
+        return docs.get(0);
+    }
+
+    // Whether what was asked for is "the last one" rather than a name: a word meaning
+    // newest, and nothing else but words that name no document - "last", "the latest
+    // letter", "most recent scan".
+    private static boolean isNewest(String asked) {
+        boolean newest = false;
+        for (String word : asked.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+")) {
+            if (word.isEmpty()) continue;
+            if (NEWEST_WORDS.contains(word)) {
+                newest = true;
+            } else if (!FILLER_WORDS.contains(word)) {
+                return false;
+            }
+        }
+        return newest;
+    }
+
+    // The newest many documents - or only the scans - with the date and time each
+    // arrived. A date and not only a clock: the newest may be from yesterday or last
+    // week, and it is still the newest.
+    private static String listed(int many, boolean scansOnly) {
         Path at = scanFolder();
-        Instant since = Instant.now().minus(Duration.ofMinutes(minutes));
-        List<Scan> fresh = new ArrayList<>();
-        for (Scan scan : scansIn(at)) {
-            if (scan.at.isAfter(since)) fresh.add(scan);
+        List<Doc> docs = new ArrayList<>();
+        for (Doc doc : documentsIn(at)) {
+            if (!scansOnly || doc.scan()) docs.add(doc);
         }
+        String what = scansOnly ? "scans" : "documents";
+        if (docs.isEmpty()) return "No " + what + " in " + at + " yet.\n" + footer(at);
         ZoneId zone = ZoneId.systemDefault();
-        if (fresh.isEmpty()) {
-            return "Nothing has been scanned in the last " + minutes
-                    + (minutes == 1 ? " minute." : " minutes.") + "\n" + footer(at);
+        StringBuilder out = new StringBuilder("The newest " + what + " in "
+                + at.getFileName() + ", newest first, whenever they arrived ("
+                + Math.min(many, docs.size()) + " of " + docs.size() + "):");
+        boolean unfiled = false;
+        int shown = 0;
+        for (Doc doc : docs) {
+            if (shown++ >= many) break;
+            Scan main = doc.main();
+            out.append("\n- ").append(main.name()).append("  ")
+                    .append(ZonedDateTime.ofInstant(doc.at, zone).format(STAMP))
+                    .append("  ").append(main.megabytes());
+            if (doc.filed()) {
+                out.append("  (filed)");
+            } else if (doc.scan()) {
+                out.append("  (scan, not filed yet)");
+                unfiled = true;
+            } else if (!doc.readable()) {
+                out.append("  (not a kind that can be read out)");
+            }
         }
-        StringBuilder out = new StringBuilder("In the last " + minutes
-                + (minutes == 1 ? " minute" : " minutes") + ": " + fresh.size()
-                + (fresh.size() == 1 ? " scan" : " scans") + ".");
-        for (Scan scan : fresh) {       // newest first
-            out.append("\n- ").append(scan.name()).append("  ")
-                    .append(ZonedDateTime.ofInstant(scan.at, zone).format(CLOCK))
-                    .append("  ").append(scan.megabytes())
-                    .append(Files.isRegularFile(textOf(scan.file)) ? "  (filed already)" : "");
-        }
-        // NO GUESS about which of these belong together. The folder is the only thing
-        // this knows and the only thing it reports; which files make up one letter is
+        // NO GUESS about which scans belong together. Which files make up one letter is
         // the operator's to say, in words, naming them.
-        out.append("\nSay which one to file, or which TWO to file as one two-sided "
-                + "letter, and it is done that way.");
+        if (unfiled) {
+            out.append("\nSay which scan to file, or which TWO to file as one two-sided "
+                    + "letter, and it is done that way.");
+        }
+        out.append("\nAsk for any of them by any part of its name, or for \"the last one\".");
         return out.append('\n').append(footer(at)).toString();
     }
 
@@ -455,23 +582,6 @@ public final class JRockPaperDocs {
         }
     }
 
-    private static String scans(int many) {
-        Path at = scanFolder();
-        List<Scan> scans = scansIn(at);
-        if (scans.isEmpty()) return "No PDFs in " + at + ".\n" + footer(at);
-        ZoneId zone = ZoneId.systemDefault();
-        StringBuilder out = new StringBuilder("Scans in " + at.getFileName() + ", newest "
-                + "first (" + Math.min(many, scans.size()) + " of " + scans.size() + "):");
-        int shown = 0;
-        for (Scan scan : scans) {
-            if (shown++ >= many) break;
-            out.append("\n- ").append(scan.name()).append("  ")
-                    .append(ZonedDateTime.ofInstant(scan.at, zone).format(STAMP))
-                    .append(Files.isRegularFile(textOf(scan.file)) ? "  (filed)" : "");
-        }
-        return out.append('\n').append(footer(at)).toString();
-    }
-
     private static String filed(int many) {
         Path at = scanFolder();
         List<Scan> filed = filedIn(at);
@@ -494,66 +604,37 @@ public final class JRockPaperDocs {
     }
 
     // ---- What a letter says ----------------------------------------------------
-    // The .txt beside a filed letter, by any part of its name. Only the .txt: converting
-    // a PDF is the inventory flow's job, and a second way of doing it here would be a
-    // second answer to the same question.
+    // The text of one document, by any part of its name or as "the last one".
+    //
+    // A SCAN IS READ ONCE IT HAS BEEN FILED, which is what the .txt beside it means: the
+    // flow put it there. A scan with no .txt is not filed here as a side effect of being
+    // asked about, because it may be one pass of a two-sided letter, and which files make
+    // up one letter is the operator's to say. Every other kind is readable now: text as it
+    // is, and a Word file, an RTF or a picture through the flow (see textFor).
     private static String text(String asked) {
         Path at = scanFolder();
-        // BOTH FOLDERS, and a different rule in each. In the scanner's folder a document
-        // is readable once it has been FILED, which is what the .txt beside it means: the
-        // flow put it there, and reading a scan that has not been through it would be
-        // reading a picture. In the incoming folder everything readable is readable now -
-        // nothing arrived there as paper, so there is nothing to convert first. Which is
-        // what makes that folder "always filed by design".
-        List<Path> texts = new ArrayList<>();
-        try (java.util.stream.Stream<Path> files = Files.list(at)) {
-            for (Path file : (Iterable<Path>) files.filter(Files::isRegularFile)::iterator) {
-                if (file.getFileName().toString().toLowerCase(Locale.ROOT)
-                        .endsWith(TEXT_EXT)) {
-                    texts.add(file);
+        List<Doc> docs = documentsIn(at);
+        StringBuilder why = new StringBuilder();
+        Doc doc = pick(docs, asked, "read", Doc::readable, why);
+        if (doc == null) return why.toString();
+        if (doc.scan() && !doc.filed()) {
+            return doc.name() + " is a scan that has not been filed yet, so there is no "
+                    + "text to read. File it first - by itself, or with its other pass as "
+                    + "one two-sided letter - and then ask again.";
+        }
+        Scan read = doc.kind(TEXT_EXT);
+        if (read == null) read = doc.kind(".md");
+        if (read == null) {
+            for (Scan file : doc.kinds) {
+                if (readable(file.file)) {
+                    read = file;
+                    break;
                 }
             }
-        } catch (IOException ex) {
-            throw new Stop("could not read " + at + ": " + ex.getMessage());
         }
-        Path other = incomingFolder();
-        if (Files.isDirectory(other)) {
-            for (Scan file : filesIn(other, null)) {
-                if (readable(file.file)) texts.add(file.file);
-            }
-        }
-        List<Path> matches = new ArrayList<>();
-        for (Path file : texts) {
-            if (matches(file.getFileName().toString(), asked)) matches.add(file);
-        }
-        if (matches.isEmpty()) {
-            StringBuilder out = new StringBuilder("Nothing matches \"" + asked
-                    + "\" in either folder. What there is:");
-            int shown = 0;
-            for (Path file : texts) {
-                if (shown++ >= 20) break;
-                out.append("\n- ").append(file.getFileName());
-            }
-            if (texts.isEmpty()) out.append("\n- none yet.");
-            return out.toString();
-        }
-        if (matches.size() > 1) {
-            matches.sort(Comparator.comparing(f -> f.getFileName().toString().length()));
-            Path best = matches.get(0);
-            // One clearly shortest name is the one that was meant; several of a length
-            // is a question, not an answer.
-            if (matches.get(1).getFileName().toString().length()
-                    == best.getFileName().toString().length()) {
-                StringBuilder out = new StringBuilder(matches.size() + " documents "
-                        + "match \"" + asked + "\". Which one:");
-                for (Path file : matches) out.append("\n- ").append(file.getFileName());
-                return out.toString();
-            }
-        }
-        Path file = matches.get(0);
         // Text already, or the text the flow wrote beside it - see textFor. Either way
         // what is read here is a file, and this agent asks no model anything.
-        Path text = textFor(file);
+        Path text = textFor(read.file);
         String body;
         try {
             body = new String(Files.readAllBytes(text), StandardCharsets.UTF_8);
@@ -566,12 +647,60 @@ public final class JRockPaperDocs {
         // on. Everything after the first line is the letter itself, to be written to a
         // file and included rather than pasted into a prompt - and the kind is what tells
         // it whether it is holding a letter or an e-mail.
-        // The KIND comes from the folder it was in, because that is what it means: a
-        // thing off the scanner is a letter somebody posted, and a thing in the incoming
-        // folder is a document that arrived some other way. Whoever asked uses the kind
-        // to decide what to say about it.
-        return "CONTENT " + kindOfPlace(file) + " " + file.getFileName() + "\n" + body
+        return "CONTENT " + kindOf(doc) + " " + text.getFileName() + "\n" + body
                 + (cut ? "\n\n(Cut off after " + TEXT_MAX + " characters.)" : "");
+    }
+
+    // THE DOCUMENT MEANT: the newest one that can be used when "the last one" was asked
+    // for, else the one whose name matches. Null with the reason in why when it is not
+    // one document - nothing matches, or several do and none is clearly the one.
+    //
+    // "The last one" is the NEWEST, whenever it arrived: there is no window of minutes
+    // or hours it has to fall in.
+    private static Doc pick(List<Doc> docs, String asked, String verb,
+                            java.util.function.Predicate<Doc> usable, StringBuilder why) {
+        List<Doc> fit = new ArrayList<>();
+        for (Doc doc : docs) {
+            if (usable.test(doc)) fit.add(doc);
+        }
+        if (isNewest(asked)) {
+            if (!fit.isEmpty()) return fit.get(0);
+            why.append("There is nothing in the documents folder that can be ").append(verb)
+               .append(" yet.");
+            return null;
+        }
+        List<Doc> matches = new ArrayList<>();
+        for (Doc doc : fit) {
+            for (Scan file : doc.kinds) {
+                if (matches(file.name(), asked)) {
+                    matches.add(doc);
+                    break;
+                }
+            }
+        }
+        if (matches.isEmpty()) {
+            why.append("Nothing that can be ").append(verb).append(" matches \"").append(asked)
+               .append("\". The newest there is:");
+            int shown = 0;
+            for (Doc doc : fit) {
+                if (shown++ >= 20) break;
+                why.append("\n- ").append(doc.name());
+            }
+            if (fit.isEmpty()) why.append("\n- nothing yet.");
+            return null;
+        }
+        if (matches.size() > 1) {
+            // One clearly shortest name is the one that was meant; several of a length
+            // is a question, not an answer - and more firmly so when it costs paper.
+            matches.sort(Comparator.comparingInt(d -> nameOf(d.stem).length()));
+            if (nameOf(matches.get(1).stem).length() == nameOf(matches.get(0).stem).length()) {
+                why.append(matches.size()).append(" documents match \"").append(asked)
+                   .append("\". Which one:");
+                for (Doc doc : matches) why.append("\n- ").append(doc.name());
+                return null;
+            }
+        }
+        return matches.get(0);
     }
 
     // Any part of the name, in any case, with spaces and punctuation ignored on both
@@ -628,7 +757,9 @@ public final class JRockPaperDocs {
         // two-sided letter filed as two single-sided ones is two files to tidy up, while
         // two letters merged into one are a document that is half somebody else's.
         List<Scan> document = new ArrayList<>();
-        String[] named = asked.isBlank() ? new String[0] : asked.trim().split("\\s+");
+        // "the last one" is the newest scan, the same as asking for nothing.
+        String[] named = asked.isBlank() || isNewest(asked) ? new String[0]
+                : asked.trim().split("\\s+");
         boolean duplex = named.length > 0 && named[0].equalsIgnoreCase("duplex");
         if (duplex) {
             named = java.util.Arrays.copyOfRange(named, 1, named.length);
@@ -841,8 +972,8 @@ public final class JRockPaperDocs {
     }
 
     private static String footer(Path at) {
-        return "Read from " + at + " - the folder the scanner writes to, read-only except "
-                + "when a letter is filed.";
+        return "Read from " + at + " - the documents folder, where scans arrive and kept "
+                + "answers are saved.";
     }
 
     // ---- Listening -------------------------------------------------------------
@@ -946,16 +1077,17 @@ public final class JRockPaperDocs {
         java.awt.Font small = base.deriveFont(java.awt.Font.PLAIN, 12f);
         java.awt.Font fixed = new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12);
 
-        folderField = new javax.swing.JTextField(folder == null ? "" : folder.toString(), 28);
+        folderField = new javax.swing.JTextField(documentsFolder().toString(), 28);
         folderField.setFont(small);
-        folderField.setToolTipText("The folder the scanner writes its PDFs into");
+        folderField.setToolTipText("The one folder: where the scanner writes its PDFs, and "
+                + "where kept answers are saved");
         javax.swing.JButton browse = new javax.swing.JButton("Browse…");
         browse.addActionListener(e -> {
             javax.swing.JFileChooser chooser = new javax.swing.JFileChooser();
-            chooser.setDialogTitle("The folder the scanner writes to");
+            chooser.setDialogTitle("The documents folder");
             chooser.setFileSelectionMode(javax.swing.JFileChooser.DIRECTORIES_ONLY);
-            if (folder != null && Files.isDirectory(folder)) {
-                chooser.setCurrentDirectory(folder.toFile());
+            if (Files.isDirectory(documentsFolder())) {
+                chooser.setCurrentDirectory(documentsFolder().toFile());
             }
             if (chooser.showOpenDialog(window) == javax.swing.JFileChooser.APPROVE_OPTION) {
                 folderField.setText(chooser.getSelectedFile().getAbsolutePath());
@@ -974,59 +1106,20 @@ public final class JRockPaperDocs {
 
         javax.swing.JPanel folderRow = new javax.swing.JPanel(new java.awt.BorderLayout(8, 0));
         folderRow.setOpaque(false);
-        folderRow.add(new javax.swing.JLabel("Scanner folder:"), java.awt.BorderLayout.WEST);
+        folderRow.add(new javax.swing.JLabel("Documents folder:"), java.awt.BorderLayout.WEST);
         folderRow.add(folderField, java.awt.BorderLayout.CENTER);
         folderRow.add(folderButtons, java.awt.BorderLayout.EAST);
-
-        // THE SECOND FOLDER, which this agent has always read and saved into and never
-        // showed. It is where a document that nobody scanned arrives - something
-        // downloaded, copied in, or handed over by another agent - and it is where #save
-        // writes, so it is the folder worth synchronising. Shown because an agent that
-        // writes into a folder should say which folder, and settable here because the
-        // alternative was a command-line flag that the settings file then forgot.
-        incomingField = new javax.swing.JTextField(incomingFolder().toString(), 28);
-        incomingField.setFont(small);
-        incomingField.setToolTipText("Where documents arrive, and where this agent saves "
-                + "what it is given - not the scanner's folder");
-        javax.swing.JButton browseIn = new javax.swing.JButton("Browse…");
-        browseIn.addActionListener(e -> {
-            javax.swing.JFileChooser chooser = new javax.swing.JFileChooser();
-            chooser.setDialogTitle("The folder documents arrive in");
-            chooser.setFileSelectionMode(javax.swing.JFileChooser.DIRECTORIES_ONLY);
-            Path at = incomingFolder();
-            if (Files.isDirectory(at)) chooser.setCurrentDirectory(at.toFile());
-            if (chooser.showOpenDialog(window) == javax.swing.JFileChooser.APPROVE_OPTION) {
-                incomingField.setText(chooser.getSelectedFile().getAbsolutePath());
-                useIncoming();
-            }
-        });
-        javax.swing.JButton useIn = new javax.swing.JButton("Use");
-        useIn.addActionListener(e -> useIncoming());
-        incomingField.addActionListener(e -> useIncoming());
-
-        javax.swing.JPanel incomingButtons = new javax.swing.JPanel(new java.awt.FlowLayout(
-                java.awt.FlowLayout.LEFT, 6, 0));
-        incomingButtons.setOpaque(false);
-        incomingButtons.add(browseIn);
-        incomingButtons.add(useIn);
-
-        javax.swing.JPanel incomingRow = new javax.swing.JPanel(
-                new java.awt.BorderLayout(8, 0));
-        incomingRow.setOpaque(false);
-        incomingRow.add(new javax.swing.JLabel("Incoming folder:"),
-                java.awt.BorderLayout.WEST);
-        incomingRow.add(incomingField, java.awt.BorderLayout.CENTER);
-        incomingRow.add(incomingButtons, java.awt.BorderLayout.EAST);
 
         javax.swing.JPanel asks = new javax.swing.JPanel(new java.awt.FlowLayout(
                 java.awt.FlowLayout.LEFT, 6, 0));
         asks.setOpaque(false);
-        for (String[] ask : new String[][] { { "Just arrived", "#recent" },
-                                             { "Last hour", "#recent 60" },
-                                             { "All scans", "#scans" },
+        // "Newest" is the newest few documents however long ago they arrived, so the
+        // letter scanned last night is still at the top in the morning.
+        for (String[] ask : new String[][] { { "Newest", "#recent" },
+                                             { "All documents", "#documents" },
+                                             { "Scans", "#scans" },
                                              { "Filed", "#filed" },
-                                             { "File the newest", "#inventory" },
-                                             { "Incoming", "#incoming" } }) {
+                                             { "File the newest", "#inventory" } }) {
             javax.swing.JButton b = new javax.swing.JButton(ask[0]);
             String request = ask[1];
             b.addActionListener(e -> ask(request));
@@ -1108,7 +1201,7 @@ public final class JRockPaperDocs {
         north.setLayout(new javax.swing.BoxLayout(north, javax.swing.BoxLayout.Y_AXIS));
         north.setOpaque(false);
         for (javax.swing.JComponent row : new javax.swing.JComponent[] {
-                folderRow, incomingRow, asks, named }) {
+                folderRow, asks, named }) {
             row.setAlignmentX(0f);
             row.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE,
                     row.getPreferredSize().height));
@@ -1141,11 +1234,7 @@ public final class JRockPaperDocs {
         // handed the focus out on activation.
         window.getRootPane().setFocusable(true);
         later(() -> window.getRootPane().requestFocusInWindow());
-        if (folder == null) {
-            say("Set the folder your scanner writes into, then press Use.");
-        } else {
-            ask("#recent 60");
-        }
+        ask("#recent");
     }
 
     private static void useFolder() {
@@ -1157,27 +1246,7 @@ public final class JRockPaperDocs {
         folder = Paths.get(typed).toAbsolutePath().normalize();
         folderField.setText(folder.toString());
         writeSettings();
-        ask("#recent 60");
-    }
-
-    // The other folder: where a document that was not scanned comes from, and where
-    // everything this agent saves goes. Made if it is not there, because a folder
-    // somebody synchronises should not be missing the moment it is named.
-    private static void useIncoming() {
-        String typed = incomingField.getText().trim();
-        if (typed.isEmpty()) {
-            say("No incoming folder set.");
-            return;
-        }
-        incoming = Paths.get(typed).toAbsolutePath().normalize();
-        incomingField.setText(incoming.toString());
-        try {
-            Files.createDirectories(incoming);
-        } catch (IOException ex) {
-            say("Could not make " + incoming + ": " + ex.getMessage());
-        }
-        writeSettings();
-        ask("#incoming");
+        ask("#recent");
     }
 
     private static void ask(String request) {
@@ -1213,47 +1282,6 @@ public final class JRockPaperDocs {
         System.out.println(text);
     }
 
-    // ---- The other folder: what arrives by every route but paper ---------------
-    // Where documents go and come from. Settable, remembered, and made when it is first
-    // needed - an agent that writes into a folder somebody synchronises should not be the
-    // reason the folder does not exist yet.
-    private static Path incomingFolder() {
-        Path at = incoming;
-        if (at == null) {
-            Path home = Paths.get(System.getProperty("user.home", "."));
-            Path documents = Files.isDirectory(home.resolve("Documents"))
-                    ? home.resolve("Documents") : home;
-            at = documents.resolve(INCOMING_DEFAULT);
-            incoming = at;
-        }
-        return at;
-    }
-
-    // What is in it, newest first - whatever it is. Not only this agent's own DOCX files:
-    // anything dropped, downloaded or copied in there is listed, because from the
-    // operator's side that folder is simply "the documents that came in".
-    private static String incomingList(int many) {
-        Path at = incomingFolder();
-        if (!Files.isDirectory(at)) {
-            return "Nothing has arrived yet: " + at + " does not exist. It is made the "
-                    + "first time something is saved there.";
-        }
-        List<Scan> files = filesIn(at, null);
-        if (files.isEmpty()) return "Nothing in " + at + " yet.";
-        ZoneId zone = ZoneId.systemDefault();
-        StringBuilder out = new StringBuilder("In " + at.getFileName() + ", newest first ("
-                + files.size() + (files.size() > many ? ", showing " + many : "") + "):");
-        int shown = 0;
-        for (Scan file : files) {
-            if (shown++ >= many) break;
-            out.append("\n- ").append(file.name()).append("  ")
-                    .append(ZonedDateTime.ofInstant(file.at, zone).format(STAMP))
-                    .append("  ").append(file.megabytes())
-                    .append(readable(file.file) ? "" : "  (not a kind that can be read out)");
-        }
-        return out.append("\nAsk for any of them by name to have it read out.").toString();
-    }
-
     private static boolean readable(Path file) {
         String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
         for (String ext : READABLE) {
@@ -1263,7 +1291,7 @@ public final class JRockPaperDocs {
     }
 
     // ---- Keeping a document ------------------------------------------------------
-    // Markdown in, a named document in the incoming folder out.
+    // Markdown in, a named document in the documents folder out.
     //
     // WHY THIS AGENT. Documents are what it is for: a kept answer lands in the folder
     // the operator synchronises, named by the same flow that names a scanned letter, and
@@ -1284,12 +1312,7 @@ public final class JRockPaperDocs {
             throw new Stop("#save wants the document itself, as markdown, after the "
                     + "command.");
         }
-        Path at = incomingFolder();
-        try {
-            Files.createDirectories(at);
-        } catch (IOException ex) {
-            throw new Stop("could not make " + at + ": " + ex.getMessage());
-        }
+        Path at = scanFolder();
         String stamp = java.time.LocalDateTime.now()
                 .format(DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmm"));
         Path file = free(at, "saved-" + stamp, TEXT_EXT);
@@ -1326,89 +1349,24 @@ public final class JRockPaperDocs {
     }
 
     // ---- Printing one, on paper --------------------------------------------------
-    // A document out of either folder, on paper, by the DESKTOP'S OWN PRINT ACTION - the
-    // same thing as right-clicking the file in Explorer and choosing Print. Nothing here
-    // lays out a page: the program that owns the kind does it, on whichever printer the
-    // operator has set as the default, so a PDF prints as its reader prints it and a DOCX
-    // as Word does.
+    // A document, on paper, by the DESKTOP'S OWN PRINT ACTION - the same thing as
+    // right-clicking the file in Explorer and choosing Print. Nothing here lays out a
+    // page: the program that owns the kind does it, on whichever printer the operator has
+    // set as the default, so a PDF prints as its reader prints it and a DOCX as Word does.
+    //
+    // Nothing named, or "the last one", is the NEWEST document, whenever it arrived.
     //
     // WHICH FILE, when a document is several of them: the best kind there is of it, the
-    // PDF first - see PRINTABLE. Printing the .txt beside a filed letter would be the
-    // right document in the wrong form, which is a sheet of paper nobody asked for.
+    // PDF first - see PRINTABLE and Doc.main. Printing the .txt beside a filed letter
+    // would be the right document in the wrong form, which is a sheet of paper nobody
+    // asked for.
     private static String print(String asked) {
         Path at = scanFolder();
-        if (asked.isBlank()) {
-            // The newest scan, which is what #inventory files when it is told nothing:
-            // the thing that has just come off the glass.
-            List<Scan> scans = scansIn(at);
-            if (scans.isEmpty()) {
-                throw new Stop("there are no PDFs in " + at + " to print. Name a document "
-                        + "and that one is printed instead.");
-            }
-            return printFile(scans.get(0).file);
-        }
-
-        // BOTH FOLDERS, as #file reads from both: a letter off the scanner and a document
-        // that arrived by some other route are both documents, and printing is the same
-        // act either way.
-        List<Path> files = new ArrayList<>();
-        for (Scan scan : filesIn(at, null)) files.add(scan.file);
-        Path other = incomingFolder();
-        if (Files.isDirectory(other)) {
-            for (Scan file : filesIn(other, null)) files.add(file.file);
-        }
-
-        // Grouped by the name WITHOUT its extension, folder by folder: that grouping is
-        // what one document is here, and the files in a group are its kinds.
-        java.util.LinkedHashMap<String, List<Path>> documents =
-                new java.util.LinkedHashMap<>();
-        for (Path file : files) {
-            if (!printable(file)) continue;
-            if (!matches(file.getFileName().toString(), asked)) continue;
-            documents.computeIfAbsent(withoutExtension(file), key -> new ArrayList<>())
-                    .add(file);
-        }
-        if (documents.isEmpty()) {
-            StringBuilder out = new StringBuilder("Nothing that can be printed matches \""
-                    + asked + "\" in either folder. What there is:");
-            int shown = 0;
-            for (Path file : files) {
-                if (!printable(file)) continue;
-                if (shown++ >= 20) break;
-                out.append("\n- ").append(file.getFileName());
-            }
-            if (shown == 0) out.append("\n- nothing yet.");
-            return out.toString();
-        }
-        List<String> stems = new ArrayList<>(documents.keySet());
-        if (stems.size() > 1) {
-            // The same rule as reading one out - one clearly shortest name is the one
-            // that was meant, several of a length is a question rather than a guess - and
-            // more firmly so here, where guessing wrong costs paper.
-            stems.sort(Comparator.comparingInt(stem -> nameOf(stem).length()));
-            if (nameOf(stems.get(1)).length() == nameOf(stems.get(0)).length()) {
-                StringBuilder out = new StringBuilder(stems.size() + " documents match \""
-                        + asked + "\". Which one to print:");
-                for (String stem : stems) {
-                    out.append("\n- ").append(bestKind(documents.get(stem)).getFileName());
-                }
-                return out.toString();
-            }
-        }
-        return printFile(bestKind(documents.get(stems.get(0))));
-    }
-
-    // The first kind of this document that PRINTABLE names, which is the best one there
-    // is of it. A kind not on that list cannot be in a group, so there is always one.
-    private static Path bestKind(List<Path> kinds) {
-        for (String ext : PRINTABLE) {
-            for (Path file : kinds) {
-                if (file.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(ext)) {
-                    return file;
-                }
-            }
-        }
-        return kinds.get(0);
+        StringBuilder why = new StringBuilder();
+        Doc doc = pick(documentsIn(at), asked.isBlank() ? "last" : asked, "printed",
+                d -> printable(d.main().file), why);
+        if (doc == null) return why.toString();
+        return printFile(doc.main().file);
     }
 
     private static boolean printable(Path file) {
@@ -1501,7 +1459,7 @@ public final class JRockPaperDocs {
     // What the asking agent is told: the file that went, so the operator hears WHICH kind
     // of the document was printed, and where the paper is coming from.
     private static String sentToPrinter(Path file) {
-        return "Printing " + file.getFileName() + " - the " + kindOfPlace(file) + " was "
+        return "Printing " + file.getFileName() + " - it was "
                 + "handed to the program that owns that kind of file with the default "
                 + "print action, as right-clicking it and choosing Print does. The pages "
                 + "come out of the default printer.";
@@ -1547,12 +1505,10 @@ public final class JRockPaperDocs {
         return text;
     }
 
-    // "letter" for the scanner's folder, "document" for the incoming one: the kind says
-    // where a thing came from, which is what tells the asking agent how to talk about it.
-    private static String kindOfPlace(Path file) {
-        Path parent = file.toAbsolutePath().getParent();
-        Path in = incomingFolder().toAbsolutePath();
-        return parent != null && parent.equals(in) ? "document" : "letter";
+    // "letter" for a document with a scan in it, "document" for anything else: the kind
+    // tells the asking agent how to talk about it.
+    private static String kindOf(Doc doc) {
+        return doc.scan() ? "letter" : "document";
     }
 
     private static String read(Path file) {
@@ -1570,12 +1526,9 @@ public final class JRockPaperDocs {
         try {
             for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
                 String text = line.trim();
-                if (text.startsWith("folder=")) {
-                    String at = text.substring("folder=".length()).trim();
+                if (text.startsWith(SETTINGS_KEY)) {
+                    String at = text.substring(SETTINGS_KEY.length()).trim();
                     if (!at.isEmpty()) folder = Paths.get(at);
-                } else if (text.startsWith("incoming=")) {
-                    String at = text.substring("incoming=".length()).trim();
-                    if (!at.isEmpty()) incoming = Paths.get(at);
                 }
             }
         } catch (IOException ex) {
@@ -1583,15 +1536,10 @@ public final class JRockPaperDocs {
         }
     }
 
-    // Both folders, because both are settable and readSettings has always read both -
-    // this wrote only the scanner's, so an incoming folder given with --incoming, or
-    // picked in the window, was forgotten by the next start and silently went back to
-    // Documents\Incoming.
     private static void writeSettings() {
         Path file = ownDirectory().resolve(SETTINGS);
         String out = "' JRock paper docs agent\n"
-                + (folder == null ? "" : "folder=" + folder + "\n")
-                + (incoming == null ? "" : "incoming=" + incoming + "\n");
+                + (folder == null ? "" : SETTINGS_KEY + folder + "\n");
         try {
             Files.write(file, out.getBytes(StandardCharsets.UTF_8));
         } catch (IOException ex) {

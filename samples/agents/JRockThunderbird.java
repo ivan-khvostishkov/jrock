@@ -49,7 +49,8 @@
 //          #new 2026-12-24 Christmas Eve  the same, for a whole day
 //          #move a3f91c 2026-10-20 14:30  move an appointment of your own - and only
 //                                         your own - by the id its line carries
-//          #mail [days]                   what arrived today, or over that many days
+//          #mail [days]                   what arrived today, or over that many days -
+//                                         and at least the latest 10, however old
 //          #unanswered [days]             received, with no reply sent (default 14)
 //          #with <name or address>        the last each way, and how much there has been
 //          #senders [days]                who wrote, and how often (default 5)
@@ -1681,7 +1682,7 @@ public final class JRockThunderbird {
                 java.awt.FlowLayout.LEFT, 6, 0));
         mailAsks.setOpaque(false);
         mailAsks.add(label("Mail:"));
-        for (String[] ask : new String[][] { { "Arrived today", "#mail" },
+        for (String[] ask : new String[][] { { "Latest", "#mail" },
                                              { "Last 3 days", "#mail 3" },
                                              { "Unanswered", "#unanswered" },
                                              { "Senders (5 days)", "#senders 5" },
@@ -2540,6 +2541,12 @@ public final class JRockThunderbird {
     private static final int SENDERS_DAYS = 5;
     private static final int MAIL_LIMIT = 40;
 
+    // How many messages #mail shows AT THE LEAST, however long ago they arrived. "The
+    // latest mail" is the newest few messages, not only what came in today: on a quiet
+    // day, or after a weekend, today's span holds nothing and the last ten are still
+    // what the operator means.
+    private static final int MAIL_AT_LEAST = 10;
+
     // The folders whose name says they are not mail that arrived: the bins, the drafts,
     // and Gmail's virtual ones - All Mail holds a copy of every message there is, so
     // counting it would count everything twice.
@@ -2654,6 +2661,15 @@ public final class JRockThunderbird {
         return map;
     }
 
+    // PRTime as a number, or 0 when the index holds something that is not one.
+    private static long microsOf(String micros) {
+        try {
+            return Long.parseLong(micros.trim());
+        } catch (NumberFormatException ex) {
+            return 0;
+        }
+    }
+
     // PRTime to this machine's clock, for the one-line timestamps in an answer.
     private static ZonedDateTime when(String micros, ZoneId zone) {
         try {
@@ -2677,18 +2693,29 @@ public final class JRockThunderbird {
         return subject.isEmpty() ? "(no subject)" : subject;
     }
 
-    // What arrived, newest first, over a span of days ending now. days = 0 is today.
+    // What arrived, newest first, over a span of days ending now - days = 0 is today -
+    // and never fewer than the latest MAIL_AT_LEAST messages, whenever they arrived.
     private static String mail(int days, ZoneId zone) {
         List<MailFolder> folders = mailFolders();
         LocalDate from = LocalDate.now(zone).minusDays(Math.max(0, days));
         long since = from.atStartOfDay(zone).toInstant().toEpochMilli() * MICROS;
-        List<String[]> rows = query(mailDatabase(),
+        // The newest MAIL_LIMIT with no date in the query, then cut to the span - but not
+        // below MAIL_AT_LEAST. Newest first, so the span's own messages are all at the
+        // top, and whatever follows them is the latest from before it.
+        List<String[]> newest = query(mailDatabase(),
                 "SELECT m.date, m.folderID, t.c3author, t.c1subject,"
                 + " json_extract(m.jsonAttributes,'$.\"" + READ + "\"'), m.headerMessageID"
                 + " FROM messages m LEFT JOIN messagesText_content t ON t.docid = m.id"
                 + " WHERE m.deleted = 0 AND m.folderID IN (" + idsOf(folders, true) + ")"
-                + " AND m.date >= " + since
                 + " ORDER BY m.date DESC LIMIT " + MAIL_LIMIT);
+        List<String[]> rows = new ArrayList<>();
+        int inSpan = 0;
+        for (String[] row : newest) {
+            boolean within = microsOf(row[0]) >= since;
+            if (!within && rows.size() >= MAIL_AT_LEAST) break;
+            if (within) inSpan++;
+            rows.add(row);
+        }
         String heading = days == 0 ? "Mail that arrived today, "
                 + LocalDate.now(zone).format(LONG_DAY)
                 : "Mail that arrived since " + from.format(LONG_DAY);
@@ -2696,9 +2723,18 @@ public final class JRockThunderbird {
             return heading + ":\nNothing arrived.\n" + mailFooter();
         }
         Map<Integer, MailFolder> where = byId(folders);
-        StringBuilder out = new StringBuilder(heading + " (" + rows.size()
-                + (rows.size() == MAIL_LIMIT ? " shown, newest first" : ", newest first")
-                + "):");
+        StringBuilder out = new StringBuilder();
+        if (inSpan < rows.size()) {
+            // Fewer in the span than the least there is to show: say how many were in it,
+            // and that the rest are the latest from before.
+            out.append(heading).append(": ").append(inSpan == 0 ? "nothing" : inSpan + "")
+               .append(". The latest ").append(rows.size())
+               .append(" messages, whenever they arrived, newest first:");
+        } else {
+            out.append(heading).append(" (").append(rows.size())
+               .append(rows.size() == MAIL_LIMIT ? " shown, newest first" : ", newest first")
+               .append("):");
+        }
         LocalDate day = null;
         for (String[] row : rows) {
             ZonedDateTime at = when(row[0], zone);

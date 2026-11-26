@@ -1014,15 +1014,14 @@ public final class JRockPushToTalk {
         String lower = asked.toLowerCase(java.util.Locale.ROOT);
         for (String[] shape : new String[][] {
                 { "recent", "#recent" }, { "new", "#recent" }, { "arrived", "#recent" },
-                { "scans", "#scans" }, { "all", "#scans" },
+                { "scans", "#scans" },
                 { "filed", "#filed" },
-                // "arrived" is already the scanner's folder, above, and the first match
-                // wins: a second one here would be a line that never runs.
-                { "incoming", "#incoming" }, { "documents", "#incoming" },
+                { "documents", "#documents" }, { "all", "#documents" },
+                { "incoming", "#documents" },
                 { "file it", "#inventory" }, { "inventory", "#inventory" },
-                // ON PAPER. "print it" is the newest scan, the way "file it" is, and
-                // anything after "print" is the document's name - which the paper docs agent
-                // matches, and whose best printable kind it picks.
+                // ON PAPER. "print it" is the newest document, and anything after "print"
+                // is the document's name - which the paper docs agent matches, and whose
+                // best printable kind it picks.
                 { "print it", "#print" }, { "print", "#print" },
                 { "file", "#file" }, { "read", "#file" }, { "what", "#file" },
                 { "folder", "#folder" } }) {
@@ -1031,7 +1030,9 @@ public final class JRockPushToTalk {
                 return shape[1] + " " + asked.substring(shape[0].length()).trim();
             }
         }
-        // Anything else is a letter's name, which is what the operator says.
+        // Anything else is a letter's name, which is what the operator says - or "last",
+        // "the latest letter", which the paper docs agent reads as the newest document
+        // whenever it arrived.
         return "#file " + asked;
     }
 
@@ -1607,7 +1608,7 @@ public final class JRockPushToTalk {
     // it has the flow that names things, and it reads everything in there back out again.
     // This one has a microphone and a model, which is a different job - and the markdown
     // travels between them as every other document here already does. What comes back is
-    // its own sentence, "Saved in Incoming as <name>.docx."
+    // its own sentence, "Saved in Documents as <name>.docx."
     //
     // SAID ALOUD, which it was not. A save is asked for across a room and answered on a
     // screen nobody is looking at: the operator said "put that in a file" and heard
@@ -1631,7 +1632,7 @@ public final class JRockPushToTalk {
         return first;
     }
 
-    // The paper docs agent's own "Saved in Incoming as <name>.docx." with the name turned
+    // The paper docs agent's own "Saved in Documents as <name>.docx." with the name turned
     // into something a voice can read. Anything else it says is said as it stands.
     private static String spokenSave(String sentence) {
         java.util.regex.Matcher m = java.util.regex.Pattern

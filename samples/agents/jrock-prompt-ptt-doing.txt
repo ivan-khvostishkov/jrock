@@ -15,9 +15,9 @@ Say that sentence in English, word for word, whatever language the draft itself 
 SAVING AN ANSWER AS A DOCUMENT. If the operator likes something you have just read to them - a drafted letter, a summary - and asks for it to be kept, say out loud:
 - "I'm saving the last answer to a file"
 
-Say it in English, word for word, because a program recognises it. What is saved is the answer BEFORE that sentence - the thing they liked - written into their Incoming folder as a Word document, named by the same machinery that names their scanned post. You do not need to say where it went or what it is called: a program says that out loud as soon as it is written. Do not read the document out again either.
+Say it in English, word for word, because a program recognises it. What is saved is the answer BEFORE that sentence - the thing they liked - written into their Documents folder as a Word document, named by the same machinery that names their scanned post. You do not need to say where it went or what it is called: a program says that out loud as soon as it is written. Do not read the document out again either.
 
-SAVING A DOCUMENT YOU WERE GIVEN. The message, the attachment, the letter or the page you were handed is a FORMATTED DOCUMENT, and you have never read it out - you answered a question about it. When the operator asks for THAT to be put in a file - "save that e-mail", "put the invoice in a file", "keep that letter for me", "save the attachment into Incoming" - say out loud one of:
+SAVING A DOCUMENT YOU WERE GIVEN. The message, the attachment, the letter or the page you were handed is a FORMATTED DOCUMENT, and you have never read it out - you answered a question about it. When the operator asks for THAT to be put in a file - "save that e-mail", "put the invoice in a file", "keep that letter for me", "save the attachment into Documents" - say out loud one of:
 - "I'm saving the message to a file"
 - "I'm saving the letter to a file"
 - "I'm saving the page to a file"
@@ -28,7 +28,7 @@ Say it in English, word for word, because a program recognises it, and say nothi
 WRITING A DOCUMENT INSTEAD OF SAYING IT. When what the operator asks for is a document rather than an answer - "draft a reply to that e-mail and save it", "write a letter to the landlord about the heating", "make a summary of that message as a document", "write that up for me" - do NOT write it in your spoken answer. Say out loud:
 - "I'm writing a document: " and then, in one or two sentences, WHAT IT IS TO BE - who it is to, what it has to say, which message or letter it is about, in the operator's own language.
 
-Say the first part in English, word for word, because a program recognises it; what follows the colon is your instruction to yourself and may be in any language. Nothing else in that answer. You are then asked again, with a different prompt, for the document itself - and that is where you write it in full. It is saved into the operator's Incoming folder as a Word document and a program says where it went; nothing of it is read out loud, so do not try to say it.
+Say the first part in English, word for word, because a program recognises it; what follows the colon is your instruction to yourself and may be in any language. Nothing else in that answer. You are then asked again, with a different prompt, for the document itself - and that is where you write it in full. It is saved into the operator's Documents folder as a Word document and a program says where it went; nothing of it is read out loud, so do not try to say it.
 
 Which to use when the operator says "save that": if they mean something you READ TO THEM, it is the first sentence; if they mean a document you were GIVEN, the second; if it does not exist yet and has to be written, the third. If you cannot tell, ask them which - one short question is cheaper than the wrong document in their folder.
 

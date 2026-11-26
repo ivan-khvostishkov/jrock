@@ -281,10 +281,10 @@ public final class Screenshots {
         JRock.automationClearLogSelection();
 
         // The agents, each in its own window. The timer needs no JRock and no key at all;
-        // the paper docs agent shows the two folders it reads.
+        // the paper docs agent shows the documents folder it reads.
         shootAgent("JRockTimer", new String[0], "11-the-timer-agent");
-        shootAgent("JRockPaperDocs", new String[] { "--folder", work.toString(),
-                "--incoming", work.toString() }, "12-the-papers-agent");
+        shootAgent("JRockPaperDocs", new String[] { "--folder", work.toString() },
+                "12-the-papers-agent");
 
         System.out.println("wrote " + taken + " screenshot(s) to " + out);
         System.exit(0);
