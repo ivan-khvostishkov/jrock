@@ -2322,7 +2322,7 @@ way JRock is:
 
 ```
 java -cp jrock.jar JRockDocInventory.java document.pdf   # no argument: it asks for the file
-java -cp jrock.jar JRockDocInventory.java scan.jpg       # an image, a DOCX, an RTF or a TXT too
+java -cp jrock.jar JRockDocInventory.java scan.jpg       # an image, a DOCX, an RTF, an XLSX or a TXT too
 java -cp jrock.jar JRockDocInventory.java --working-dir D:\HPScan   # that folder's settings
 ```
 
@@ -2399,9 +2399,10 @@ the one before it wrote beside the document, under the document's own name:
 
 Then a "Finished" dialog, and the window is yours.
 
-**It starts where the document already is.** A DOCX (or an RTF) starts at pass 2, a TXT at pass
-3. The chooser offers these extensions; a path from the right-click menu is *checked* to be one
-of them, because that menu hands over whatever was clicked, and a file sent and charged for
+**It starts where the document already is.** A DOCX, an RTF or an XLSX starts at pass 2 — a
+spreadsheet goes in as one CSV per sheet, and the plain-text pass draws its tables — and a TXT
+at pass 3. The chooser offers these extensions; a path from the right-click menu is *checked* to
+be one of them, because that menu hands over whatever was clicked, and a file sent and charged for
 before anyone notices is a poor way to find out. And a PDF or an image whose `.txt` or `.docx` is
 already beside it — an earlier run's, or Acrobat's *Export to Word* — gets an offer to **start
 from the one furthest down the chain** instead: the `.txt` before the `.docx`, since every pass
