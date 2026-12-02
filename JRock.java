@@ -2842,6 +2842,52 @@ public class JRock {
             return answer != null && !answer.isEmpty() && selectLast(answer);
         }
 
+        // Ctrl+Shift+A: the last answer, and pressed again with an answer selected, the
+        // one before it - up and up, and on the first it stays. False when there is no
+        // answer. On the EDT.
+        //
+        // Each answer is found in the pane the way selectLast finds the last one, from
+        // the end upwards, each search starting above where the later one was found, so
+        // two answers with the same words are still two places.
+        boolean selectPreviousAnswer() {
+            try {
+                javax.swing.text.Document doc = pane.getDocument();
+                String shown = doc.getText(0, doc.getLength());
+                int selStart = pane.getSelectionStart(), selEnd = pane.getSelectionEnd();
+                int from = shown.length();
+                boolean takeNext = false;
+                int lastFound = -1, lastLength = 0;
+                for (int i = entries.size() - 1; i >= 0; i--) {
+                    Entry e = entries.get(i);
+                    if (!e.dialog || !ROLE_ASSISTANT.equals(e.role)) continue;
+                    if (e.text == null || e.text.isEmpty()) continue;
+                    int at = shown.lastIndexOf(e.text, from);
+                    if (at < 0) continue;
+                    if (takeNext || selStart >= selEnd) return select(at, e.text.length());
+                    if (at == selStart && at + e.text.length() == selEnd) {
+                        takeNext = true;   // this one is selected: the one above it next
+                    } else if (lastFound < 0) {
+                        lastFound = at;    // nothing of ours selected: the last answer
+                        lastLength = e.text.length();
+                    }
+                    from = at - 1;
+                    if (from < 0) break;
+                }
+                if (takeNext) return select(selStart, selEnd - selStart);   // the first: stay
+                return lastFound >= 0 && select(lastFound, lastLength);
+            } catch (BadLocationException ex) {
+                return false;
+            }
+        }
+
+        private boolean select(int at, int length) throws BadLocationException {
+            pane.requestFocusInWindow();
+            pane.select(at, at + length);
+            java.awt.geom.Rectangle2D start = pane.modelToView2D(at);
+            if (start != null) pane.scrollRectToVisible(start.getBounds());
+            return true;
+        }
+
         // Lets the selection go and follows the end of the conversation again. On the EDT.
         //
         // An automation that selected something in order to export it has to undo that,
@@ -4470,7 +4516,7 @@ public class JRock {
                 "jrock-select-answer");
         frame.getRootPane().getActionMap().put("jrock-select-answer", new AbstractAction() {
             @Override public void actionPerformed(ActionEvent e) {
-                if (!log.selectLastAnswer()) {
+                if (!log.selectPreviousAnswer()) {
                     log.gray("Nothing to select: the model has not answered yet in this log.");
                 }
             }
@@ -8741,9 +8787,39 @@ public class JRock {
         int contentW = Math.max(240, Math.min(520, screen.width - 140));
         int contentH = Math.max(240, Math.min(540, screen.height - 220));
 
-        javax.swing.JLabel where = new javax.swing.JLabel(jrockDir().toString());
-        where.setFont(plainFont.deriveFont(java.awt.Font.BOLD));
+        // The full path, in a field rather than a label so it can be selected and copied,
+        // and beside it the button that opens the folder in the platform's file manager
+        // (Explorer on Windows, Finder on macOS) - see openWithDesktop. Not in the
+        // browser, where there is no file manager to open it in.
+        Path folder = jrockDir().toAbsolutePath();
+        javax.swing.JTextField path = new javax.swing.JTextField(folder.toString());
+        path.setName("jrockFolderPath");
+        path.setEditable(false);
+        path.setBorder(javax.swing.BorderFactory.createEmptyBorder());
+        path.setOpaque(false);
+        path.setFont(plainFont.deriveFont(java.awt.Font.BOLD));
+        path.setCaretPosition(0);
+        addCopyPasteMenu(path, null);
+        javax.swing.JPanel where = new javax.swing.JPanel(new BorderLayout(8, 0));
+        where.setOpaque(false);
+        where.add(path, BorderLayout.CENTER);
+        if (!isCheerpJ()) {
+            JButton open = new JButton("Open");
+            open.setName("openJRockFolder");
+            open.setToolTipText("Open " + folder + " in the file manager");
+            open.addActionListener(e -> {
+                String failure = openWithDesktop(folder);
+                if (failure != null) {
+                    javax.swing.JOptionPane.showMessageDialog(open,
+                            "Could not open " + folder + ":\n" + failure,
+                            "The JRock folder", javax.swing.JOptionPane.WARNING_MESSAGE);
+                }
+            });
+            where.add(open, BorderLayout.EAST);
+        }
         where.setAlignmentX(0f);
+        where.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE,
+                where.getPreferredSize().height));
         javax.swing.JTextPane notes = styledNotes(folderNotes(), plainFont);
         notes.setAlignmentX(0f);
 
@@ -9186,7 +9262,7 @@ public class JRock {
                 "Save log as (a copy, or just the selected text)"});
         keys.add(new String[] {"Ctrl+O", "Load prompt from a file"});
         keys.add(new String[] {"Ctrl+Shift+A",
-                "Select the last answer in the log, whole - the step before these two"});
+                "Select the last answer in the log, whole - pressed again, the one before it"});
         keys.add(new String[] {"Ctrl+Shift+D",
                 "Export the selected Markdown as DOCX (the prompt's selection, or the log's)"});
         keys.add(new String[] {"Ctrl+Shift+R", "The same selection as RTF"});

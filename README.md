@@ -129,7 +129,8 @@ By Ivan Khvostishkov, with assistance of Kiro, Claude and JetBrains IntelliJ IDE
   plain files under a `__JRock/` folder you own and can inspect — and the window itself lists
   every file and subfolder that folder can hold, under *What is in the JRock folder...* in the
   menu behind the **`__JRock/`** label beside *Configure*, so nothing JRock keeps has to be
-  guessed at ([**Persistence**](#persistence-crash-recovery--full-local-history) §10).
+  guessed at. Its full path heads that window, selectable to copy, with an **Open** button
+  beside it that opens the folder in the file manager — Explorer on Windows ([**Persistence**](#persistence-crash-recovery--full-local-history) §10).
 - **Every control explains itself.** A right-click — or a long press on a touch screen — on any
   button or checkbox gives its name and a few plain sentences on what it does, which is what a
   tooltip cannot do on a phone ([**context menus**](#context-menus-right-click--long-tap) §31).
@@ -5337,7 +5338,8 @@ waiting for.*
 - **Log pane** — *Select the last answer*, Save log copy as..., Print... The first
   (**Ctrl+Shift+A**) selects the **body of the most recent answer, whole** — not the teal role
   header above it, not the gray lines under it — which is the selection everything else in this
-  menu acts on: ask for a letter to be drafted, select the answer, export it as a document. It
+  menu acts on: ask for a letter to be drafted, select the answer, export it as a document.
+  Pressed again, Ctrl+Shift+A selects the answer before, and so up to the first. It
   is greyed out until the model has answered. When text is selected in the log, Save and Print
   act on the **selection only**, and the menu says so (*Save selected text as...*, *Print
   selected text...*). A partial export doesn't count as saving the log, so Clear log still
@@ -5616,7 +5618,7 @@ second variant** of its plain twin. The same list is in the window itself, behin
 | Ctrl+S | Save prompt as (a copy) |
 | Ctrl+Shift+S | Save log as (a copy, or just the selected text) |
 | Ctrl+O | Load prompt from a file (any file; binary ones are refused on load) |
-| Ctrl+Shift+A | **Select the last answer** in the log, whole — the body of it, without the role header above it; says so in the log when nothing has been answered yet |
+| Ctrl+Shift+A | **Select the last answer** in the log, whole — the body of it, without the role header above it; pressed again, the answer before it, and so on up to the first, where it stays; says so in the log when nothing has been answered yet |
 | Ctrl+Shift+D | Export the selection as **DOCX** — the prompt's selection, or the log's (each menu has its own item for its own side) |
 | Ctrl+Shift+R | The same selection as **RTF** |
 | Ctrl+P | Print log (or the selected text) / save as PDF |
