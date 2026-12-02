@@ -216,19 +216,38 @@ abstract class JRockGuiFixture {
         ((Map<String, String>) field("REF_TARGETS").get(null)).clear();
     }
 
-    /** Removes only the directory this fixture created itself, contents and all. */
-    private void deleteThrowawayHome() throws IOException {
-        if (throwawayHome == null || !Files.exists(throwawayHome)) return;
-        try (java.util.stream.Stream<Path> paths = Files.walk(throwawayHome)) {
-            paths.sorted(Comparator.reverseOrder()).forEach(path -> {
-                try {
-                    Files.deleteIfExists(path);
-                } catch (IOException ignored) {
-                    // A leftover file in the OS temp directory is not worth failing a
-                    // passing test over.
-                }
-            });
+    /**
+     * Removes only the directory this fixture created itself, contents and all.
+     * <p>
+     * The application may still be finishing a write when this runs: a save is a
+     * temporary file renamed into place (atomicWriteQuietly), and a walk that lists the
+     * temporary file and then finds it renamed away fails on it - which failed a passing
+     * test on CI. So the event queue is drained first, which is where the last saves are
+     * queued, and a file that disappears mid-walk is simply walked again: it is gone,
+     * which is what deleting it was for. Never fails the test either way.
+     */
+    private void deleteThrowawayHome() {
+        if (throwawayHome == null) return;
+        try {
+            javax.swing.SwingUtilities.invokeAndWait(() -> { });
+        } catch (Exception ignored) {
+            // Nothing queued, or the queue is gone: carry on and delete.
         }
+        for (int attempt = 0; attempt < 5 && Files.exists(throwawayHome); attempt++) {
+            try (java.util.stream.Stream<Path> paths = Files.walk(throwawayHome)) {
+                paths.sorted(Comparator.reverseOrder()).forEach(path -> {
+                    try {
+                        Files.deleteIfExists(path);
+                    } catch (IOException ignored) {
+                        // Retried below, or left: see above.
+                    }
+                });
+            } catch (IOException | java.io.UncheckedIOException changedUnderfoot) {
+                // A file came or went while the tree was listed: list it again.
+            }
+        }
+        // A leftover file in the OS temp directory is not worth failing a passing
+        // test over.
         throwawayHome = null;
     }
 
