@@ -3117,7 +3117,9 @@ public class JRock {
                     entries.addAll(loaded);
                     logCopySaved = true;   // just loaded from disk; no unsaved changes
                     java.util.List<String[]> timeline = timeline(loaded);
-                    renderChunk(0, () -> whenDone.accept(timeline));
+                    pane.setText("");
+                    following = false;   // nobody is reading it yet; see following
+                    renderBackwards(entries.size(), () -> whenDone.accept(timeline));
                 }
             }.execute();
         }
@@ -3135,47 +3137,83 @@ public class JRock {
         private static final int RESTORE_CHUNK = 60;
 
         /**
-         * Renders entries from {@code at} onwards, a chunk per turn of the event queue.
+         * Renders the entries before {@code end}, LAST FIRST: a chunk per turn of the
+         * event queue, each put in at the top of what is already there.
          *
-         * <p>Re-queued rather than looped, which is the difference between a window that
-         * is busy and a window that is frozen: each call ENDS, so every keystroke and
-         * repaint waiting behind it is dealt with before the next chunk starts.
+         * <p>Backwards because the end is what a transcript is read from. The last
+         * messages are on screen at once, and a long log fills in above them while the
+         * prompt already takes typing - rather than the first line of last March
+         * arriving first and the answer the operator came back for arriving last.
+         *
+         * <p>THE VIEW DOES NOT MOVE. Each chunk goes in above the text being looked at,
+         * and the viewport is put back the same distance from the bottom it was: at the
+         * end it stays at the end, and someone who has scrolled up to read keeps their
+         * line where it was. All the scrollbar does is grow its track - the handle
+         * shrinks - with nothing jumping under the reader. A selection made meanwhile
+         * holds too: its ends are document positions, which move with the insert.
          */
-        private void renderChunk(int at, Runnable whenDone) {
-            if (at == 0) {
-                pane.setText("");
-                following = false;   // nobody is reading it yet; see following
-            }
-            int end = Math.min(entries.size(), at + RESTORE_CHUNK);
-            // A RUN OF GRAY LINES GOES IN AS ONE STRING. Styling a document is charged
-            // per insert, not per character: each insertString fires its document event,
-            // invalidates the view and re-lays-out what follows, and a transcript is
-            // mostly gray - so inserting its lines one at a time was paying that price
-            // 48,000 times for text of one colour. Collected here and inserted when the
-            // colour changes, which a dialog entry is the only thing that does.
+        private void renderBackwards(int end, Runnable whenDone) {
+            int start = Math.max(0, end - RESTORE_CHUNK);
+            // The runs of this chunk, in order: a gray run collected into one string as
+            // flushGray's callers do, a dialog entry as its four.
+            java.util.List<Object[]> runs = new ArrayList<>();
             StringBuilder gray = new StringBuilder();
-            for (int i = at; i < end; i++) {
+            for (int i = start; i < end; i++) {
                 Entry e = entries.get(i);
                 if (!isVisible(e)) continue;
                 if (e.dialog) {
-                    flushGray(gray);
-                    renderDialog(e);
+                    if (gray.length() > 0) {
+                        runs.add(new Object[] { gray.toString(), java.awt.Color.GRAY });
+                        gray.setLength(0);
+                    }
+                    runs.add(new Object[] { "[" + e.role + "]" + e.headerSuffix + "\n", BRAND });
+                    runs.add(new Object[] { "\n", java.awt.Color.BLACK });
+                    runs.add(new Object[] { e.text + "\n", java.awt.Color.BLACK });
+                    if (view != VIEW_ALL) runs.add(new Object[] { "\n", java.awt.Color.BLACK });
                 } else {
                     gray.append(addWrapPoints(e.text)).append('\n');
                 }
             }
-            flushGray(gray);
-            if (end >= entries.size()) {
-                // The one scroll the whole restore needs, and the end is where a
-                // transcript is read from.
+            if (gray.length() > 0) runs.add(new Object[] { gray.toString(), java.awt.Color.GRAY });
+
+            javax.swing.JViewport port = (javax.swing.JViewport)
+                    SwingUtilities.getAncestorOfClass(javax.swing.JViewport.class, pane);
+            int fromBottom = 0;
+            if (port != null) {
+                int viewH = port.getViewSize().height;
+                java.awt.Rectangle seen = port.getViewRect();
+                fromBottom = Math.max(0, viewH - (seen.y + seen.height));
+            }
+            boolean first = end == entries.size() || pane.getStyledDocument().getLength() == 0;
+            javax.swing.text.StyledDocument doc = pane.getStyledDocument();
+            int at = 0;
+            for (Object[] run : runs) {
+                SimpleAttributeSet attrs = new SimpleAttributeSet();
+                StyleConstants.setForeground(attrs, (java.awt.Color) run[1]);
+                try {
+                    doc.insertString(at, (String) run[0], attrs);
+                    at += ((String) run[0]).length();
+                } catch (BadLocationException ignored) {
+                    // 0..length is always valid; ignore defensively.
+                }
+            }
+            if (port != null) {
+                // Laid out now, so the new height is known before anything is painted.
+                port.getParent().validate();
+                java.awt.Dimension size = port.getViewSize();
+                int y = first ? size.height : size.height - port.getExtentSize().height - fromBottom;
+                y = Math.max(0, Math.min(y, size.height - port.getExtentSize().height));
+                port.setViewPosition(new java.awt.Point(0, y));
+            }
+            if (start == 0) {
                 following = true;
                 if (pane.getSelectionStart() == pane.getSelectionEnd()) {
-                    pane.setCaretPosition(pane.getStyledDocument().getLength());
+                    pane.setCaretPosition(doc.getLength());
                 }
                 whenDone.run();
                 return;
             }
-            SwingUtilities.invokeLater(() -> renderChunk(end, whenDone));
+            SwingUtilities.invokeLater(() -> renderBackwards(start, whenDone));
         }
 
         // Parses the main log. The file is the pane text as persistMainLog writes it: a
