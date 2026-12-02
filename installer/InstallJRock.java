@@ -1976,11 +1976,14 @@ public final class InstallJRock {
         //
         // The prompt library IS named, because nothing else would name it: without the
         // flag, Ctrl+O would open in whichever folder was clicked rather than where the
-        // prompts are. The install folder itself, not SimplePrompts\ inside it: a prompt
-        // saved with Ctrl+S is yours and belongs at the top, the shipped ones are one
-        // folder down and the chooser shows that folder as soon as it opens.
+        // prompts are: SimplePrompts\, where the shipped prompts are and where a prompt
+        // saved with Ctrl+S joins them - the prompts directory is for prompts and nothing
+        // else, so it opens on them rather than on the jar and the agents' folders. The
+        // install folder only when the simple prompts were not installed.
+        Path prompts = withSimplePrompts && !simplePrompts().isEmpty()
+                ? home.resolve(SIMPLE_PROMPTS_DIR) : home;
         String here = "\"" + javaw + "\" -jar " + quoted(jar)
-                + " --prompts-dir " + quoted(home);
+                + " --prompts-dir " + quoted(prompts);
         for (String root : CTX_SHELL_ROOTS) {
             verb(reg, root, CTX_KEY, CTX_LABEL, javaw, here);
         }
