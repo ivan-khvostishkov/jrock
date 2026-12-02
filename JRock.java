@@ -3693,11 +3693,14 @@ public class JRock {
                 javax.swing.BorderFactory.createEmptyBorder(2, 6, 2, 6)));
 
         // THREE STATES, clicked round in order: off (everything), ticked (Dialog only)
-        // and a dash in the box (Monolog only). Swing's checkbox has two, so the third
-        // is the unticked box with a dash drawn over it, and the label says which.
+        // and a dash in the box (Monolog only, half the dialog). Swing's checkbox has
+        // two, so the third is the unticked box with a dash drawn over it. The label
+        // stays "Dialog only" in all three: the box is what says which, as a box does -
+        // ticked on, empty off, the dash in between.
         javax.swing.JCheckBox dialogOnly = new javax.swing.JCheckBox("Dialog only");
-        dialogOnly.setToolTipText("Click round: everything, the dialog only (no gray system "
-                + "text), the assistant's answers only (your prompts hidden too)");
+        dialogOnly.setToolTipText("Click round: empty box - everything; ticked - the dialog "
+                + "only (no gray system text); a dash - the assistant's answers only (your "
+                + "prompts hidden too)");
         final javax.swing.Icon box = javax.swing.UIManager.getIcon("CheckBox.icon");
         final javax.swing.Icon partial = box == null ? null : new javax.swing.Icon() {
             @Override public void paintIcon(java.awt.Component c, java.awt.Graphics g,
@@ -3705,7 +3708,8 @@ public class JRock {
                 box.paintIcon(c, g, x, y);
                 int w = box.getIconWidth(), h = box.getIconHeight();
                 g.setColor(c.getForeground());
-                g.fillRect(x + w / 4, y + h / 2 - 1, w - 2 * (w / 4), 2);
+                int t = Math.max(2, h / 6);   // the dash, thick enough to read at a glance
+                g.fillRect(x + w / 4, y + (h - t) / 2, w - 2 * (w / 4), t);
             }
             @Override public int getIconWidth()  { return box.getIconWidth(); }
             @Override public int getIconHeight() { return box.getIconHeight(); }
@@ -3716,7 +3720,6 @@ public class JRock {
             boolean monolog = logView[0] == LogView.VIEW_MONOLOG;
             dialogOnly.setSelected(logView[0] == LogView.VIEW_DIALOG);
             dialogOnly.setIcon(monolog ? partial : null);
-            dialogOnly.setText(monolog ? "Monolog only" : "Dialog only");
             log.setView(logView[0]);
         });
         explains(dialogOnly, "Dialog only", "Ticked: the log shows the conversation and "
