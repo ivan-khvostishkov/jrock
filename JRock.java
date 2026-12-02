@@ -3976,7 +3976,7 @@ public class JRock {
                 + "which is a checkbox in Configure. The prompt, the answer and the clock "
                 + "each get their own file in __JRock/messages/, and the gray lines that "
                 + "follow say what was called, what it cost, and where it went. While "
-                + "an answer is on its way the button reads Stop waiting..., and pressing "
+                + "an answer is on its way the button reads Stop..., and pressing "
                 + "it - after a question, so a thumb cannot do it by accident - abandons "
                 + "the answer and frees the button. AWS may still charge for what the "
                 + "model generated: stopping ends the waiting, not the work. Ctrl+Enter "
@@ -20427,7 +20427,7 @@ public class JRock {
      * is the only thing telling a reader which of the two they are about to do.
      */
     private static final String SEND_LABEL = "Send (Ctrl-Enter)";
-    private static final String STOP_LABEL = "Stop waiting...";
+    private static final String STOP_LABEL = "Stop...";
 
     /**
      * Whether the operator has locked the prompt against typing (see the prompt menu's
