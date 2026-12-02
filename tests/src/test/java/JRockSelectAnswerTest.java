@@ -79,6 +79,47 @@ class JRockSelectAnswerTest extends JRockGuiFixture {
     }
 
     @Test
+    @DisplayName("pressed again, Ctrl+Shift+A goes up an answer at a time and stays on the first")
+    void rollsUpToTheFirstAnswerAndStaysThere() throws Exception {
+        awaitReadyCount(1);
+
+        // Three answers, two of them the same words, so each has to be told apart by
+        // where it is rather than by what it says.
+        final String same = "Yes.";
+        answer(EARLIER);
+        ask("is it on the lease?");
+        answer(same);
+        ask("and the deposit?");
+        answer(same);
+        awaitLogLine("and the deposit?", LINE_TIMEOUT_SECONDS);
+        pause(new Condition("the third answer to be in the log") {
+            @Override public boolean test() {
+                return countOccurrences(logPane().text(), same) == 2;
+            }
+        }, timeout(LINE_TIMEOUT_SECONDS, TimeUnit.SECONDS));
+
+        pressCtrlShift(KeyEvent.VK_A);
+        awaitSelection();
+        int last = selectionStart();
+        assertThat(selected()).describedAs("the first press: the last answer").isEqualTo(same);
+
+        pressCtrlShift(KeyEvent.VK_A);
+        awaitSelectionStartBelow(last);
+        int middle = selectionStart();
+        assertThat(selected()).describedAs("the second press: the one before it").isEqualTo(same);
+
+        pressCtrlShift(KeyEvent.VK_A);
+        awaitSelectionStartBelow(middle);
+        assertThat(selected()).describedAs("the third press: the first answer").isEqualTo(EARLIER);
+        int first = selectionStart();
+
+        pressCtrlShift(KeyEvent.VK_A);
+        robot.waitForIdle();
+        assertThat(selected()).describedAs("pressed on the first: it stays").isEqualTo(EARLIER);
+        assertThat(selectionStart()).isEqualTo(first);
+    }
+
+        @Test
     @DisplayName("with no answer in the log, it says so instead of doing nothing")
     void saysSoWhenNothingHasBeenAnswered() throws Exception {
         awaitReadyCount(1);
@@ -107,7 +148,23 @@ class JRockSelectAnswerTest extends JRockGuiFixture {
         return text == null ? null : text.replace("\r\n", "\n");
     }
 
-    private void awaitSelection() {
+    private int selectionStart() {
+        return GuiActionRunner.execute(new GuiQuery<Integer>() {
+            @Override protected Integer executeInEDT() {
+                return pane().getSelectionStart();
+            }
+        });
+    }
+
+    private void awaitSelectionStartBelow(final int start) {
+        pause(new Condition("the selection to move up from " + start) {
+            @Override public boolean test() {
+                return selected() != null && selectionStart() < start;
+            }
+        }, timeout(SELECTION_TIMEOUT_SECONDS, TimeUnit.SECONDS));
+    }
+
+        private void awaitSelection() {
         pause(new Condition("the log to have a selection") {
             @Override public boolean test() {
                 return selected() != null;
