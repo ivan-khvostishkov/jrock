@@ -349,10 +349,37 @@ public class JRock {
 
         // Back to this chooser's home directory; see initSession().
         void reset() { dir = home.get(); }
+
+        // Straight to dir, when it is a directory that is there; otherwise unchanged.
+        void set(Path dir) {
+            if (dir != null && Files.isDirectory(dir)) this.dir = dir;
+        }
+
+        // The directory the next chooser of this kind opens in.
+        Path current() { return dir; }
     }
     private static final ChooserDir includeChooserDir = new ChooserDir(() -> workingDir);
 
     private static final ChooserDir logChooserDir     = new ChooserDir(() -> workingDir);
+
+    // Where the log's selection, or the log, was last saved or exported to, kept in the
+    // folder's settings so the next start opens there too. Wanted most in the browser,
+    // where the place a file is saved to is /files/downloads/ (or wherever the user
+    // keeps them) and the working directory is somewhere nobody looks; without it every
+    // reload sent the save dialog back there. Absent, or a folder that is gone: the
+    // working directory, as before. See rememberLogSaveDir.
+    private static final String CONFIG_LOG_SAVE_DIR = "log-save-dir";
+    private static volatile String logSaveDir = "";
+
+    // Records where a log save or export went, for this session and the next.
+    private static void rememberLogSaveDir(javax.swing.JFileChooser chooser) {
+        logChooserDir.remember(chooser);
+        String dir = logChooserDir.current().toAbsolutePath().normalize().toString();
+        if (!dir.equals(logSaveDir)) {
+            logSaveDir = dir;
+            saveConfigQuietly();
+        }
+    }
 
     // The duplex merge's own, because scans are not includes: a batch of them lives in
     // whatever folder the scanner drops them in, and that folder is the one both of its
@@ -1453,6 +1480,7 @@ public class JRock {
     // a folder on.
     private static void adoptSettingsOfWorkingDir() {
         imagesDpiNote = null;   // whatever the PREVIOUS folder's file said is now history
+        logSaveDir = "";        // likewise where its log was saved: a folder's own, or none
         String stored = readFileQuietly(configFile());
         if (stored == null) {
             saveConfigQuietly();
@@ -1502,6 +1530,11 @@ public class JRock {
             promptCacheOn = !"false".equalsIgnoreCase(trimmed(settings.get(CONFIG_PROMPT_CACHE)));
             openExportOn = !"false".equalsIgnoreCase(trimmed(settings.get(CONFIG_OPEN_EXPORT)));
             requestExtra = trimmed(settings.get(CONFIG_REQUEST_EXTRA));
+            logSaveDir = trimmed(settings.get(CONFIG_LOG_SAVE_DIR));
+            if (!logSaveDir.isEmpty()) {
+                try { logChooserDir.set(Paths.get(logSaveDir)); }
+                catch (java.nio.file.InvalidPathException ignore) { /* stays the folder */ }
+            }
             settingsSource = "__JRock/jrock-config.txt";
         }
         adoptKeyOfWorkingDir();
@@ -1575,6 +1608,7 @@ public class JRock {
         appendSetting(text, CONFIG_MISSING_STOPS_SEND, String.valueOf(missingIncludeStopsSend));
         appendSetting(text, CONFIG_PROMPT_CACHE, String.valueOf(promptCacheOn));
         appendSetting(text, CONFIG_OPEN_EXPORT, String.valueOf(openExportOn));
+        appendSetting(text, CONFIG_LOG_SAVE_DIR, logSaveDir);          // blank: left out
         // Written back as it was read, blank left out: no dialog sets it, so this is the
         // one thing that keeps a line nobody here understands from being dropped the next
         // time anything else is saved.
@@ -4395,6 +4429,10 @@ public class JRock {
                 showIncludeDirectoryDialog(frame, input, log, extendMode.isSelected());
             }
         });
+
+        // A file or folder dragged onto the window is included as Ctrl+I or Ctrl+Shift+I
+        // would include it: see installFileDrop.
+        installFileDrop(frame, input, log, output, extendMode::isSelected);
 
         // Ctrl+N: narrate the log's selection, or stop one that is playing. The twin of
         // Ctrl+Space, which records - the two halves of talking to this program, and
@@ -9222,7 +9260,7 @@ public class JRock {
                 selection != null ? "jrock-log-selection.txt" : "jrock-log-copy.txt"));
         addCopyPasteMenu(findFileNameField(chooser), log);   // a file copied in Explorer pastes as its path
         if (chooser.showSaveDialog(frame) != javax.swing.JFileChooser.APPROVE_OPTION) return;
-        logChooserDir.remember(chooser);
+        rememberLogSaveDir(chooser);
 
         Path target = chooser.getSelectedFile().toPath();
         // A selection usually ends mid-line; terminate it, like every other line.
@@ -12156,6 +12194,177 @@ public class JRock {
                     log.gray("Include failed: " + ex.getMessage());
                 }
                 log.gray("");   // closes the include block (one per Ctrl+I, however many files)
+                input.requestFocusInWindow();
+            }
+        }.execute();
+    }
+
+    // ---- Drag and drop -----------------------------------------------------
+    // Files and folders dropped anywhere on the window - the prompt, the log, or the
+    // space around them - are included in the order they were dropped: a file as the
+    // include dialog includes it, a folder as Include directory does. What the dialogs
+    // would do once a file was picked is what a drop does; the only thing skipped is
+    // the picking.
+    //
+    // The prompt and the log are text components with a transfer handler of their own,
+    // which is what copies, pastes and drags text; theirs is kept and asked about
+    // everything that is not a drop of files. Only a DROP of files is taken: a Ctrl+V
+    // of files copied in Explorer stays what it was, so pasting into the prompt never
+    // quietly includes something.
+    private static void installFileDrop(JFrame frame, JTextArea input, LogView log,
+                                        JTextPane output,
+                                        java.util.function.BooleanSupplier extend) {
+        java.util.function.Consumer<java.util.List<Path>> drop =
+                paths -> includeDropped(frame, input, log, extend.getAsBoolean(), paths);
+        frame.setTransferHandler(new FileDropHandler(null, drop));
+        input.setTransferHandler(new FileDropHandler(input.getTransferHandler(), drop));
+        output.setTransferHandler(new FileDropHandler(output.getTransferHandler(), drop));
+    }
+
+    // Takes a drop of files, and hands everything else to the handler it wraps.
+    private static final class FileDropHandler extends javax.swing.TransferHandler {
+        // On X11 a file manager may offer the files only as a text/uri-list.
+        private static final java.awt.datatransfer.DataFlavor URI_LIST = uriListFlavor();
+
+        private final javax.swing.TransferHandler wrapped;   // null: nothing but drops
+        private final java.util.function.Consumer<java.util.List<Path>> drop;
+
+        FileDropHandler(javax.swing.TransferHandler wrapped,
+                        java.util.function.Consumer<java.util.List<Path>> drop) {
+            this.wrapped = wrapped;
+            this.drop = drop;
+        }
+
+        private static java.awt.datatransfer.DataFlavor uriListFlavor() {
+            try {
+                return new java.awt.datatransfer.DataFlavor(
+                        "text/uri-list;class=java.lang.String");
+            } catch (ClassNotFoundException e) {
+                return null;
+            }
+        }
+
+        private static boolean offersFiles(TransferSupport support) {
+            return support.isDataFlavorSupported(
+                    java.awt.datatransfer.DataFlavor.javaFileListFlavor)
+                    || (URI_LIST != null && support.isDataFlavorSupported(URI_LIST));
+        }
+
+        @Override
+        public boolean canImport(TransferSupport support) {
+            if (support.isDrop() && offersFiles(support)) {
+                // Copy, never move: the file stays where it is.
+                if ((support.getSourceDropActions() & COPY) != 0) {
+                    support.setDropAction(COPY);
+                }
+                return true;
+            }
+            return wrapped != null && wrapped.canImport(support);
+        }
+
+        @Override
+        public boolean importData(TransferSupport support) {
+            if (support.isDrop() && offersFiles(support)) {
+                java.util.List<Path> paths = droppedPaths(support.getTransferable());
+                if (paths.isEmpty()) return false;
+                drop.accept(paths);
+                return true;
+            }
+            return wrapped != null && wrapped.importData(support);
+        }
+
+        @Override
+        public int getSourceActions(javax.swing.JComponent c) {
+            return wrapped == null ? NONE : wrapped.getSourceActions(c);
+        }
+
+        @Override
+        public void exportAsDrag(javax.swing.JComponent comp, java.awt.event.InputEvent e,
+                                 int action) {
+            if (wrapped != null) wrapped.exportAsDrag(comp, e, action);
+        }
+
+        @Override
+        public void exportToClipboard(javax.swing.JComponent comp,
+                                      java.awt.datatransfer.Clipboard clip, int action) {
+            if (wrapped != null) wrapped.exportToClipboard(comp, clip, action);
+        }
+
+        @Override
+        public javax.swing.Icon getVisualRepresentation(java.awt.datatransfer.Transferable t) {
+            return wrapped == null ? null : wrapped.getVisualRepresentation(t);
+        }
+    }
+
+    // The files a drop carries, as a file list or, failing that, as file: URIs one to a
+    // line (comment lines, starting with #, left out). Empty when it carries neither.
+    static java.util.List<Path> droppedPaths(java.awt.datatransfer.Transferable t) {
+        java.util.List<Path> paths = new ArrayList<>();
+        try {
+            if (t.isDataFlavorSupported(java.awt.datatransfer.DataFlavor.javaFileListFlavor)) {
+                Object data = t.getTransferData(
+                        java.awt.datatransfer.DataFlavor.javaFileListFlavor);
+                if (data instanceof java.util.List) {
+                    for (Object one : (java.util.List<?>) data) {
+                        if (one instanceof java.io.File) paths.add(((java.io.File) one).toPath());
+                    }
+                }
+                if (!paths.isEmpty()) return paths;
+            }
+            if (FileDropHandler.URI_LIST != null
+                    && t.isDataFlavorSupported(FileDropHandler.URI_LIST)) {
+                Object data = t.getTransferData(FileDropHandler.URI_LIST);
+                if (data instanceof String) paths.addAll(pathsOfUriList((String) data));
+            }
+        } catch (Exception unreadable) {
+            // A drop whose data will not read: nothing was dropped, as far as JRock knows.
+        }
+        return paths;
+    }
+
+    // The file: URIs of a text/uri-list, as paths; anything else in it is left out.
+    static java.util.List<Path> pathsOfUriList(String list) {
+        java.util.List<Path> paths = new ArrayList<>();
+        for (String line : list.split("\r?\n")) {
+            String uri = line.trim();
+            if (uri.isEmpty() || uri.startsWith("#")) continue;
+            try {
+                URI parsed = new URI(uri);
+                if ("file".equalsIgnoreCase(parsed.getScheme())) paths.add(Paths.get(parsed));
+            } catch (Exception notAFile) {
+                // not a file: URI, or one this platform cannot name
+            }
+        }
+        return paths;
+    }
+
+    // Includes what was dropped, off the EDT for the reason the include dialog gives, and
+    // closes it as one include block, however many files and folders it held.
+    private static void includeDropped(JFrame frame, JTextArea input, LogView log,
+                                       boolean extend, java.util.List<Path> paths) {
+        final IncludeAction act = new IncludeAction(frame, input, log, extend, false, false);
+        new SwingWorker<Void, Void>() {
+            @Override
+            protected Void doInBackground() throws IOException {
+                for (Path path : paths) {
+                    if (Files.isDirectory(path)) {
+                        includeDirectory(new IncludeAction(frame, input, log, extend,
+                                false, true), path);
+                    } else {
+                        includeFile(act, path);
+                    }
+                }
+                return null;
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    get();
+                } catch (Exception ex) {
+                    log.gray("Include failed: " + ex.getMessage());
+                }
+                log.gray("");   // closes the include block, as the include dialog does
                 input.requestFocusInWindow();
             }
         }.execute();
@@ -17561,7 +17770,7 @@ public class JRock {
         chooser.setSelectedFile(logChooserDir.startFile("jrock-selection." + ext));
         addCopyPasteMenu(findFileNameField(chooser), log);   // a file copied in Explorer pastes as its path
         if (chooser.showSaveDialog(frame) != javax.swing.JFileChooser.APPROVE_OPTION) return;
-        logChooserDir.remember(chooser);
+        rememberLogSaveDir(chooser);
         boolean landscape = asDocx && chooser.getFileFilter() == landscapeFilter;
         if (asDocx) kind = "DOCX (A4 " + (landscape ? "landscape" : "portrait") + ")";
 
