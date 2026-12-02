@@ -70,6 +70,56 @@ class JRockIncludeCopyTest extends JRockGuiFixture {
     }
 
     @Test
+    @DisplayName("a copy is logged by its path in __JRock/, so the folder copied elsewhere still finds it")
+    void aCopiedFolderFindsItsCopiesAgain() throws Exception {
+        awaitReadyCount(1);
+
+        Path original = png("elsewhere", "IMG_4002.png", 120, 80);
+        includeWithCopies(true, original, "Image: 120 x 80");
+        String hash = includes().keySet().iterator().next();
+
+        // 1. Named from the working directory, not from the root of this computer.
+        assertThat(logPane().text()).describedAs("the log pane's text")
+                .contains("Included @img " + hash + " from __JRock/includes/IMG_4002.png")
+                .doesNotContain(" from " + workingDirectory().resolve("__JRock"));
+
+        // 2. The whole folder, copied as a backup is restored: somewhere else entirely.
+        Path moved = Files.createTempDirectory("jrock-test-moved");
+        copyTree(workingDirectory(), moved);
+        Path movedCopy = moved.resolve("__JRock").resolve("includes").resolve("IMG_4002.png");
+        field("workingDir").set(null, moved);
+        includes().clear();
+        restartTheApplication();
+        awaitReadyCount(2);
+        assertThat(includes()).describedAs("the includes, read back in the copied folder")
+                .containsEntry(hash, movedCopy);
+
+        // 3. A log written before, with the absolute path of the computer it came from:
+        //    followed to the same file under this folder's __JRock/.
+        Path logFile = moved.resolve("__JRock").resolve("jrock-log.txt");
+        String log = new String(Files.readAllBytes(logFile), java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(log).contains("from __JRock/includes/IMG_4002.png");
+        Files.write(logFile, log.replace("from __JRock/includes/IMG_4002.png",
+                "from G:\\My Drive\\Home\\Utility Payments\\__JRock\\includes\\IMG_4002.png")
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        includes().clear();
+        restartTheApplication();
+        awaitReadyCount(3);
+        assertThat(includes()).describedAs("the includes, from a log with another computer's paths")
+                .containsEntry(hash, movedCopy);
+    }
+
+    private static void copyTree(Path from, Path to) throws Exception {
+        try (java.util.stream.Stream<Path> all = Files.walk(from)) {
+            for (Path p : (Iterable<Path>) all::iterator) {
+                Path target = to.resolve(from.relativize(p).toString());
+                if (Files.isDirectory(p)) Files.createDirectories(target);
+                else Files.copy(p, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+        }
+    }
+
+        @Test
     @DisplayName("through plain Include, the file is included where it lies and nothing is copied")
     void leavesTheFileWhereItIsWhenNotAsked() throws Exception {
         awaitReadyCount(1);

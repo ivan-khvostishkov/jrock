@@ -137,7 +137,7 @@ class JRockFetchUrlTest extends JRockGuiFixture {
                 .contains("Decoded as ISO-8859-1, saved as UTF-8.")
                 .contains("Saved ")
                 .contains("bytes of text/html to " + saved)
-                .contains("Included @txt " + hash + " from " + saved)
+                .contains("Included @txt " + hash + " from __JRock/urls/" + saved.getFileName())
                 .contains("With a Markdown reference above it: [](" + url + ")");
     }
 
@@ -214,7 +214,7 @@ class JRockFetchUrlTest extends JRockGuiFixture {
                 .startsWith("[](" + url + ")\n@txt " + hash + "\n");
         assertThat(logPane().text()).describedAs("the log pane's text")
                 .contains("bytes of application/xml to " + saved)
-                .contains("Included @txt " + hash + " from " + saved);
+                .contains("Included @txt " + hash + " from __JRock/urls/" + saved.getFileName());
     }
 
     @Test
