@@ -769,9 +769,10 @@ bill, and a guess is not one.
   model there is, and the model is the thing that differs between two sends — and the one the
   cost line below it is only meaningful next to.
 - **Dialog only** mode (Ctrl+D) hides the gray system lines, leaving a clean, copy-pastable
-  transcript. Click it once more, or press Ctrl+D again, and the box shows a dash and reads
-  **Monolog only**: your own prompts are hidden too, and only the model's answers are left, to
-  read straight through. A third click shows everything again.
+  transcript. Click it once more, or press Ctrl+D again, and the box shows a dash — half
+  ticked, for **Monolog only**: your own prompts are hidden too, and only the model's answers
+  are left, to read straight through. The label stays *Dialog only*; the box says which: ticked
+  on, empty off, the dash in between. A third click shows everything again.
 - **Append** mode (Ctrl+E): each send has the prior dialog appended, so the model sees a
   continuous conversation (stateless multi-turn) — or only its last requests, each with its
   answer, when an [**Append limit**](#configure-dialog-top-left-button) §28 is set. In this mode role headers
