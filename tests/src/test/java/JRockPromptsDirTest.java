@@ -192,7 +192,33 @@ class JRockPromptsDirTest extends JRockGuiFixture {
     }
 
     /** {@code JRock.promptsDir()}: the directory in effect, configured or inherited. */
-    private static Path effectivePromptsDir() throws Exception {
+    @Test
+    @DisplayName("with SimplePrompts beside the jar, that is the default, and the working directory a choice")
+    void simplePromptsBesideTheJarIsTheDefault() throws Exception {
+        awaitReadyCount(1);
+        Path simple = Files.createDirectories(workingDirectory().resolve("install").resolve("SimplePrompts"));
+        field("promptsDir").set(null, null);
+        field("installedPrompts").set(null, simple);
+        field("installedPromptsLooked").set(null, true);
+        try {
+            assertThat(effectivePromptsDir()).describedAs("prompts, nothing set").isEqualTo(simple);
+
+            // The working directory is no longer the default, so choosing it is stored.
+            applyPromptsDir(workingDirectory().toString());
+            assertThat(effectivePromptsDir()).isEqualTo(workingDirectory().toAbsolutePath().normalize());
+
+            // Choosing SimplePrompts, or emptying the field, is the default again.
+            applyPromptsDir(simple.toString());
+            assertThat(field("promptsDir").get(null)).describedAs("SimplePrompts, chosen").isNull();
+            applyPromptsDir("");
+            assertThat(effectivePromptsDir()).isEqualTo(simple);
+        } finally {
+            field("installedPrompts").set(null, null);
+            field("installedPromptsLooked").set(null, false);
+        }
+    }
+
+        private static Path effectivePromptsDir() throws Exception {
         Method m = JRock.class.getDeclaredMethod("promptsDir");
         m.setAccessible(true);
         return (Path) m.invoke(null);

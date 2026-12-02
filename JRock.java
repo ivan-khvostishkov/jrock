@@ -301,9 +301,40 @@ public class JRock {
     // nothing extra to say.
     private static Path promptsDir = null;
 
-    // The prompts directory in effect: the configured one, or the working directory
-    // when prompts follow it. Every prompt dialog opens here.
-    private static Path promptsDir() { return promptsDir != null ? promptsDir : workingDir; }
+    // The prompts directory in effect, where Load prompt (Ctrl+O) and Save prompt copy
+    // (Ctrl+S) open - and the only thing it is used for: the configured one; else the
+    // SimplePrompts folder the installer puts beside jrock.jar, when there is one; else
+    // the working directory.
+    private static Path promptsDir() {
+        if (promptsDir != null) return promptsDir;
+        Path installed = installedPrompts();
+        return installed != null ? installed : workingDir;
+    }
+
+    // The folder the installer puts the shipped prompts in, beside the jar.
+    static final String SIMPLE_PROMPTS_DIR = "SimplePrompts";
+
+    // SimplePrompts beside the jar this is running from, or null: not run from a jar
+    // (java JRock.java, the tests), no such folder there, or the browser.
+    private static Path installedPrompts() {
+        if (installedPromptsLooked) return installedPrompts;
+        installedPromptsLooked = true;
+        try {
+            java.security.CodeSource code = JRock.class.getProtectionDomain().getCodeSource();
+            if (code == null || code.getLocation() == null) return null;
+            Path jar = Paths.get(code.getLocation().toURI());
+            if (!Files.isRegularFile(jar) || !jar.toString().toLowerCase(java.util.Locale.ROOT)
+                    .endsWith(".jar")) return null;
+            Path dir = jar.toAbsolutePath().getParent();
+            Path prompts = dir == null ? null : dir.resolve(SIMPLE_PROMPTS_DIR);
+            if (prompts != null && Files.isDirectory(prompts)) installedPrompts = prompts;
+        } catch (Exception | Error notFound) {
+            // No jar to find, or a runtime that will not say where it is: no default.
+        }
+        return installedPrompts;
+    }
+    private static Path installedPrompts = null;
+    private static boolean installedPromptsLooked = false;
 
     // What to say about the prompts directory in the session report when promptsDir
     // itself doesn't say it: a --prompts-dir value that had to be rejected, or one
@@ -2341,7 +2372,7 @@ public class JRock {
         }
         if (!Files.isDirectory(candidate)) {
             promptsDirNote = candidate + " (not a directory - using the working directory)";
-        } else if (candidate.equals(workingDir)) {
+        } else if (candidate.equals(workingDir) && installedPrompts() == null) {
             // Accepted, and then deliberately not stored: prompts already open here.
             // Left as null to keep promptsDir's invariant (see its declaration). Still
             // reported, because the flag WAS given and silence would look like it had
@@ -2365,7 +2396,11 @@ public class JRock {
             return;
         }
         Path candidate = Paths.get(value).toAbsolutePath().normalize();
-        if (candidate.equals(workingDir)) {
+        // The default, whichever it is (see promptsDir()): not stored, so it is still
+        // followed. The working directory is the default only without a SimplePrompts
+        // beside the jar; with one, choosing the working directory is a choice.
+        Path byDefault = installedPrompts() != null ? installedPrompts() : workingDir;
+        if (candidate.equals(byDefault)) {
             // Left null rather than stored, per promptsDir's invariant: prompts now
             // follow the working directory, including if it changes again later.
             promptsDir = null;
@@ -3528,9 +3563,11 @@ public class JRock {
         // cases where promptsDir is null but something still needs explaining: a
         // --prompts-dir that was rejected, or one that named the working directory.
         if (promptsDir != null) {
-            log.gray("Prompts & agents: " + promptsDir);
+            log.gray("Prompts: " + promptsDir);
         } else if (promptsDirNote != null) {
-            log.gray("Prompts & agents: " + promptsDirNote);
+            log.gray("Prompts: " + promptsDirNote);
+        } else if (installedPrompts() != null) {
+            log.gray("Prompts: " + installedPrompts() + " (beside jrock.jar)");
         }
         // App identity + local date/time in the user's locale/format.
         log.gray("JRock version " + VERSION + " - " + humanNow());
@@ -7879,8 +7916,8 @@ public class JRock {
         javax.swing.JTextField promptsF = new javax.swing.JTextField(promptsShown, 30);
         promptsF.setName("promptsDir");
         promptsF.setToolTipText("Where Load prompt (Ctrl+O) and Save prompt copy "
-                + "(Ctrl+S) open. Set it to the working directory to have prompts follow "
-                + "that instead.");
+                + "(Ctrl+S) open. Empty it for the default: SimplePrompts beside jrock.jar "
+                + "when it is installed, otherwise the working directory.");
         javax.swing.JPanel promptsRow =
                 dirRow(frame, promptsF, "Choose prompts directory");
 
@@ -8353,7 +8390,7 @@ public class JRock {
         javax.swing.JPanel general = new javax.swing.JPanel(new java.awt.GridBagLayout());
         int row = 0;
         addRow(general, c, row++, "Working directory:", cwdRow);
-        addRow(general, c, row++, "Prompts & agents:", promptsRow);
+        addRow(general, c, row++, "Prompts:", promptsRow);
         // In the browser the row carries a Paste button of its own - see pasteRow.
         addRow(general, c, row++, "Bedrock API key:",
                 isCheerpJ() ? pasteRow(keyF, "key") : keyF);
@@ -8558,7 +8595,7 @@ public class JRock {
             }
         }
 
-        // Prompts & agents directory. Applied only when the field was EDITED, which is
+        // Prompts directory. Applied only when the field was EDITED, which is
         // what leaves "prompts follow the working directory" intact for someone who
         // opened this dialog to change the working directory and nothing else - the field
         // shows the working directory it had when the dialog opened, and taking that at

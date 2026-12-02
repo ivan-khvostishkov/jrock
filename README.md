@@ -376,7 +376,8 @@ from the folder it names.*
 ### The prompts directory
 
 Prompts tend to live together in one folder, while the working directory is wherever
-today's work is. The **prompts directory** separates the two:
+today's work is. The **prompts directory** separates the two. It is used for **loading and
+saving prompts and nothing else** — which is why Configure calls it simply **Prompts**:
 
 - **Ctrl+O and Ctrl+S always open there.** Not "there the first time, then wherever you last
   browsed" — *every* time. A prompt library is a place you keep going back to, so a chooser
@@ -399,9 +400,13 @@ Set it in the **Configure dialog** (its own row, under the working directory), o
 command line with `--prompts-dir <dir>`. The dialog wins: changing it there replaces
 whatever the flag asked for, for the rest of the session.
 
-Unset, prompts simply **follow the working directory** — which is what a plain launch gets,
-and what setting the prompts directory equal to the working directory means. That state isn't
-a path frozen at launch: change the working directory later and prompts come with it.
+Unset, it is the **`SimplePrompts` folder beside `jrock.jar`**, where the
+[installer](#the-installer-installerinstalljrockjava) §34 puts the shipped prompts — so Ctrl+O
+opens on them, and a prompt saved with Ctrl+S joins them. Without such a folder (JRock run as
+`java JRock.java`, or installed without the simple prompts), prompts **follow the working
+directory** instead, and setting the prompts directory equal to the working directory means
+that. That state isn't a path frozen at launch: change the working directory later and
+prompts come with it.
 
 On Windows, the **"JRock here!"** entry the [installer](#the-installer-installerinstalljrockjava) §34
 writes carries the install folder as `--prompts-dir`, so the library follows you into every
@@ -4525,9 +4530,9 @@ session report again, so what changed is visible in the log rather than taken on
 - **Working directory** (with a Browse button) — reroutes JRock's own files to the chosen
   folder. The OS-level process working directory is unchanged.
 - **Prompts** (with a Browse button) — where Ctrl+O and Ctrl+S open,
-  always (see [the prompts directory](#the-prompts-directory) §04). It shows the path actually in effect, so
-  on a plain launch it shows the working directory; set it back to that to have prompts follow
-  the working directory again. Leaving the row untouched changes nothing, so moving the
+  always, and used for nothing else (see [the prompts directory](#the-prompts-directory) §04).
+  It shows the path actually in effect: `SimplePrompts` beside `jrock.jar` when there is one,
+  otherwise the working directory; empty it to go back to that default. Leaving the row untouched changes nothing, so moving the
   working directory alone doesn't pin prompts to the folder you just left. A directory that
   doesn't exist yet is created.
 - **Bedrock API key** — write-only: left blank, it keeps the current key; type or paste a value
@@ -5525,10 +5530,10 @@ Details:
   `regedit`.
 - **No console window.** All of them launch `javaw.exe`, so nothing flashes on screen.
 - **The prompt library comes along.** "JRock here!" and the `.txt` verb carry
-  `--prompts-dir <install folder>`, so **Ctrl+O opens your prompt library from whichever
-  folder you right-clicked**. Explorer supplies the working directory; this supplies the
-  prompts directory — the install folder, with your own saved prompts in it and
-  `SimplePrompts\` the first folder in the chooser.
+  `--prompts-dir <install folder>\SimplePrompts`, so **Ctrl+O opens your prompt library from
+  whichever folder you right-clicked**. Explorer supplies the working directory; this supplies
+  the prompts directory — `SimplePrompts\`, with the shipped prompts in it and your own saved
+  beside them (the install folder itself when the simple prompts were not installed).
 - On **Windows 11** the entries may appear under **"Show more options"**.
 
 ### Windows: agents and flows, one entry each
