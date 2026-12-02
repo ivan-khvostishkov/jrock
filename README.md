@@ -1587,7 +1587,7 @@ own:
 
 ```
 Saved the png the reply carried (175,969 bytes): C:\work\JRock\includes\20261010-202058-403.png
-Included @img 078adf22bb5d from C:\work\JRock\includes\20261010-202058-403.png
+Included @img 078adf22bb5d from __JRock/includes/20261010-202058-403.png
 With a Markdown reference above it: ![Image: 1004 x 669, 17.0 cm x 11.3 cm @ 150 DPI, 671,676 pixels, 175,969 bytes](20261010-202058-403.png)
 Image: 1004 x 669, 17.0 cm x 11.3 cm @ 150 DPI, 671,676 pixels, 175,969 bytes
 ```
@@ -1711,7 +1711,7 @@ folder you own:
 
 ```
 Copied for the include: C:\photos\IMG_4002.jpg -> C:\demo\JRock\includes\IMG_4002.jpg
-Included @img 1f3a9c0b7e42 from C:\demo\JRock\includes\IMG_4002.jpg
+Included @img 1f3a9c0b7e42 from __JRock/includes/IMG_4002.jpg
 ```
 
 Two different files of the same name both survive, the second as `IMG_4002-2.jpg`; the same
@@ -1768,7 +1768,7 @@ history it is:
 
 | In the log | What it means |
 |---|---|
-| `Included @img <hash> from <path>` (or `@txt`, or `@audio`) | remember `<hash>` → `<path>`, replacing an earlier path for that hash — the file was included again, perhaps from somewhere else |
+| `Included @img <hash> from <path>` (or `@txt`, or `@audio`) | remember `<hash>` → `<path>`, replacing an earlier path for that hash — the file was included again, perhaps from somewhere else. A file inside `__JRock/` is written as `__JRock/...` and read back in the working directory's own `__JRock/`, so a folder copied or restored elsewhere finds its includes; an older absolute path is followed to the same file under this `__JRock/` when it is there |
 | a message (yours or the model's) referring to a hash | that hash is wanted, at the path remembered for it **at that point**, so a later include cannot rewrite what an earlier message meant |
 
 Both spellings of a reference count: the `@img`/`@txt`/`@audio` token, and the

@@ -2548,6 +2548,54 @@ public class JRock {
             java.util.regex.Pattern.compile(
                     "Included @(img|txt|audio) ([0-9a-f]{" + HASH_LEN + "}) from (.+)");
 
+    // How an include line names its file: a file inside this folder's __JRock/ - a
+    // processed copy under includes/, a fetched page under urls/, a picture a reply
+    // carried - by its path from the working directory, "__JRock/includes/x.png", with
+    // forward slashes on every system; anything else by its absolute path, which is the
+    // only name it has. So a log that is copied or restored somewhere else, with its
+    // __JRock/ folder beside it, still finds the files that came with it.
+    static String includeLogPath(Path file) {
+        Path abs = file.toAbsolutePath().normalize();
+        Path own = jrockDir().toAbsolutePath().normalize();
+        if (!abs.startsWith(own) || abs.equals(own)) return file.toString();
+        return JROCK_DIR + "/" + own.relativize(abs).toString().replace('\\', '/');
+    }
+
+    // The file an include line names, read back (see includeLogPath): "__JRock/..." in
+    // this working directory's own folder, anything else as written. An absolute path
+    // written before includes were named this way, by a log that has since been copied
+    // to another folder or computer, is followed to the copy of the file under this
+    // folder's __JRock/ when that is where it now is: the part after the last __JRock
+    // in it, whichever separators it was written with. Null when the text is no path.
+    static Path includePathOfLog(String written) {
+        String text = written.trim();
+        String prefix = JROCK_DIR + "/", winPrefix = JROCK_DIR + "\\";
+        try {
+            if (text.startsWith(prefix) || text.startsWith(winPrefix)) {
+                return workingDir.resolve(text.replace('\\', '/'));
+            }
+            Path asWritten = Paths.get(text);
+            if (Files.exists(asWritten)) return asWritten;
+            String unified = text.replace('\\', '/');
+            int at = unified.lastIndexOf("/" + prefix);
+            if (at >= 0) {
+                Path here = workingDir.resolve(unified.substring(at + 1));
+                if (Files.exists(here)) return here;
+            }
+            return asWritten;
+        } catch (java.nio.file.InvalidPathException notAPathHere) {
+            // A Windows path read on Linux can still be one this system cannot name.
+            String unified = text.replace('\\', '/');
+            int at = unified.lastIndexOf("/" + prefix);
+            if (at < 0) return null;
+            try {
+                return workingDir.resolve(unified.substring(at + 1));
+            } catch (java.nio.file.InvalidPathException stillNot) {
+                return null;
+            }
+        }
+    }
+
     // The first HASH_LEN hex digits of a file's SHA-256. Null on read failure.
     private static String hashFile(Path p) {
         try {
@@ -13181,7 +13229,7 @@ public class JRock {
         // The one place these lines are written: INCLUDE_LOG_LINE reads the first back
         // and REF_LOG_PREFIX the second when the includes are reloaded from the log, so
         // their wording is part of the format (see reloadIncludes).
-        log.gray("Included @" + kind + " " + hash + " from " + file);
+        log.gray("Included @" + kind + " " + hash + " from " + includeLogPath(file));
         if (refLine != null) log.gray(REF_LOG_PREFIX + refLine);
         log.gray(about);
 
@@ -13847,7 +13895,8 @@ public class JRock {
                 // its own whole line.
                 java.util.regex.Matcher m = INCLUDE_LOG_LINE.matcher(text.trim());
                 if (m.matches()) {
-                    remembered.put(m.group(2), Paths.get(m.group(3)));
+                    Path from = includePathOfLog(m.group(3));
+                    if (from != null) remembered.put(m.group(2), from);
                     lastIncluded = m.group(2);
                 } else if (lastIncluded != null && text.trim().startsWith(REF_LOG_PREFIX)) {
                     // The reference the include just above was given: what its name
