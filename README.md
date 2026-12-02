@@ -843,8 +843,8 @@ bill, and a guess is not one.
   went to the model was taken at the moment you pressed Send, so nothing you type afterwards can
   reach it. Write the next question while this one is being answered.
 
-- **Stop waiting**, when an answer is taking too long or you have changed your mind. While a
-  request is in flight the Send button reads **Stop waiting**, and pressing it asks first - the
+- **Stop waiting...**, when an answer is taking too long or you have changed your mind. While a
+  request is in flight the Send button reads **Stop waiting...**, and pressing it asks first - the
   press that abandons an answer is the same press that asked for it, and a thumb on a phone finds
   it twice. Say yes and the waiting ends, the button comes back, and the log says what happened:
 
@@ -1165,7 +1165,7 @@ Nothing has been sent here; the log is still the startup report.*
 The main log is a bit-perfect copy of the pane, except that each role header is followed by an
 `@<datetime>` include-style reference to the message's own file under `__JRock/messages/`.
 
-**Clear log** empties `jrock-log.txt` and the window but never touches `__JRock/messages/`, so
+**Clear log...** (it asks first) empties `jrock-log.txt` and the window but never touches `__JRock/messages/`, so
 paid-for inputs/outputs are preserved. If the log has changed since it was last exported with
 **Ctrl+Shift+S** (Save log as a copy), Clear log first asks for confirmation and suggests saving.
 
@@ -5621,6 +5621,7 @@ second variant** of its plain twin. The same list is in the window itself, behin
 | Ctrl+S | Save prompt as (a copy) |
 | Ctrl+Shift+S | Save log as (a copy, or just the selected text) |
 | Ctrl+O | Load prompt from a file (any file; binary ones are refused on load) |
+| Ctrl+R | **Reload the log from disk** — the transcript, the message files it points at, the settings and the includes, read again as a start reads them; for a log or a message file edited by hand, or a second JRock in the same folder. The prompt stays as it is; refused while an answer is on its way. Also *Reload log from disk* in the log's menu (in the browser Ctrl+R reloads the page, which restarts JRock and reads it all anyway) |
 | Ctrl+Shift+A | **Select the last answer** in the log, whole — the body of it, without the role header above it; pressed again, the answer before it, and so on up to the first, where it stays; says so in the log when nothing has been answered yet |
 | Ctrl+Shift+D | Export the selection as **DOCX** — the prompt's selection, or the log's (each menu has its own item for its own side) |
 | Ctrl+Shift+R | The same selection as **RTF** |

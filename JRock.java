@@ -3833,11 +3833,11 @@ public class JRock {
                 + "lost by hiding any of it - click round to the empty box and it is all "
                 + "back, and __JRock/jrock-log.txt has it either way (Ctrl+D).");
 
-        JButton clear = new JButton("Clear log");
+        JButton clear = new JButton("Clear log...");
         clear.addActionListener(e -> clearLogConfirmed(frame, log));
         clear.setToolTipText("Empty the log window and __JRock/jrock-log.txt; the messages "
                 + "themselves are kept");
-        explains(clear, "Clear log", "Empties this window and __JRock/jrock-log.txt, to "
+        explains(clear, "Clear log...", "Empties this window and __JRock/jrock-log.txt, to "
                 + "start a session with a clean page. It does not touch the per-message "
                 + "files in __JRock/messages/: every message you sent and every answer you "
                 + "were charged for is still there, so clearing the log costs you "
@@ -3976,7 +3976,7 @@ public class JRock {
                 + "which is a checkbox in Configure. The prompt, the answer and the clock "
                 + "each get their own file in __JRock/messages/, and the gray lines that "
                 + "follow say what was called, what it cost, and where it went. While "
-                + "an answer is on its way the button reads Stop waiting, and pressing "
+                + "an answer is on its way the button reads Stop waiting..., and pressing "
                 + "it - after a question, so a thumb cannot do it by accident - abandons "
                 + "the answer and frees the button. AWS may still charge for what the "
                 + "model generated: stopping ends the waiting, not the work. Ctrl+Enter "
@@ -4578,6 +4578,32 @@ public class JRock {
             }
         });
 
+        // Ctrl+R: READ THE LOG AGAIN FROM DISK, without a restart - the transcript, the
+        // message files it points at, the settings and the includes, exactly as a start
+        // reads them (see initSession). For a log edited by hand, a message file
+        // corrected in __JRock/messages/, or a second JRock in the same folder that has
+        // written since this one last read. The prompt is left as it is. Not while an
+        // answer is on its way: the reply would land in a log that has just been
+        // replaced under it. In the browser Ctrl+R reloads the page, which restarts
+        // JRock and reads it all anyway; the log's menu has the same item.
+        Runnable reloadLog = () -> {
+            if (inFlight[0] != null) {
+                log.gray("Not reloaded: an answer is on its way. Reload the log once it is in.");
+                log.gray("");
+                return;
+            }
+            // Nothing logged first: a line written now would save THIS window's copy of
+            // the log over the file about to be read, which is the very file another
+            // JRock may have written to.
+            initSession(log, input, null);
+        };
+        frame.getRootPane().getInputMap(javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW).put(
+                KeyStroke.getKeyStroke(KeyEvent.VK_R, InputEvent.CTRL_DOWN_MASK),
+                "jrock-reload-log");
+        frame.getRootPane().getActionMap().put("jrock-reload-log", new AbstractAction() {
+            @Override public void actionPerformed(ActionEvent e) { reloadLog.run(); }
+        });
+
         // Ctrl+Shift+D and Ctrl+Shift+R: the two exports. They earn keys because the
         // selection may be the PROMPT's, and the whole point of that is to copy an answer
         // down, correct a line and keep the result - which is a thing done repeatedly.
@@ -4796,6 +4822,7 @@ public class JRock {
                 "Select the last answer", output, log::selectLastAnswer);
         javax.swing.JMenuItem saveLogItem =
                 addMenuItem(logMenu, "Save log copy as...", () -> saveLogAs(frame, log));
+        addMenuItem(logMenu, "Reload log from disk", reloadLog);
         javax.swing.JMenuItem printLogItem =
                 addMenuItem(logMenu, "Print...",            () -> printLog(frame, output));
         // ...and two that only make sense for a selection, so they are simply greyed
@@ -9317,6 +9344,8 @@ public class JRock {
         keys.add(new String[] {"Ctrl+Shift+S",
                 "Save log as (a copy, or just the selected text)"});
         keys.add(new String[] {"Ctrl+O", "Load prompt from a file"});
+        keys.add(new String[] {"Ctrl+R",
+                "Reload the log and its messages from disk, as a start does"});
         keys.add(new String[] {"Ctrl+Shift+A",
                 "Select the last answer in the log, whole - pressed again, the one before it"});
         keys.add(new String[] {"Ctrl+Shift+D",
@@ -20398,7 +20427,7 @@ public class JRock {
      * is the only thing telling a reader which of the two they are about to do.
      */
     private static final String SEND_LABEL = "Send (Ctrl-Enter)";
-    private static final String STOP_LABEL = "Stop waiting";
+    private static final String STOP_LABEL = "Stop waiting...";
 
     /**
      * Whether the operator has locked the prompt against typing (see the prompt menu's
