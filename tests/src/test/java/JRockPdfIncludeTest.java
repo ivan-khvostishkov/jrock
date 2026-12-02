@@ -98,8 +98,11 @@ class JRockPdfIncludeTest extends JRockGuiFixture {
                 .describedAs("the log pane's text")
                 .contains("Ghostscript produced 2 page file(s)")
                 .contains("Inserted 2 new @img token(s)");
+        // Counted as lines that start with it: with Markdown references on (the
+        // default), each page's "With a Markdown reference above it: ![Image: ...]"
+        // line carries the same words as its alt text, and is not a measurement.
         String expected = "Image: " + A4Pdf.WIDTH_AT_300_DPI + " x " + A4Pdf.HEIGHT_AT_300_DPI;
-        assertThat(countOccurrences(logPane().text(), expected))
+        assertThat(logLines().stream().filter(line -> line.startsWith(expected)).count())
                 .describedAs("log lines reporting " + expected)
                 .isEqualTo(2);
 
