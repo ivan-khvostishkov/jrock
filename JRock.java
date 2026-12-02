@@ -1049,6 +1049,14 @@ public class JRock {
 
     private static Path jrockDir()         { return workingDir.resolve(JROCK_DIR); }
     private static Path legacyJrockDir()   { return workingDir.resolve(LEGACY_JROCK_DIR); }
+    // Where backups go: __JRock.bak/ beside __JRock/, every one of them, and nowhere
+    // else unless somebody types another place into the Backup dialog. Not wherever a
+    // document was last saved - in the browser that is /files/downloads/, and a backup
+    // written there is a backup the browser hands away as a download. Not loose in the
+    // working directory either, where a zip every five idle minutes buries the folder's
+    // own files. Beside __JRock/ and not in it, since it is __JRock/ that is packed.
+    static final String BACKUP_DIR = JROCK_DIR + ".bak";
+    private static Path backupDir()        { return workingDir.resolve(BACKUP_DIR); }
     /**
      * Hands the prompt to the page to be edited in a real text field, and takes back what
      * was typed (see browserEditPrompt).
@@ -8212,7 +8220,7 @@ public class JRock {
                 new javax.swing.JCheckBox("Autobackup log", autoBackupLog);
         autoBackupF.setFont(autoBackupF.getFont().deriveFont(java.awt.Font.PLAIN));
         autoBackupF.setToolTipText("Zip the JRock folder into a jrock-backup-....zip in "
-                + "the working directory after " + IDLE_BACKUP_MINUTES + " minutes "
+                + BACKUP_DIR + "/, beside the JRock folder, after " + IDLE_BACKUP_MINUTES + " minutes "
                 + "without the cursor moving in the prompt");
 
         // Every checkbox in this dialog answers a right-click - or a long press on a
@@ -9149,7 +9157,7 @@ public class JRock {
             + "perfectly good answer and you will be asked again next start; move them "
             + "out of there and the question stops for good.\n\n"
             + "Backup log, in the menu behind the status label beside Configure, zips the "
-            + "lot into a jrock-backup-<date>.zip in the working directory - beside the "
+            + "lot into a jrock-backup-<date>.zip in " + BACKUP_DIR + "/ - beside the "
             + "JRock folder, not inside it - and Load from backup puts it back.";
     }
 
@@ -9429,8 +9437,8 @@ public class JRock {
     }
 
     // Packs the whole JRock folder into a zip. Two callers, one difference: `ask` true is
-    // the menu item, which offers a chooser starting where Save log copy does; `ask`
-    // false is "Autobackup log", which takes that same directory and the default name
+    // the menu item, which offers a chooser starting in __JRock.bak/; `ask` false is
+    // "Autobackup log", which takes that same directory and the default name
     // without a word - it fires when nobody is at the keyboard, and a modal dialog with
     // nobody there to answer it would leave the window blocked instead of backed up.
     //
@@ -9456,12 +9464,20 @@ public class JRock {
             return;
         }
 
+        try {
+            Files.createDirectories(backupDir());
+        } catch (IOException ex) {
+            backupNote(frame, log, ask, "Could not create " + backupDir() + ": " + ex,
+                    javax.swing.JOptionPane.WARNING_MESSAGE);
+            return;
+        }
         Path target;
         if (ask) {
+            // Opens in __JRock.bak/ every time, and remembers nothing: see backupDir.
             javax.swing.JFileChooser chooser =
-                    new javax.swing.JFileChooser(logChooserDir.start());
+                    new javax.swing.JFileChooser(backupDir().toFile());
             chooser.setDialogTitle("Backup the JRock folder as");
-            chooser.setSelectedFile(logChooserDir.startFile(backupFileName()));
+            chooser.setSelectedFile(backupDir().resolve(backupFileName()).toFile());
             // Zip and nothing else: a backup is written as a zip whatever the name says
             // (see withExtension below), so offering "All files" would only invite a name
             // that ends in something the file is not.
@@ -9470,11 +9486,10 @@ public class JRock {
                     "Zip archives (*.zip)", "zip"));
             addCopyPasteMenu(findFileNameField(chooser), log);   // a file copied in Explorer pastes as its path
             if (chooser.showSaveDialog(frame) != javax.swing.JFileChooser.APPROVE_OPTION) return;
-            logChooserDir.remember(chooser);
             // The dialog says .zip; a name typed without it gets it anyway.
             target = withExtension(chooser.getSelectedFile().toPath(), "zip");
         } else {
-            target = logChooserDir.startFile(backupFileName()).toPath();
+            target = backupDir().resolve(backupFileName());
         }
         final Path zip = target.toAbsolutePath().normalize();
 
@@ -9712,7 +9727,7 @@ public class JRock {
         zipF.setName("backupFile");
         javax.swing.JPanel zipRow = fileRow(frame, zipF, "Locate the backup file",
                 new javax.swing.filechooser.FileNameExtensionFilter("Zip archives (*.zip)", "zip"),
-                logChooserDir.start());
+                Files.isDirectory(backupDir()) ? backupDir().toFile() : logChooserDir.start());
 
         javax.swing.JTextField dirF = new javax.swing.JTextField(workingDir.toString(), 32);
         dirF.setName("restoreDir");
@@ -12722,9 +12737,14 @@ public class JRock {
             includeFile(act, entry);
         }
         Path own = jrockDir().toAbsolutePath().normalize();
+        Path backups = backupDir().toAbsolutePath().normalize();
         for (Path folder : folders) {
             if (folder.toAbsolutePath().normalize().equals(own)) {
                 act.log.gray("Skipped " + folder + ": JRock's own folder.");
+                continue;
+            }
+            if (folder.toAbsolutePath().normalize().equals(backups)) {
+                act.log.gray("Skipped " + folder + ": JRock's backups.");
                 continue;
             }
             includeTree(act, folder, counts);
@@ -15149,7 +15169,8 @@ public class JRock {
     //                     ever attached
     //   __JRock/urls/       one file per address Fetch URL has ever been given
     //   __JRock/wav/        one file per narration and per recording
-    //   the working dir   the jrock-backup-*.zip files
+    //   __JRock.bak/      the jrock-backup-*.zip files (and any left loose in the
+    //                     working directory by a version before backups went there)
     //
     // Those are the things that GROW, and each of them grows per action rather than per
     // conversation: one scanned letter is a dozen page images, one spoken answer is a wav,
@@ -15185,7 +15206,7 @@ public class JRock {
                 "Delete what JRock has written for itself, older than this\n"
                 + "many days: the converted copies in __JRock/includes/, the\n"
                 + "fetched pages in __JRock/urls/, the audio in __JRock/wav/ and\n"
-                + "the jrock-backup-*.zip files.\n\n"
+                + "the jrock-backup-*.zip files in __JRock.bak/.\n\n"
                 + "Nothing else goes. The transcript (__JRock/messages/), the log,\n"
                 + "the prompt, the settings and the key are not touched.\n\n"
                 + "An attachment whose file is deleted cannot be sent again;\n"
@@ -15220,7 +15241,9 @@ public class JRock {
                         olderThan(urlsDir(), cut, null, false, log)),
                 new Sweep("narrations and recordings in __JRock/wav/",
                         olderThan(wavDir(), cut, null, false, log)),
-                new Sweep("backup zip(s) in " + workingDir,
+                new Sweep("backup zip(s) in " + backupDir(),
+                        olderThan(backupDir(), cut, "jrock-backup-", false, log)),
+                new Sweep("older backup zip(s) in " + workingDir,
                         olderThan(workingDir, cut, "jrock-backup-", false, log)));
 
         java.util.List<Path> doomed = new ArrayList<>();
