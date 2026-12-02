@@ -8915,7 +8915,12 @@ public class JRock {
         content.add(notes);
 
         javax.swing.JScrollPane scroll = new javax.swing.JScrollPane(content);
-        scroll.setBorder(javax.swing.BorderFactory.createEmptyBorder());
+        // The look's own scroll-pane border, as the log has: without an edge round the
+        // text, the scrollbar beside it looks like it is floating in the dialog.
+        scroll.setBorder(javax.swing.UIManager.getBorder("ScrollPane.border"));
+        // At the top when it opens. The text panes in it put their carets in view as they
+        // are laid out, which left the window scrolled to the middle of its own text.
+        SwingUtilities.invokeLater(() -> scroll.getVerticalScrollBar().setValue(0));
         scroll.setHorizontalScrollBarPolicy(
                 javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         scroll.getVerticalScrollBar().setUnitIncrement(16);
@@ -8992,7 +8997,12 @@ public class JRock {
         content.add(notes);
 
         javax.swing.JScrollPane scroll = new javax.swing.JScrollPane(content);
-        scroll.setBorder(javax.swing.BorderFactory.createEmptyBorder());
+        // The look's own scroll-pane border, as the log has: without an edge round the
+        // text, the scrollbar beside it looks like it is floating in the dialog.
+        scroll.setBorder(javax.swing.UIManager.getBorder("ScrollPane.border"));
+        // At the top when it opens. The text panes in it put their carets in view as they
+        // are laid out, which left the window scrolled to the middle of its own text.
+        SwingUtilities.invokeLater(() -> scroll.getVerticalScrollBar().setValue(0));
         scroll.setHorizontalScrollBarPolicy(
                 javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         scroll.getVerticalScrollBar().setUnitIncrement(16);
