@@ -139,7 +139,49 @@ class JRockDropAndSaveDirTest extends JRockGuiFixture {
                 .isEqualTo(workingDirectory().toAbsolutePath().normalize());
     }
 
-    private static java.io.File logChooserStart() throws Exception {
+    @Test
+    @DisplayName("a backup goes to __JRock.bak/, never to where the log was last saved")
+    void backupsGoBesideTheJRockFolderAndNowhereElse() throws Exception {
+        awaitReadyCount(1);
+        final Path downloads = Files.createDirectories(workingDirectory().resolve("downloads"));
+        Method remember = JRock.class.getDeclaredMethod("rememberLogSaveDir", JFileChooser.class);
+        remember.setAccessible(true);
+        Method backup = JRock.class.getDeclaredMethod("backupLog", javax.swing.JFrame.class,
+                Class.forName("JRock$LogView"), java.util.function.Consumer.class, boolean.class);
+        backup.setAccessible(true);
+        Object ui = field("ui").get(null);
+        java.lang.reflect.Field logField = ui.getClass().getDeclaredField("log");
+        logField.setAccessible(true);
+        final Object log = logField.get(ui);
+        final java.util.function.Consumer<Boolean> sendGate = open -> { };
+
+        // A document saved to downloads/, which is where the log's dialogs now open -
+        // and then the backup that the idle timer takes with nobody at the keyboard.
+        GuiActionRunner.execute(new GuiTask() {
+            @Override
+            protected void executeInEDT() throws Exception {
+                remember.invoke(null, new JFileChooser(downloads.toFile()));
+                backup.invoke(null, window.target(), log, sendGate, false);
+            }
+        });
+        awaitLogLine("Backed up ", INCLUDE_TIMEOUT_SECONDS);
+
+        Path backups = workingDirectory().resolve("__JRock.bak");
+        try (java.util.stream.Stream<Path> in = Files.list(backups)) {
+            assertThat(in.map(p -> p.getFileName().toString()))
+                    .describedAs("__JRock.bak/").singleElement()
+                    .satisfies(name -> assertThat(name).startsWith("jrock-backup-").endsWith(".zip"));
+        }
+        try (java.util.stream.Stream<Path> in = Files.list(downloads)) {
+            assertThat(in).describedAs("downloads/, where the log was saved").isEmpty();
+        }
+        try (java.util.stream.Stream<Path> in = Files.list(workingDirectory())) {
+            assertThat(in.map(p -> p.getFileName().toString()))
+                    .describedAs("the working directory").noneMatch(n -> n.endsWith(".zip"));
+        }
+    }
+
+        private static java.io.File logChooserStart() throws Exception {
         Object chooserDir = field("logChooserDir").get(null);
         Method start = chooserDir.getClass().getDeclaredMethod("start");
         start.setAccessible(true);

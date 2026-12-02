@@ -391,7 +391,8 @@ today's work is. The **prompts directory** separates the two:
 |---|---|---|
 | **Load prompt** (Ctrl+O), **Save prompt** (Ctrl+S) | the prompts directory, every time | no — on purpose |
 | **Include** (Ctrl+I) | where you last included from | yes |
-| **Save log as** (Ctrl+Shift+S), the exports, the backups | where you last saved | yes |
+| **Save log as** (Ctrl+Shift+S), the exports | where you last saved | yes — kept in the folder's settings (`log-save-dir`), so a restart opens there too |
+| **Backup log...** | `__JRock.bak/` beside `__JRock/`, every time | no — on purpose |
 | the merges, the cleanup | the same | yes |
 
 Set it in the **Configure dialog** (its own row, under the working directory), or on the
@@ -1313,8 +1314,8 @@ Setting it here beats waiting for JRock to grow a checkbox for each one.
 The whole working folder in one file, from the **window's menu** (click the **`__JRock/`** label
 beside *Configure*):
 
-- **Backup log...** asks for a `.zip` name - offering `jrock-backup-yymmddhhmm.zip`, in the same
-  folder *Save log as* opens in - and packs the entire `__JRock/` directory into it: the log, the
+- **Backup log...** asks for a `.zip` name - offering `jrock-backup-yymmddhhmm.zip`, in
+  **`__JRock.bak/`** beside `__JRock/`, every time - and packs the entire `__JRock/` directory into it: the log, the
   prompt, every message file, the includes and everything the conversions wrote. The Send button
   is held while it runs, and the log says how many files and bytes went in.
 - **Load from backup...** takes two paths: the archive (with a *Locate...* button) and the
@@ -1334,7 +1335,9 @@ names](#persistence-crash-recovery--full-local-history).
 
 **Autobackup log** (Configure dialog, off by default) does the same thing by itself: five minutes
 after the cursor last moved in the prompt, it takes a backup with the dated default name and no
-dialog at all. Once per idle spell, not every five minutes - a window left open overnight has one
+dialog at all, into `__JRock.bak/` as well. Backups never follow the folder a document was last
+saved to: in the browser that is `/files/downloads/`, and a backup written there is handed away
+as a download. Once per idle spell, not every five minutes - a window left open overnight has one
 backup, and the next keystroke arms it again.
 
 A backup is taken of a folder JRock is still writing to, and it is written to survive that. The
@@ -1361,7 +1364,7 @@ action rather than per conversation — so those are the four places this sweeps
 | `__JRock/includes/` | every page of every PDF as a PNG, a CSV per spreadsheet sheet, the Markdown of every DOCX and the pictures out of it, the folder an [xpdf reading](#pdf-as-html-or-text-xpdf) §14 of a PDF becomes, a copy of every file ever attached |
 | `__JRock/urls/` | one file per address [Fetch URL](#fetching-a-url) §13 has ever been given |
 | `__JRock/wav/` | one file per [narration](#narrate-and-record-the-speaker-and-the-microphone-windows-and-the-browser) §30 and per [recording](#recording-from-the-microphone-ctrlspace) §30 |
-| the working directory | the `jrock-backup-*.zip` files, each one the whole folder zipped again |
+| `__JRock.bak/` | the `jrock-backup-*.zip` files, each one the whole folder zipped again (and any an older version left in the working directory) |
 
 A year of filing letters is a gigabyte of page images nobody will open, and a year of talking to
 JRock is a folder of `.wav` nobody will play.
