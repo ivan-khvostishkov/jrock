@@ -5806,6 +5806,9 @@ public class JRock {
         /** Empties the prompt. Null, or why not. */
         String automationClearPrompt();
 
+        /** Ticks or unticks Append, saved for the folder and not put back. Null, or why not. */
+        String automationSetAppend(boolean on);
+
         /** Starts recording from the microphone in Configure. Null, or why not. */
         String automationStartRecording();
 
@@ -5889,6 +5892,9 @@ public class JRock {
             return JRock.automationExportPromptDocx(file);
         }
         @Override public String automationClearPrompt() { return JRock.automationClearPrompt(); }
+        @Override public String automationSetAppend(boolean on) {
+            return JRock.automationSetAppend(on);
+        }
         @Override public String automationStartRecording() {
             return JRock.automationStartRecording();
         }
@@ -6871,6 +6877,23 @@ public class JRock {
         if (problem != null) return problem;
         Ui live = ui;
         onEdt(() -> live.input.setText(""));   // triggers the autosave, as a delete does
+        return null;
+    }
+
+    // Ticks or unticks Append, as clicking the box does: the folder's setting changes and
+    // is saved, and automationEnd does NOT put it back. An automation that sends one
+    // document at a time wants each to stand alone - the earlier ones appended would be
+    // paid for on every send and blur one answer into the next - and if the operator
+    // wants the conversation afterwards, the box is there for them to tick.
+    public static String automationSetAppend(boolean on) {
+        String problem = requireAutomation();
+        if (problem != null) return problem;
+        Ui live = ui;
+        onEdt(() -> {
+            historyOn = on;
+            live.extend.setSelected(on);
+            saveConfigQuietly();
+        });
         return null;
     }
 
