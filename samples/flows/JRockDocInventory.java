@@ -676,6 +676,10 @@ public final class JRockDocInventory {
         JRock.main(told.forJRock.toArray(new String[0]));
         check(JRock.automationAwaitReady(READY_TIMEOUT_MS));
         check(JRock.automationBegin(what));
+        // Append off, and left off: each document is read on its own, not with every
+        // one before it appended (and paid for) on each send. Not put back at the end -
+        // whoever wants to talk the inventory over afterwards ticks it themselves.
+        check(JRock.automationSetAppend(false));
     }
 
     // The two passes into one PDF, through JRock's own duplex merge.

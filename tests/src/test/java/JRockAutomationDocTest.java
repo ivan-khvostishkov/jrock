@@ -147,6 +147,52 @@ class JRockAutomationDocTest extends JRockGuiFixture {
         }
     }
 
+    @Test
+    @DisplayName("automationSetAppend(false) unticks Append, saves it, and automationEnd leaves it off")
+    void turnsAppendOffAndLeavesItOff() throws Exception {
+        awaitReadyCount(1);
+        final javax.swing.JCheckBox append = window.checkBox(
+                new org.assertj.swing.core.GenericTypeMatcher<javax.swing.JCheckBox>(
+                        javax.swing.JCheckBox.class) {
+                    @Override
+                    protected boolean isMatching(javax.swing.JCheckBox box) {
+                        return "Append".equals(box.getText());
+                    }
+                }).target();
+        // Ticked first, as an operator chatting in this folder would have left it.
+        org.assertj.swing.edt.GuiActionRunner.execute(new org.assertj.swing.edt.GuiTask() {
+            @Override
+            protected void executeInEDT() {
+                if (!append.isSelected()) append.doClick();
+            }
+        });
+        assertThat(field("historyOn").get(null)).isEqualTo(true);
+
+        assertThat(JRock.automationSetAppend(false))
+                .describedAs("Append off outside an automation").isNotNull();
+        assertThat(JRock.automationBegin("append test")).isNull();
+        try {
+            assertThat(JRock.automationSetAppend(false)).isNull();
+            assertThat(field("historyOn").get(null)).isEqualTo(false);
+            assertThat(org.assertj.swing.edt.GuiActionRunner.execute(
+                    new org.assertj.swing.edt.GuiQuery<Boolean>() {
+                        @Override
+                        protected Boolean executeInEDT() {
+                            return append.isSelected();
+                        }
+                    })).describedAs("the Append box").isFalse();
+        } finally {
+            JRock.automationEnd("done");
+        }
+
+        // Not put back: still off after the automation, in the window and in the config.
+        assertThat(field("historyOn").get(null)).isEqualTo(false);
+        assertThat(append.isSelected()).describedAs("the Append box after automationEnd").isFalse();
+        String config = new String(Files.readAllBytes(workingDirectory().resolve("__JRock")
+                .resolve("jrock-config.txt")), java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(config).describedAs("__JRock/jrock-config.txt").contains("history$\nfalse\n");
+    }
+
     private static Map<String, byte[]> unzip(byte[] zip) throws Exception {
         Map<String, byte[]> parts = new HashMap<>();
         try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(zip))) {
