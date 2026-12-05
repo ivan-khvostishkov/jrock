@@ -1739,8 +1739,11 @@ output named after the file it came from — so everything an
 include is made from is in one place, and in one flat list. **A PDF is copied too, before it is
 converted**, and Ghostscript or xpdf reads the copy: they are programs of their own, and a path
 JRock can read — a network share such as `\\server\scans\letter.pdf`, a mapped drive, a cloud
-folder — is not always one they can open. The pages keep the PDF's name, as before. A fetched URL is saved beside it, in `__JRock/urls/`. A copy that
-fails is reported and the original included anyway — the setting is there to keep a file within
+folder — is not always one they can open. The pages keep the PDF's name, as before. A fetched URL is saved beside it, in `__JRock/urls/`. When the
+system's own copy refuses — from a network share onto Google Drive's `G:`, Windows' CopyFileEx can
+stop at the file's attributes with *The parameter is incorrect* — the bytes are copied by hand
+instead. A copy that
+fails even then is reported and the original included anyway — the setting is there to keep a file within
 reach, not to refuse the include. It matters most in the [browser](#jrock-web-in-the-browser) §05,
 where an uploaded file lands in CheerpJ's `/uploads` and is gone after a reload, taking the only
 path the log recorded with it. Turned off, every file is included where it lies — and a type

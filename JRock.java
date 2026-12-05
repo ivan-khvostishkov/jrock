@@ -12998,7 +12998,7 @@ public class JRock {
             if (Files.exists(target)) {
                 log.gray("Include copy already saved: " + target);
             } else {
-                Files.copy(file, target);
+                copyBytes(file, target);
                 log.gray("Copied for the include: " + file + " -> " + target);
             }
             return target;
@@ -13006,6 +13006,36 @@ public class JRock {
             log.gray("Could not copy " + file + " into " + dir + ": " + ex.getMessage()
                     + " - including the file where it is.");
             return file;
+        }
+    }
+
+    // Copies source to a target that does not exist yet. Files.copy first, which is
+    // the operating system's own copy; and when that refuses, the bytes one by one.
+    //
+    // On Windows Files.copy is CopyFileEx, which carries the file's streams and
+    // attributes across with it - and between some pairs of file systems it fails on
+    // those rather than on the file: from a network share (\\PC\share\...) onto
+    // Google Drive's G:, it ends in "The parameter is incorrect". The bytes are all an
+    // include needs, and a plain read-and-write moves them between any two places that
+    // can be read and written.
+    private static void copyBytes(Path source, Path target) throws IOException {
+        try {
+            Files.copy(source, target);
+            return;
+        } catch (java.nio.file.FileAlreadyExistsException ex) {
+            throw ex;
+        } catch (IOException ex) {
+            Files.deleteIfExists(target);   // whatever half of it was written
+        }
+        try (java.io.InputStream in = Files.newInputStream(source);
+             java.io.OutputStream out = Files.newOutputStream(target,
+                     java.nio.file.StandardOpenOption.CREATE_NEW)) {
+            in.transferTo(out);
+        } catch (IOException | RuntimeException ex) {
+            try {
+                Files.deleteIfExists(target);
+            } catch (IOException ignore) { /* the copy's own failure is the one to report */ }
+            throw ex;
         }
     }
 
@@ -14905,10 +14935,17 @@ public class JRock {
         }
         try {
             if (!Files.isRegularFile(out) || Files.size(out) == 0) {
+                // The decoder hint only when that is what ImageMagick says: any other
+                // failure is the photo's or the path's, and pointing at libheif for it
+                // sends the reader looking in the wrong place.
+                String lower = said.toLowerCase(java.util.Locale.ROOT);
+                boolean noDecoder = lower.contains("no decode delegate")
+                        || lower.contains("unsupported codec")
+                        || lower.contains("nodecodedelegate");
                 log.gray("ImageMagick wrote nothing for " + name
                         + (said.isBlank() ? "." : ": " + said.trim())
-                        + " It reads HEIC through libheif and its HEVC decoder (libde265),"
-                        + " which some builds leave out.");
+                        + (noDecoder ? " It reads HEIC through libheif and its HEVC decoder"
+                                + " (libde265), which this build of it is missing." : ""));
                 return;
             }
         } catch (IOException ex) {
