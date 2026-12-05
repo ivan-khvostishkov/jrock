@@ -12414,6 +12414,7 @@ public class JRock {
         all.addAll(java.util.Arrays.asList(TEXT_EXTENSIONS));
         all.addAll(java.util.Arrays.asList(AUDIO_EXTENSIONS));
         all.addAll(java.util.Arrays.asList("pdf", "rtf", "docx", "xlsx", "mp4"));
+        all.addAll(java.util.Arrays.asList(HEIC_EXTENSIONS));
         javax.swing.filechooser.FileNameExtensionFilter allFilter =
                 new javax.swing.filechooser.FileNameExtensionFilter(
                         ALL_FILTER_LABEL, all.toArray(new String[0]));
@@ -12436,6 +12437,8 @@ public class JRock {
                 "XLSX files, as CSV text, one file per sheet (*.xlsx)", "xlsx"));
         chooser.addChoosableFileFilter(new javax.swing.filechooser.FileNameExtensionFilter(
                 mp4FilterLabel(), "mp4"));
+        chooser.addChoosableFileFilter(new javax.swing.filechooser.FileNameExtensionFilter(
+                HEIC_FILTER_LABEL, HEIC_EXTENSIONS));
         chooser.setFileFilter(allFilter);
         chooser.setMultiSelectionEnabled(true);        // allow selecting several files
 
@@ -12725,6 +12728,7 @@ public class JRock {
     //   an XLSX                        -> one CSV per sheet
     //   an MP4                         -> frame images, as many as Configure says,
     //                                     each followed by its sound (Configure)
+    //   a HEIC / HEIF photo            -> a JPEG, by ImageMagick, then as an image
     //
     // A PDF is copied into __JRock/includes/ before it is converted, and converted from
     // the copy, so Ghostscript and xpdf read a local file (see the "pdf" case below).
@@ -12742,7 +12746,8 @@ public class JRock {
         }
         boolean toJRock = kind.equals("pdf")
                 || (kind.equals("rtf") && rtfIncludeMode.equals(RTF_AS_MARKDOWN))
-                || kind.equals("docx") || kind.equals("xlsx") || kind.equals("mp4");
+                || kind.equals("docx") || kind.equals("xlsx") || kind.equals("mp4")
+                || kind.equals("heic");
         if (toJRock && !includeProcessedCopies) {
             String what = kind.toUpperCase(java.util.Locale.ROOT);
             act.log.gray("Not included: " + file + " - a " + what + " is converted into a "
@@ -12791,6 +12796,13 @@ public class JRock {
             case "mp4":
                 includeMp4(act.frame, act.input, act.log, act.extend, file, act.namer());
                 return;
+            case "heic": {
+                // From a copy, as a PDF is: ImageMagick is a program of its own, and a
+                // network path JRock can read may not be one it can open.
+                Path photo = includeCopyOf(file, act.log, false);
+                includeHeic(act.frame, act.input, act.log, act.extend, photo, act.target(file));
+                return;
+            }
             default:
         }
         boolean image = kind.equals("img");
@@ -12900,7 +12912,7 @@ public class JRock {
     }
 
     // The include kind of this file by its extension - "img", "txt", "audio", "pdf",
-    // "rtf", "docx", "xlsx" or "mp4" - or null when Include file takes no such file.
+    // "rtf", "docx", "xlsx", "mp4" or "heic" - or null when Include file takes no such file.
     private static String includeKindOf(Path file) {
         String name = file.getFileName().toString();
         int dot = name.lastIndexOf('.');
@@ -12910,6 +12922,7 @@ public class JRock {
             case "pdf": case "rtf": case "docx": case "xlsx": case "mp4": return ext;
             default:
         }
+        if (java.util.Arrays.asList(HEIC_EXTENSIONS).contains(ext)) return "heic";
         if (java.util.Arrays.asList(IMAGE_EXTENSIONS).contains(ext)) return "img";
         if (java.util.Arrays.asList(AUDIO_EXTENSIONS).contains(ext)) return "audio";
         if (java.util.Arrays.asList(TEXT_EXTENSIONS).contains(ext)) return "txt";
@@ -14834,6 +14847,94 @@ public class JRock {
             log.gray("ffmpeg failed to run: " + ex.getMessage());
             return null;
         }
+    }
+
+    // ---- HEIC / HEIF photos (ImageMagick) -------------------------------------
+    // The format an iPhone takes its photos in. Java cannot read it and no model takes
+    // it, so it is turned into a JPEG by ImageMagick (https://imagemagick.org/), found on
+    // PATH, and that JPEG is included as any picture is - downscaled to Images DPI on the
+    // way, which a 12-megapixel photo nearly always is.
+    //
+    // "report.heic" gives "report.heic.magick.jpg" under __JRock/includes/, the whole name
+    // kept as the PDF engines keep it, so "report.heic" and "report.jpg" side by side do
+    // not land on one file. [0] takes the primary image of a file that holds several (a
+    // burst, a Live Photo's still); -auto-orient turns it the way the camera was held,
+    // which a JPEG viewer would otherwise not know about once the orientation tag is gone.
+    //
+    // "magick" is ImageMagick 7, and the one name on Windows. Elsewhere ImageMagick 6's
+    // "convert" is tried after it - but never on Windows, where convert.exe is the
+    // system's own tool for converting a FAT disk to NTFS.
+    private static final String[] HEIC_EXTENSIONS = { "heic", "heif" };
+    private static final String HEIC_FILTER_LABEL =
+            "HEIC photos, as JPEG by ImageMagick (*.heic, *.heif)";
+
+    private static String findImageMagick() {
+        return isWindows() ? findOnPath("magick") : findOnPath("magick", "convert");
+    }
+
+    // Off the EDT: ImageMagick is waited for.
+    private static void includeHeic(JFrame frame, JTextArea input, LogView log, boolean extend,
+                                    Path photo, String target) {
+        String exe = findImageMagick();
+        if (exe == null) {
+            imageMagickMissing(frame, log);
+            return;
+        }
+        Path outDir = includesDir();
+        String name = photo.getFileName().toString();
+        Path out = outDir.resolve(name + ".magick.jpg");
+        try {
+            Files.createDirectories(outDir);
+            Files.deleteIfExists(out);   // so a file there afterwards is this run's
+        } catch (IOException ex) {
+            log.gray("Could not write " + out + ": " + ex.getMessage());
+            return;
+        }
+        java.util.List<String> cmd = java.util.Arrays.asList(exe,
+                photo.toAbsolutePath() + "[0]", "-auto-orient", "-quality", "90", out.toString());
+        log.gray("Converting HEIC with ImageMagick: " + String.join(" ", cmd));
+        String said;
+        try {
+            Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
+            p.getOutputStream().close();
+            said = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            p.waitFor();
+        } catch (IOException | InterruptedException ex) {
+            log.gray("ImageMagick failed to run: " + ex.getMessage());
+            return;
+        }
+        try {
+            if (!Files.isRegularFile(out) || Files.size(out) == 0) {
+                log.gray("ImageMagick wrote nothing for " + name
+                        + (said.isBlank() ? "." : ": " + said.trim())
+                        + " It reads HEIC through libheif and its HEVC decoder (libde265),"
+                        + " which some builds leave out.");
+                return;
+            }
+        } catch (IOException ex) {
+            log.gray("Could not read " + out + ": " + ex.getMessage());
+            return;
+        }
+        Path included = includeCopyOf(out, log, true);   // downscaled to Images DPI
+        onEdt(() -> includeOne(input, log, extend, included, "img", true, null, target));
+    }
+
+    // Says ImageMagick is missing - in the log, in a dialog, and by opening its download
+    // page - as ghostscriptMissing does for Ghostscript.
+    private static void imageMagickMissing(JFrame frame, LogView log) {
+        String url = "https://imagemagick.org/script/download.php";
+        log.gray("ImageMagick (magick) was not found on PATH. Install it from " + url
+                + " to include HEIC photos, then try again.");
+        // Nothing more under an automation, for the reason xpdfMissing gives.
+        if (automating) return;
+        onEdt(() -> {
+            javax.swing.JOptionPane.showMessageDialog(frame,
+                    "ImageMagick (magick) is required to include a HEIC photo but was not "
+                        + "found on your PATH.\n\nInstall it from " + url + "\nand restart "
+                        + "JRock (or your shell) so magick is on PATH.",
+                    "ImageMagick not found", javax.swing.JOptionPane.WARNING_MESSAGE);
+            openUrl(url);
+        });
     }
 
     // Says ffmpeg is missing - in the log, in a dialog, and by opening its download
