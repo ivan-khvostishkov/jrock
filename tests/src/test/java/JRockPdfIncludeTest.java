@@ -74,6 +74,21 @@ class JRockPdfIncludeTest extends JRockGuiFixture {
                 .describedAs("the logged Ghostscript command line")
                 .contains("-r" + DPI);
 
+        // 1b. Ghostscript read a copy under __JRock/includes/, not the PDF where it was
+        //     picked: a converter of its own may not be able to open a network path
+        //     that JRock can read.
+        Path copy = workingDirectory().resolve("__JRock").resolve("includes")
+                .resolve("two-page-a4.pdf");
+        assertThat(copy).describedAs("the PDF's copy").exists();
+        assertThat(Files.readAllBytes(copy)).isEqualTo(Files.readAllBytes(pdf));
+        assertThat(logPane().text()).describedAs("the log pane's text")
+                .contains("Copied for the include: " + pdf + " -> ");
+        String gsLine = logLines().get(lineStartingWith(logLines(),
+                "Converting PDF with Ghostscript: "));
+        assertThat(gsLine).describedAs("the logged Ghostscript command line")
+                .contains(copy.toString())
+                .doesNotContain(pdf.toString());
+
         // 2. The user was told what Ghostscript is doing, page by page - which is what
         //    keeps -q off that command line: with it, gs says nothing at all, and a
         //    long conversion looks like a hung application.

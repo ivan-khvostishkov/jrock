@@ -1726,7 +1726,10 @@ Two different files of the same name both survive, the second as `IMG_4002-2.jpg
 file twice is not copied twice. A file already under `__JRock/includes/` is included where it is,
 and so is anything the conversions wrote: they write into that same folder themselves, each
 output named after the file it came from — so everything an
-include is made from is in one place, and in one flat list. A fetched URL is saved beside it, in `__JRock/urls/`. A copy that
+include is made from is in one place, and in one flat list. **A PDF is copied too, before it is
+converted**, and Ghostscript or xpdf reads the copy: they are programs of their own, and a path
+JRock can read — a network share such as `\\server\scans\letter.pdf`, a mapped drive, a cloud
+folder — is not always one they can open. The pages keep the PDF's name, as before. A fetched URL is saved beside it, in `__JRock/urls/`. A copy that
 fails is reported and the original included anyway — the setting is there to keep a file within
 reach, not to refuse the include. It matters most in the [browser](#jrock-web-in-the-browser) §05,
 where an uploaded file lands in CheerpJ's `/uploads` and is gone after a reload, taking the only

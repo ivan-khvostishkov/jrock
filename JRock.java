@@ -12726,6 +12726,9 @@ public class JRock {
     //   an MP4                         -> frame images, as many as Configure says,
     //                                     each followed by its sound (Configure)
     //
+    // A PDF is copied into __JRock/includes/ before it is converted, and converted from
+    // the copy, so Ghostscript and xpdf read a local file (see the "pdf" case below).
+    //
     // With "Include from processed copies in __JRock/includes/" on, a file included as itself is
     // copied into __JRock/includes/ first - an image downscaled to Images DPI on the way -
     // and included from the copy (see includeCopyOf). Off, it is included where it lies,
@@ -12756,14 +12759,22 @@ public class JRock {
             return;
         }
         switch (kind) {
-            case "pdf":
+            case "pdf": {
+                // Converted FROM A COPY under __JRock/includes/, not from where it lies:
+                // Ghostscript and xpdf are programs of their own, and a path JRock can
+                // read - a network share, a mapped drive, a cloud folder - is not always
+                // one they can open. The copy is a local file every one of them can, and
+                // it keeps the PDF's name, so the pages are named as they were. Processed
+                // copies are on here: a PDF is refused above when they are off.
+                Path pdf = includeCopyOf(file, act.log, false);
                 if (pdfIncludeMode.equals(PDF_AS_IMAGES)) {
-                    includePdf(act.frame, act.input, act.log, act.extend, file, act.namer());
+                    includePdf(act.frame, act.input, act.log, act.extend, pdf, act.namer());
                 } else {
-                    includePdfWithXpdf(act.frame, act.input, act.log, act.extend, file,
+                    includePdfWithXpdf(act.frame, act.input, act.log, act.extend, pdf,
                             pdfIncludeMode.equals(PDF_AS_HTML), act.refs);
                 }
                 return;
+            }
             case "rtf":
                 if (rtfIncludeMode.equals(RTF_AS_MARKDOWN)) {
                     includeRtfAsMarkdown(act.input, act.log, act.extend, file, act.namer());
