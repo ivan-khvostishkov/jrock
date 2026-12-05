@@ -44,6 +44,14 @@ jobs:
           sudo apt-get install -y --no-install-recommends ghostscript
           gs --version
 
+      # One test includes a HEIC photo, which JRock turns into a JPEG with ImageMagick.
+      # Ubuntu's ImageMagick reads HEIC through libheif, whose HEVC decoder is a plugin
+      # package of its own; the format list is printed so a missing decoder shows here.
+      - name: Install ImageMagick with a HEIC decoder
+        run: |
+          sudo apt-get install -y --no-install-recommends imagemagick libheif-plugin-libde265
+          convert -list format | grep -i heic
+
       # Two tests include a PDF as HTML and as text, which JRock does with xpdf's
       # pdftohtml and pdftotext. From xpdfreader.com, not apt: Ubuntu's pdftohtml is
       # poppler's, a different program with different options. xpdf's -v prints the

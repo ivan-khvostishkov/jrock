@@ -238,6 +238,7 @@ cleanly.
 | **[Ghostscript](https://ghostscript.com/releases/gsdnld.html)** | a PDF included as **page images** ([PDF conversion](#pdf-conversion-ghostscript) §14), **[merging PDFs](#merging-pdfs-ghostscript) §15**, **[merging duplex scans](#merging-duplex-scans-ghostscript) §15** | the PDF filter and both merges say so and stop; everything else works |
 | **[xpdf](https://www.xpdfreader.com/download.html)** (`pdftohtml`, `pdftotext`) | a PDF included **as HTML with its pictures**, or **as text** ([PDF as HTML or text](#pdf-as-html-or-text-xpdf) §14) | those two include modes say so; page images are unaffected |
 | **[ffmpeg](https://ffmpeg.org/download.html)** | an **MP4 video** included as frame images and sound ([Ctrl+I](#multimodal-includes-ctrli) §13) | the MP4 include says so; everything else works |
+| **[ImageMagick](https://imagemagick.org/script/download.php)** (`magick`, or `convert` from ImageMagick 6 outside Windows) | a **HEIC / HEIF photo** included as a JPEG ([Ctrl+I](#multimodal-includes-ctrli) §13) | the HEIC include says so; everything else works |
 | **`sqlite3`** | the **Thunderbird agent** only, which reads the mail and calendar index ([the Thunderbird agent](#a-fifth-agent-thunderbird-your-calendar-and-your-mail-jrockthunderbirdjava) §23) | that one agent says so |
 
 Everything else is in-process on the bare JDK: RTF, DOCX and XLSX in **and** out, image sizing,
@@ -1409,7 +1410,8 @@ it. That is the bargain: the words kept for ever, the bytes behind them for ten 
 ## Multimodal includes (Ctrl+I)
 
 Attach **text, image or audio** files to a prompt (and convert **PDFs**, **RTFs**, **DOCX** or
-**XLSX** documents into text or pictures, and **MP4** videos into pictures):
+**XLSX** documents into text or pictures, **MP4** videos into pictures, and **HEIC** photos into
+JPEGs):
 
 1. **Ctrl+I** opens a file picker. It's **multi-select**, so you can attach several files at
    once. It opens on **All supported files**, and the dropdown narrows that to one type at a
@@ -1444,6 +1446,14 @@ Attach **text, image or audio** files to a prompt (and convert **PDFs**, **RTFs*
      `@audio`, exactly as a picked mp3 or a [recording](#recording-from-the-microphone-ctrlspace)
      §30 is. The prompt then reads picture, sound, picture, sound. A video with no sound track
      gets its frames alone.
+   - **HEIC photos, as JPEG by ImageMagick** (heic, heif) — the format an iPhone takes its photos
+     in, which neither Java nor a model reads.
+     [ImageMagick](https://imagemagick.org/script/download.php) on your PATH (`magick`; outside
+     Windows ImageMagick 6's `convert` will do) turns the photo's primary image, the right way up,
+     into `<name>.heic.magick.jpg` under `__JRock/includes/`, which is included as `@img`,
+     downscaled to **Images DPI** like any copied picture. It is converted from its copy there,
+     as a PDF is. ImageMagick reads HEIC through libheif and its HEVC decoder; on Linux that is
+     the `libheif-plugin-libde265` package if `convert -list format` shows no `HEIC`.
 
    **Include from processed copies in __JRock/includes/** (Configure, **on** by default): each picked file
    is copied under `__JRock/includes/` first and included from the copy
@@ -1451,7 +1461,7 @@ Attach **text, image or audio** files to a prompt (and convert **PDFs**, **RTFs*
    read on is **downscaled as it is copied**, to the **Images DPI** Configure is set to, so the
    copy is not always byte for byte. The conversions keep their results in its subfolders too.
    Turned **off**, files are included where they lie, and a PDF as page images, an RTF as
-   Markdown, a DOCX, an XLSX or an MP4 — each of which has to write its result under `__JRock/includes/` — is
+   Markdown, a DOCX, an XLSX, an MP4 or a HEIC — each of which has to write its result under `__JRock/includes/` — is
    refused, with a line in the log and a dialog naming the setting to turn back on.
 
    **Include directory...** (prompt context menu) picks a folder instead and includes every
