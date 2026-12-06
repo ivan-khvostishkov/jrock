@@ -5422,7 +5422,7 @@ waiting for.*
   the same two items the log's menu has, on the **prompt's** selection, which is the one a
   correction is made in (see [**Markdown export**](#markdown-export-rtf-and-docx) §29),
   Load prompt from file..., Save prompt copy
-  as..., then Cut / Copy / Paste / *Insert document number* / **Select all** / Undo / Redo, and
+  as..., then Cut / Copy / Paste / *Insert document number* / *Insert ID* / **Select all** / Undo / Redo, and
   last of all **Lock (read-only, no keyboard)**.
 
   **Lock** is last because it is the one item here somebody goes *looking* for, and the end of a
@@ -5460,7 +5460,10 @@ waiting for.*
 
   *Insert document number* types a random 10-digit number, never starting with 0, at the caret —
   a fresh reference for an invoice, a ticket or a letter, which keeps all ten digits in a
-  spreadsheet cell or a numeric field. The edit items are there for a touch device, which has no
+  spreadsheet cell or a numeric field. *Insert ID* types eight hex digits that **start with a
+  letter**, e.g. `c3f2b8e1` — the first part of a random UUID v4, drawn again until it begins
+  with a–f — a name for a user, a computer or a disk label, where a name starting with a digit is
+  refused or read as a number. The edit items are there for a touch device, which has no
   keyboard to press Ctrl+A on: *Select all* followed by Backspace is how a prompt gets cleared
   with no keyboard at all, and dragging a selection from the top of a long prompt to the bottom
   of it on a phone is its own small ordeal.

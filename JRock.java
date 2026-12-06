@@ -5031,6 +5031,9 @@ public class JRock {
         // in where the caret is, in place of any selection, as Paste puts text there.
         addEditItem(promptMenu, "Insert document number", input,
                 () -> input.replaceSelection(documentNumber()));
+        // A fresh name for a thing rather than a paper: a user, a computer, a disk.
+        addEditItem(promptMenu, "Insert ID", input,
+                () -> input.replaceSelection(shortId()));
         // Select all, which is also how a touch device clears the prompt: select the lot,
         // then Backspace. There is no Ctrl+A to press, and dragging a selection from the
         // top of a long prompt to the bottom of it on a phone is its own small ordeal.
@@ -5332,6 +5335,19 @@ public class JRock {
     static String documentNumber() {
         return Long.toString(1_000_000_000L
                 + Math.floorMod(new java.security.SecureRandom().nextLong(), 9_000_000_000L));
+    }
+
+    // Eight lowercase hex digits that start with a letter, e.g. "c3f2b8e1": the first
+    // part of a random (v4) UUID, drawn again until it starts with a-f. A letter first
+    // because that is what a name has to begin with in most of the places this goes -
+    // a user name, a computer name, a disk label, an identifier in code - and a hex
+    // string that starts with a digit may be read as a number. About 1.6 billion of
+    // them; a UUID's randomness is SecureRandom's.
+    static String shortId() {
+        while (true) {
+            String id = java.util.UUID.randomUUID().toString().substring(0, 8);
+            if (id.charAt(0) >= 'a') return id;
+        }
     }
 
     // Adds a JMenuItem running the given action to a popup menu, and returns it for
