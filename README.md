@@ -1472,6 +1472,20 @@ JPEGs):
    reading order. `__JRock/` itself is never gone into, nor a link
    to a folder. A file of any other type is skipped, and the log says so for each. The log
    then gives the count of files included and skipped.
+
+   **Without the dialog: drop or paste.** A file dragged onto the window is included as Ctrl+I
+   includes it, and a folder as Include directory does. **Ctrl+V in the prompt** does the same
+   for files copied in Explorer or another file manager — they are included, not pasted as
+   their paths. **A picture on the clipboard and nothing else** — a screenshot, the Snipping
+   Tool, *Copy image* in a browser — is saved as `__JRock/includes/pasted-<date>-<time>.png`
+   and included as `@img` from there, downscaled to Images DPI like any picture:
+
+   ```
+   Pasted picture saved: __JRock/includes/pasted-20261208-143012.png (2560 x 1440)
+   ```
+
+   Text copied with a picture of itself beside it, as Word and browsers copy it, is pasted as
+   text. (The browser version's clipboard carries text alone.)
 2. Each file is hashed (SHA-256, shortened to 12 hex digits). The hash → path mapping is kept **in memory only**
    (not persisted); every start reads the paths back out of the log
    ([below](#includes-that-outlive-the-session)).
@@ -5477,7 +5491,8 @@ waiting for.*
   `"cat.png" "dog.png"` — is how a phone attaches more than one file at a time. A file copied
   in Explorer or another file manager (Ctrl+C on the file itself) pastes into that box as its
   full path, with Ctrl+V or the menu, in the open, save and folder dialogs alike, and
-  several files copied at once paste in that quoted form.
+  several files copied at once paste in that quoted form. (In the prompt the same paste **includes** the
+  files instead — see [Ctrl+I](#multimodal-includes-ctrli) §13.)
 - **The `__JRock/` label beside Configure** — the window's own menu, and the one that opens on a
   plain click or tap rather than a right-click, the label being there for nothing else. *What is
   in the JRock folder...* first, naming every file and subfolder JRock can keep there (see

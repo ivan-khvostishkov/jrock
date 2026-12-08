@@ -5026,7 +5026,12 @@ public class JRock {
                 () -> clipboardCut(input, log));
         javax.swing.JMenuItem copyItem  = addEditItem(promptMenu, "Copy",  input,
                 () -> clipboardCopy(input.getSelectedText(), log));
-        addEditItem(promptMenu, "Paste", input, () -> clipboardPaste(input, log));
+        // Through the prompt's own transfer handler, as Ctrl+V is, so files and pictures
+        // are included here too (see pasteIncludes); the browser has its own bridge.
+        addEditItem(promptMenu, "Paste", input, () -> {
+            if (isCheerpJ()) clipboardPaste(input, log);
+            else input.paste();
+        });
         // A fresh reference to give a document - an invoice, a ticket, a letter - typed
         // in where the caret is, in place of any selection, as Paste puts text there.
         addEditItem(promptMenu, "Insert document number", input,
@@ -5138,10 +5143,10 @@ public class JRock {
         // keyboard and the menu reach the same place.
         useBrowserClipboard(output, log, false);   // read-only: copy only
         useBrowserClipboard(input, log, true);
-        // And Ctrl+V in the prompt goes through JRock's paste, so that a file copied in
-        // Explorer pastes here as its path too (see pasteThroughJRock): the rule is the
-        // same everywhere there is something to paste into, or it is not a rule.
-        pasteThroughJRock(input, log);
+        // Ctrl+V in the prompt is NOT JRock's path paste (pasteThroughJRock), which the
+        // file dialogs' name boxes have: there a path is what is asked for, and here the
+        // file itself is - a copied file is included and a screenshot saved and included,
+        // by the prompt's transfer handler (see installFileDrop and pasteIncludes).
 
         // The window's own menu, which hangs from the __JRock/ status label beside
         // Configure: what the JRock folder holds, the duplex merge, then the backup pair;
@@ -12514,9 +12519,97 @@ public class JRock {
                                         java.util.function.BooleanSupplier extend) {
         java.util.function.Consumer<java.util.List<Path>> drop =
                 paths -> includeDropped(frame, input, log, extend.getAsBoolean(), paths);
-        frame.setTransferHandler(new FileDropHandler(null, drop));
-        input.setTransferHandler(new FileDropHandler(input.getTransferHandler(), drop));
-        output.setTransferHandler(new FileDropHandler(output.getTransferHandler(), drop));
+        frame.setTransferHandler(new FileDropHandler(null, drop, null));
+        input.setTransferHandler(new FileDropHandler(input.getTransferHandler(), drop,
+                t -> pasteIncludes(frame, input, log, extend.getAsBoolean(), t)));
+        output.setTransferHandler(new FileDropHandler(output.getTransferHandler(), drop, null));
+    }
+
+    // ---- Paste into the prompt: files and pictures ---------------------------
+    // Ctrl+V in the prompt with something on the clipboard that is not text:
+    //
+    //   files copied in a file manager  -> included as a drop includes them (a folder
+    //                                      as Include directory), not pasted as paths
+    //   a picture (a screenshot, "Copy  -> written to __JRock/includes/ as
+    //   image" in a browser)               pasted-<date>-<time>.png and included as an
+    //                                      @img, downscaled to Images DPI as any is
+    //
+    // TEXT WINS OVER A PICTURE. Word, a browser and most editors put a rendered picture
+    // of what was copied on the clipboard beside the text itself, and a paragraph pasted
+    // as a screenshot of itself is nobody's intention. A picture is taken when it is all
+    // there is - which is what a snipping tool, a screenshot key and Copy image leave.
+    //
+    // Returns whether it took the paste; false leaves it to the ordinary text paste.
+    // The browser's clipboard bridge carries text alone, so there this never fires.
+    private static boolean pasteIncludes(JFrame frame, JTextArea input, LogView log,
+                                         boolean extend, java.awt.datatransfer.Transferable t) {
+        if (t == null || !input.isEditable()) return false;
+        java.util.List<Path> paths = droppedPaths(t);
+        if (!paths.isEmpty()) {
+            includeDropped(frame, input, log, extend, paths);
+            return true;
+        }
+        java.awt.datatransfer.DataFlavor text = java.awt.datatransfer.DataFlavor.stringFlavor;
+        java.awt.datatransfer.DataFlavor image = java.awt.datatransfer.DataFlavor.imageFlavor;
+        if (t.isDataFlavorSupported(text) || !t.isDataFlavorSupported(image)) return false;
+        java.awt.image.BufferedImage picture;
+        try {
+            picture = asBufferedImage((java.awt.Image) t.getTransferData(image));
+        } catch (Exception | Error ex) {
+            log.gray("Could not read the picture on the clipboard: " + ex.getMessage());
+            return true;
+        }
+        // Written off the EDT - a screenshot of a large screen is a few megabytes of PNG -
+        // and included from the EDT once it is on disk, as a dropped file would be.
+        new Thread(() -> {
+            Path saved = savePastedImage(picture, log);
+            if (saved != null) {
+                SwingUtilities.invokeLater(() -> includeDropped(frame, input, log, extend,
+                        java.util.Collections.singletonList(saved)));
+            }
+        }, "jrock-paste-image").start();
+        return true;
+    }
+
+    // The clipboard's picture as a BufferedImage, which ImageIO can write. A platform
+    // may hand back another kind of Image, drawn here onto one with an alpha channel so a
+    // transparent picture stays transparent.
+    private static java.awt.image.BufferedImage asBufferedImage(java.awt.Image image) {
+        if (image instanceof java.awt.image.BufferedImage) {
+            return (java.awt.image.BufferedImage) image;
+        }
+        javax.swing.ImageIcon loaded = new javax.swing.ImageIcon(image);   // waits for it
+        java.awt.image.BufferedImage out = new java.awt.image.BufferedImage(
+                Math.max(1, loaded.getIconWidth()), Math.max(1, loaded.getIconHeight()),
+                java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        java.awt.Graphics2D g = out.createGraphics();
+        g.drawImage(loaded.getImage(), 0, 0, null);
+        g.dispose();
+        return out;
+    }
+
+    // Writes a pasted picture to __JRock/includes/pasted-<yyyyMMdd-HHmmss>.png ("-2" and
+    // on for a second paste in the same second), or says why not and returns null.
+    static Path savePastedImage(java.awt.image.BufferedImage picture, LogView log) {
+        Path dir = includesDir();
+        String stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
+        try {
+            Files.createDirectories(dir);
+            Path target = dir.resolve("pasted-" + stamp + ".png");
+            for (int n = 2; Files.exists(target); n++) {
+                target = dir.resolve("pasted-" + stamp + "-" + n + ".png");
+            }
+            if (!javax.imageio.ImageIO.write(picture, "png", target.toFile())) {
+                log.gray("Could not write the pasted picture: no PNG writer for it.");
+                return null;
+            }
+            log.gray("Pasted picture saved: " + pathFromWorkingDir(target) + " ("
+                    + picture.getWidth() + " x " + picture.getHeight() + ")");
+            return target;
+        } catch (IOException | RuntimeException ex) {
+            log.gray("Could not save the pasted picture into " + dir + ": " + ex.getMessage());
+            return null;
+        }
     }
 
     // Takes a drop of files, and hands everything else to the handler it wraps.
@@ -12526,11 +12619,16 @@ public class JRock {
 
         private final javax.swing.TransferHandler wrapped;   // null: nothing but drops
         private final java.util.function.Consumer<java.util.List<Path>> drop;
+        // A paste that is not text (see pasteIncludes): true when it was taken. Null
+        // where a paste of files or pictures means nothing - the log, the frame.
+        private final java.util.function.Predicate<java.awt.datatransfer.Transferable> paste;
 
         FileDropHandler(javax.swing.TransferHandler wrapped,
-                        java.util.function.Consumer<java.util.List<Path>> drop) {
+                        java.util.function.Consumer<java.util.List<Path>> drop,
+                        java.util.function.Predicate<java.awt.datatransfer.Transferable> paste) {
             this.wrapped = wrapped;
             this.drop = drop;
+            this.paste = paste;
         }
 
         private static java.awt.datatransfer.DataFlavor uriListFlavor() {
@@ -12557,6 +12655,11 @@ public class JRock {
                 }
                 return true;
             }
+            if (!support.isDrop() && paste != null && (offersFiles(support)
+                    || support.isDataFlavorSupported(
+                            java.awt.datatransfer.DataFlavor.imageFlavor))) {
+                return true;
+            }
             return wrapped != null && wrapped.canImport(support);
         }
 
@@ -12566,6 +12669,9 @@ public class JRock {
                 java.util.List<Path> paths = droppedPaths(support.getTransferable());
                 if (paths.isEmpty()) return false;
                 drop.accept(paths);
+                return true;
+            }
+            if (!support.isDrop() && paste != null && paste.test(support.getTransferable())) {
                 return true;
             }
             return wrapped != null && wrapped.importData(support);
@@ -12669,7 +12775,7 @@ public class JRock {
     }
 
     private static final String ALL_FILTER_LABEL =
-            "All supported files (images, text, audio, PDF, RTF, DOCX, XLSX, MP4)";
+            "All supported files (images, text, audio, PDF, RTF, DOCX, XLSX, MP4, HEIC)";
 
     // The PDF and RTF filters say how they read, as the Configure dialog has it, so the
     // chooser itself answers "what will this do with my PDF".
