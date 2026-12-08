@@ -451,6 +451,10 @@ public final class JRockWeather {
      */
     private static void copyable(javax.swing.JList<String> list) {
         javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
+        javax.swing.JMenuItem open = new javax.swing.JMenuItem("Open in browser");
+        open.addActionListener(e -> browse(addressOf(list.getSelectedValue())));
+        menu.add(open);
+        menu.addSeparator();
         javax.swing.JMenuItem copyUrl = new javax.swing.JMenuItem("Copy the address");
         javax.swing.JMenuItem copyRow = new javax.swing.JMenuItem("Copy the whole line");
         copyUrl.addActionListener(e -> toClipboard(addressOf(list.getSelectedValue())));
@@ -468,6 +472,16 @@ public final class JRockWeather {
             @Override public void mouseReleased(java.awt.event.MouseEvent e) {
                 mousePressed(e);
             }
+            // A double-click opens the row's address in the default browser: what the
+            // model asked open-meteo for, as JSON, without a copy and a paste between.
+            // Only on a row the click was really on - locationToIndex answers with the
+            // last row for a click in the empty space below the list.
+            @Override public void mouseClicked(java.awt.event.MouseEvent e) {
+                if (e.getClickCount() != 2 || !javax.swing.SwingUtilities.isLeftMouseButton(e)) return;
+                int row = list.locationToIndex(e.getPoint());
+                if (row < 0 || !list.getCellBounds(row, row).contains(e.getPoint())) return;
+                browse(addressOf(served.getElementAt(row)));
+            }
         });
         // Ctrl+C copies the address, that being the half of the row anybody reaches for.
         list.getInputMap(javax.swing.JComponent.WHEN_FOCUSED).put(
@@ -478,8 +492,17 @@ public final class JRockWeather {
                 toClipboard(addressOf(list.getSelectedValue()));
             }
         });
-        list.setToolTipText("The address this agent answered with. Ctrl+C copies it; "
-                + "right-click for the whole line.");
+        // Enter opens it, as a double-click does, for the keyboard.
+        list.getInputMap(javax.swing.JComponent.WHEN_FOCUSED).put(
+                javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ENTER, 0),
+                "open-address");
+        list.getActionMap().put("open-address", new javax.swing.AbstractAction() {
+            @Override public void actionPerformed(java.awt.event.ActionEvent e) {
+                browse(addressOf(list.getSelectedValue()));
+            }
+        });
+        list.setToolTipText("The address this agent answered with. Double-click or Enter "
+                + "opens it in your browser; Ctrl+C copies it; right-click for the whole line.");
     }
 
     /** The address half of a "location   ->   address" row, or the row if it has none. */
@@ -487,6 +510,32 @@ public final class JRockWeather {
         if (row == null) return null;
         int arrow = row.indexOf("->");
         return arrow < 0 ? row.trim() : row.substring(arrow + 2).trim();
+    }
+
+    // Opens an address in the default browser, off the EDT - a browser being started can
+    // take a moment, and the window should not freeze while it does. Only http(s): a row
+    // with no address in it ("(none)") opens nothing. java.awt.Desktop where it can
+    // browse; on a Linux desktop where it cannot, xdg-open, which is what it would use.
+    private static void browse(String address) {
+        if (address == null || !address.matches("(?i)https?://\\S+")) {
+            say("No address on that line to open.");
+            return;
+        }
+        say("Opening in your browser: " + address);
+        Thread t = new Thread(() -> {
+            try {
+                if (java.awt.Desktop.isDesktopSupported()
+                        && java.awt.Desktop.getDesktop().isSupported(java.awt.Desktop.Action.BROWSE)) {
+                    java.awt.Desktop.getDesktop().browse(new java.net.URI(address));
+                } else {
+                    new ProcessBuilder("xdg-open", address).start();
+                }
+            } catch (Exception ex) {
+                later(() -> say("Could not open " + address + ": " + ex.getMessage()));
+            }
+        }, "jrock-weather-browse");
+        t.setDaemon(true);
+        t.start();
     }
 
     private static void toClipboard(String text) {

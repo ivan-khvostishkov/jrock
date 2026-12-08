@@ -3189,6 +3189,10 @@ see what was really asked for, into `curl`, into a bug report when the weather c
 the whole line, the first being what goes into a browser and the second what goes into a report,
 where which location produced it is the question.
 
+**A double-click on a row opens its address in your default browser** — Enter does the same for
+the selected row, and so does *Open in browser* at the top of the right-click menu — so the JSON
+open-meteo.com sends back for that location is one click away, with no copy and paste between.
+
 ```mermaid
 sequenceDiagram
     participant P as JRockPushToTalk
