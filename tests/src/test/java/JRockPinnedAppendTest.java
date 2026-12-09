@@ -1,0 +1,167 @@
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.io.OutputStream;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import javax.swing.JButton;
+import javax.swing.JCheckBox;
+
+import org.assertj.swing.core.GenericTypeMatcher;
+import org.assertj.swing.edt.GuiActionRunner;
+import org.assertj.swing.edt.GuiQuery;
+import org.assertj.swing.finder.JOptionPaneFinder;
+import org.assertj.swing.fixture.JOptionPaneFixture;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import com.sun.net.httpserver.HttpServer;
+
+/**
+ * The pinned Append (Ctrl+Shift+E): pick how many earlier requests go along - the ones
+ * sent standalone too, which the plain Append leaves out - and every answer adds one.
+ * <p>
+ * Against an endpoint of this test's own on 127.0.0.1, as {@link JRockReplyPayloadTest}
+ * does, which keeps every request body it is sent: what goes out with each message is
+ * read off the wire, not off JRock's idea of it.
+ *
+ * @see JRockGuiFixture for how the application is started and stopped
+ */
+class JRockPinnedAppendTest extends JRockGuiFixture {
+
+    private static final long REPLY_TIMEOUT_SECONDS = 30;
+
+    private HttpServer server;
+    private final List<String> requests = new CopyOnWriteArrayList<>();
+    private final AtomicInteger answered = new AtomicInteger();
+
+    @BeforeEach
+    void startTheEndpoint() throws Exception {
+        server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        server.createContext("/v1/chat/completions", exchange -> {
+            requests.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            String text = "Answer-" + answered.incrementAndGet();
+            byte[] body = ("{\"id\":\"chatcmpl-pinned\",\"object\":\"chat.completion\","
+                    + "\"choices\":[{\"index\":0,\"finish_reason\":\"stop\",\"message\":"
+                    + "{\"role\":\"assistant\",\"content\":\"" + text + "\"}}],"
+                    + "\"usage\":{\"prompt_tokens\":5,\"completion_tokens\":2,\"total_tokens\":7}}")
+                    .getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, body.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(body);
+            }
+        });
+        server.start();
+        field("ENDPOINT").set(null, "http://" + server.getAddress().getHostString() + ":"
+                + server.getAddress().getPort() + "/v1/chat/completions");
+        field("apiKey").set(null, "fake-bedrock-key-not-a-real-credential");
+    }
+
+    @AfterEach
+    void stopTheEndpoint() {
+        if (server != null) {
+            server.stop(0);
+            server = null;
+        }
+    }
+
+    @Test
+    @DisplayName("pinned at 1, a standalone exchange goes along, and each answer adds one")
+    void pinsAppendAtTheLastRequestsAndCountsOn() throws Exception {
+        awaitReadyCount(1);
+        field("promptCacheOn").set(null, false);
+        JCheckBox append = checkBox("Append");
+        assertThat(selected(append)).describedAs("Append, as a fresh folder has it").isFalse();
+
+        // Two standalone exchanges: no Append, so no date in their headers.
+        sendAndAwait("Question-one", 1);
+        sendAndAwait("Question-two", 2);
+        assertThat(requests.get(1)).doesNotContain("Question-one");
+
+        // Pinned at the last one.
+        pressCtrlShift(java.awt.event.KeyEvent.VK_E);
+        JOptionPaneFixture ask = JOptionPaneFinder.findOptionPane()
+                .withTimeout(10_000).using(robot);
+        ask.spinner("appendPinnedCount").enterTextAndCommit("1");
+        ask.okButton().click();
+        awaitLogLine("Append pinned: the last 1 request", REPLY_TIMEOUT_SECONDS);
+        assertThat(selected(append)).describedAs("the box, pinned: not ticked").isFalse();
+        assertThat(icon(append)).describedAs("the box, pinned: the dash drawn on it").isTrue();
+
+        // The standalone Question-two goes along, Question-one does not.
+        sendAndAwait("Question-three", 3);
+        assertThat(requests.get(2)).contains("Question-two").contains("Answer-2")
+                .doesNotContain("Question-one");
+        assertThat(logPane().text()).contains("(Append pinned: 1 earlier request, 2 prior turns)");
+        assertThat(field("appendPinned").get(null)).isEqualTo(2);
+
+        // And the pin grows: two and three now, still not one.
+        sendAndAwait("Question-four", 4);
+        assertThat(requests.get(3)).contains("Question-two").contains("Question-three")
+                .contains("Answer-3").doesNotContain("Question-one");
+        assertThat(field("appendPinned").get(null)).isEqualTo(3);
+
+        // A click on the box leaves it: empty, and the next message stands alone.
+        clickOn(append);
+        awaitLogLine("Append pinned: off", REPLY_TIMEOUT_SECONDS);
+        assertThat(field("appendPinned").get(null)).isEqualTo(-1);
+        assertThat(selected(append)).isFalse();
+        assertThat(icon(append)).isFalse();
+        sendAndAwait("Question-five", 5);
+        assertThat(requests.get(4)).doesNotContain("Question-four").doesNotContain("Question-two");
+
+        // The plain Append, for contrast: the dated exchanges go, the standalone ones not.
+        clickOn(append);
+        assertThat(selected(append)).isTrue();
+        sendAndAwait("Question-six", 6);
+        assertThat(requests.get(5)).contains("Question-three").contains("Question-four")
+                .doesNotContain("Question-one").doesNotContain("Question-two")
+                .doesNotContain("Question-five");
+    }
+
+    private void sendAndAwait(String prompt, int answer) {
+        enterText(promptArea(), prompt);
+        press(window.button(new GenericTypeMatcher<JButton>(JButton.class) {
+            @Override
+            protected boolean isMatching(JButton button) {
+                return button.getText() != null && button.getText().startsWith("Send");
+            }
+        }));
+        awaitLogLine("Answer-" + answer, REPLY_TIMEOUT_SECONDS);
+        // The stats block is the last thing a send writes, and the Send button is back.
+        awaitLogLine("--- stats ---", REPLY_TIMEOUT_SECONDS);
+        robot.waitForIdle();
+        assertThat(requests).hasSize(answer);
+    }
+
+    private void clickOn(JCheckBox box) {
+        press(box);
+        robot.waitForIdle();
+    }
+
+    private static boolean selected(JCheckBox box) {
+        return GuiActionRunner.execute(new GuiQuery<Boolean>() {
+            @Override
+            protected Boolean executeInEDT() {
+                return box.isSelected();
+            }
+        });
+    }
+
+    private static boolean icon(JCheckBox box) {
+        return GuiActionRunner.execute(new GuiQuery<Boolean>() {
+            @Override
+            protected Boolean executeInEDT() {
+                return box.getIcon() != null;
+            }
+        });
+    }
+}

@@ -1409,6 +1409,27 @@ public class JRock {
     // checkbox's default.
     private static final String CONFIG_HISTORY = "history";
     private static volatile boolean historyOn = false;
+    // PINNED APPEND (Ctrl+Shift+E, or Shift+click on Append): the last N requests, each
+    // with its answers, go with the next message - EVERY answered one, the standalone
+    // ones too, which the plain Append leaves out - and each answer that comes back adds
+    // one, so the conversation grows from the point it was pinned at. -1 is off. The
+    // box shows a dash while it is on. Not kept in the config: it is a moment's choice
+    // about this log, and a click on the box ends it. Reset when the folder changes,
+    // the count being a count of THIS log's messages.
+    private static volatile int appendPinned = -1;
+    private static volatile Path appendPinnedDir;
+
+    // The last n requests of a dialog, each with its answers; none for 0 (pinned Append).
+    static java.util.List<String[]> pinnedHistory(java.util.List<String[]> dialog, int n) {
+        return n <= 0 ? new java.util.ArrayList<>() : limitHistory(dialog, n);
+    }
+
+    // How many requests a dialog holds - what a pin can reach back to at most.
+    static int requestCount(java.util.List<String[]> dialog) {
+        int n = 0;
+        for (String[] turn : dialog) if (ROLE_HUMAN.equals(turn[0])) n++;
+        return n;
+    }
 
     // How the include dialog, Include directory and the automations take the file types
     // that have more than one reading, so the dialog offers each type exactly once (see
@@ -3041,9 +3062,18 @@ public class JRock {
         // not with the 3 twice, and the failed try does not use up a request of the
         // Append limit either.
         java.util.List<String[]> dialogHistory() {
+            return dialogHistory(false);
+        }
+
+        // everything=true: every answered message, the ones sent STANDALONE too - those
+        // carry no date in their header, which is what leaves them out of the plain
+        // Append above (see the pinned Append, appendPinned).
+        java.util.List<String[]> dialogHistory(boolean everything) {
             java.util.List<String[]> out = new ArrayList<>();
             for (Entry e : entries) {
-                if (e.dialog && hasTimestamp(e.headerSuffix)) out.add(new String[] { e.role, e.text });
+                if (e.dialog && (everything || hasTimestamp(e.headerSuffix))) {
+                    out.add(new String[] { e.role, e.text });
+                }
             }
             java.util.List<String[]> answered = new ArrayList<>(out.size());
             for (int i = 0; i < out.size(); i++) {
@@ -3551,7 +3581,12 @@ public class JRock {
         Ui shown = ui;
         if (shown != null) {
             shown.clock.setSelected(clockOn);
-            shown.extend.setSelected(historyOn);
+            if (appendPinned >= 0 && !workingDir.equals(appendPinnedDir)) {
+                appendPinned = -1;   // another folder's log: the count meant that one's
+                shown.extend.setIcon(null);
+                shown.extend.setToolTipText(APPEND_TIP);
+            }
+            shown.extend.setSelected(historyOn && appendPinned < 0);
         }
 
         // The session report begins here; the working directory is its first line.
@@ -4003,10 +4038,20 @@ public class JRock {
         // name like "History" made sound otherwise. Kept per folder, as history$ in the
         // config, the name it had before.
         javax.swing.JCheckBox extendMode = new javax.swing.JCheckBox("Append", historyOn);
-        extendMode.setToolTipText(
-                "Send the whole prior dialog with each message, so the model follows the "
-                + "conversation (Ctrl+E)");
+        extendMode.setToolTipText(APPEND_TIP);
         extendMode.addActionListener(e -> {
+            // Shift+click: pin it, asking how far back (see appendPinned). The click has
+            // already flipped the box; it is put back as it was until the answer is in.
+            if ((e.getModifiers() & ActionEvent.SHIFT_MASK) != 0) {
+                extendMode.setSelected(appendPinned < 0 && historyOn);
+                pinAppend(frame, log);
+                return;
+            }
+            // A click on the dash leaves the pinned Append, to the empty box.
+            if (appendPinned >= 0) {
+                unpinAppend(log);
+                return;
+            }
             historyOn = extendMode.isSelected();
             saveConfigQuietly();
         });
@@ -4142,10 +4187,12 @@ public class JRock {
             sendGate.accept(false);
             // In "extend" mode, capture the prior dialog turns BEFORE adding the new
             // prompt, so the request is [history...] + [new prompt].
-            boolean extend = extendMode.isSelected();
+            final int pinned = appendPinned;
+            boolean extend = pinned >= 0 || extendMode.isSelected();
             boolean clock = clockMode.isSelected();
-            java.util.List<String[]> history = extend
-                    ? limitHistory(log.dialogHistory(), historyLimit)
+            java.util.List<String[]> history = pinned >= 0
+                    ? pinnedHistory(log.dialogHistory(true), pinned)
+                    : extend ? limitHistory(log.dialogHistory(), historyLimit)
                     : java.util.Collections.emptyList();
             log.human(prompt, extend);
             log.gray("");                        // closes the input message block
@@ -4203,6 +4250,7 @@ public class JRock {
                 log.gray("");
                 log.assistant(cached, extend);
                 log.gray("");
+                countPinnedAnswer(pinned);
                 sendGate.accept(true);
                 sendFinished(null);
                 return;
@@ -4232,7 +4280,10 @@ public class JRock {
             // the event wants to know: it is set per folder, changed in Configure, and
             // the cost line further down is only meaningful next to it.
             String calling = "Calling [" + MODEL_ID + "] at " + pathOf(endpoint());
-            log.gray(extend
+            log.gray(pinned >= 0
+                    ? calling + " (Append pinned: " + pinned + " earlier request"
+                      + (pinned == 1 ? "" : "s") + ", " + history.size() + " prior turns) ..."
+                    : extend
                     ? calling + " (extend: " + history.size() + " prior turns"
                       + (historyLimit > 0 ? ", Append limit " + historyLimit : "") + ") ..."
                     : calling + " ...");
@@ -4279,6 +4330,7 @@ public class JRock {
                             log.gray("");        // closes the "Calling ..." block
                             log.assistant(result[1], extend);
                             log.gray("");        // closes the reply block
+                            countPinnedAnswer(pinned);
                         } else {
                             // Failures are NOT dialog: log in gray so they don't
                             // pollute the transcript or "Dialog only" view. The reason
@@ -4578,6 +4630,14 @@ public class JRock {
                 KeyStroke.getKeyStroke(KeyEvent.VK_E, InputEvent.CTRL_DOWN_MASK), "jrock-toggle-extend");
         frame.getRootPane().getActionMap().put("jrock-toggle-extend", new AbstractAction() {
             @Override public void actionPerformed(ActionEvent e) { extendMode.doClick(); }
+        });
+        // Ctrl+Shift+E pins it: asks how many earlier messages go along, and counts on.
+        frame.getRootPane().getInputMap(javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW).put(
+                KeyStroke.getKeyStroke(KeyEvent.VK_E,
+                        InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK),
+                "jrock-pin-extend");
+        frame.getRootPane().getActionMap().put("jrock-pin-extend", new AbstractAction() {
+            @Override public void actionPerformed(ActionEvent e) { pinAppend(frame, log); }
         });
 
         // Ctrl+P opens the system print dialog for the log pane. JTextComponent.print()
@@ -6901,6 +6961,101 @@ public class JRock {
         return null;
     }
 
+    private static final String APPEND_TIP = "Send the whole prior dialog with each message, "
+            + "so the model follows the conversation (Ctrl+E). Shift+click or Ctrl+Shift+E: "
+            + "pick how many earlier messages go, standalone ones too, counting on from there";
+
+    // Asks how many earlier requests go along, and pins Append there (see appendPinned).
+    // Cancel changes nothing. EDT.
+    private static void pinAppend(JFrame frame, LogView log) {
+        Ui live = ui;
+        if (live == null) return;
+        int available = requestCount(log.dialogHistory(true));
+        int start = appendPinned >= 0 ? Math.min(appendPinned, available)
+                : Math.min(1, available);
+        javax.swing.JSpinner count = new javax.swing.JSpinner(
+                new javax.swing.SpinnerNumberModel(start, 0, available, 1));
+        count.setName("appendPinnedCount");
+        javax.swing.JPanel ask = new javax.swing.JPanel(new BorderLayout(0, 8));
+        ask.add(new javax.swing.JLabel("<html>How many of the earlier messages, each with "
+                + "its answer, go with the next one?<br>This log has " + available
+                + " answered - the ones sent without Append count too.<br><br>Every answer "
+                + "from now on adds one more, until you click Append.</html>"),
+                BorderLayout.NORTH);
+        ask.add(count, BorderLayout.CENTER);
+        int answer = javax.swing.JOptionPane.showConfirmDialog(frame, ask,
+                "Append the last ...", javax.swing.JOptionPane.OK_CANCEL_OPTION,
+                javax.swing.JOptionPane.QUESTION_MESSAGE);
+        if (answer != javax.swing.JOptionPane.OK_OPTION) return;
+        try {
+            count.commitEdit();   // a number typed and not yet arrowed
+        } catch (java.text.ParseException typo) {
+            // the last valid value stands
+        }
+        int n = ((Number) count.getValue()).intValue();
+        appendPinned = n;
+        appendPinnedDir = workingDir;
+        historyOn = false;   // the box is the dash, not the tick
+        saveConfigQuietly();
+        live.extend.setSelected(false);
+        live.extend.setIcon(dashIcon());
+        live.extend.setToolTipText(pinnedTip(n));
+        log.gray("Append pinned: the last " + n + " request" + (n == 1 ? "" : "s")
+                + " with their answers, standalone ones too, go with the next message, and "
+                + "each answer adds one. Click Append to leave it.");
+        log.gray("");
+    }
+
+    // Leaves the pinned Append, to the empty box. EDT.
+    private static void unpinAppend(LogView log) {
+        appendPinned = -1;
+        historyOn = false;
+        saveConfigQuietly();
+        Ui live = ui;
+        if (live != null) {
+            live.extend.setSelected(false);
+            live.extend.setIcon(null);
+            live.extend.setToolTipText(APPEND_TIP);
+        }
+        log.gray("Append pinned: off - each message stands alone again.");
+        log.gray("");
+    }
+
+    // One more request in a pinned Append, after an answer came back to a send made
+    // with it at `pinned`. A pin changed or left while the answer was on its way is the
+    // newer choice, and stands. EDT.
+    private static void countPinnedAnswer(int pinned) {
+        if (pinned < 0 || appendPinned != pinned) return;
+        appendPinned = pinned + 1;
+        Ui live = ui;
+        if (live != null) live.extend.setToolTipText(pinnedTip(appendPinned));
+    }
+
+    private static String pinnedTip(int n) {
+        return "Append pinned: the last " + n + " request" + (n == 1 ? "" : "s")
+                + " go with the next message, standalone ones too, and each answer adds "
+                + "one. Click to leave it; Shift+click or Ctrl+Shift+E to change the number.";
+    }
+
+    // The checkbox with a dash over its box: the third state, as Dialog only draws
+    // Monolog only. Null where the look and feel has no checkbox icon to draw over.
+    private static javax.swing.Icon dashIcon() {
+        final javax.swing.Icon box = javax.swing.UIManager.getIcon("CheckBox.icon");
+        if (box == null) return null;
+        return new javax.swing.Icon() {
+            @Override public void paintIcon(java.awt.Component c, java.awt.Graphics g,
+                                            int x, int y) {
+                box.paintIcon(c, g, x, y);
+                int w = box.getIconWidth(), h = box.getIconHeight();
+                g.setColor(c.getForeground());
+                int t = Math.max(2, h / 6);
+                g.fillRect(x + w / 4, y + (h - t) / 2, w - 2 * (w / 4), t);
+            }
+            @Override public int getIconWidth()  { return box.getIconWidth(); }
+            @Override public int getIconHeight() { return box.getIconHeight(); }
+        };
+    }
+
     // Ticks or unticks Append, as clicking the box does: the folder's setting changes and
     // is saved, and automationEnd does NOT put it back. An automation that sends one
     // document at a time wants each to stand alone - the earlier ones appended would be
@@ -6911,6 +7066,9 @@ public class JRock {
         if (problem != null) return problem;
         Ui live = ui;
         onEdt(() -> {
+            appendPinned = -1;   // and out of the pinned Append, if it was in it
+            live.extend.setIcon(null);
+            live.extend.setToolTipText(APPEND_TIP);
             historyOn = on;
             live.extend.setSelected(on);
             saveConfigQuietly();
@@ -9483,6 +9641,7 @@ public class JRock {
         keys.add(new String[] {"Ctrl+P", "Print log (or the selected text) / save as PDF"});
         keys.add(new String[] {"Ctrl+D", "Dialog only, Monolog only, everything"});
         keys.add(new String[] {"Ctrl+E", "Toggle Append (send the prior dialog too)"});
+        keys.add(new String[] {"Ctrl+Shift+E", "Append the last N messages, standalone ones too, counting on"});
         keys.add(new String[] {"Ctrl+M", "Window size and position (Configure, Window tab)"});
         keys.add(new String[] {"Ctrl+,", "Configure"});
         keys.add(new String[] {"F1", "This Help window"});

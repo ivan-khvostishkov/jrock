@@ -806,6 +806,24 @@ bill, and a guess is not one.
   it to ask a **side question**, and the question and its answer stay out of the conversation:
   tick it again and the dialog goes on as if they had never been asked. The headers are kept in
   `jrock-log.txt`, so this holds after a restart too.
+
+  **Append the last N, standalone ones too: Ctrl+Shift+E, or Shift+click on Append.** For the
+  question you sent standalone and now want to follow up — without clearing the log or sending
+  it again with Append on. A dialog asks how many of the earlier messages, each with its answer,
+  go with the next one (1 by default: the last exchange), and **every answered message
+  counts**, dated or not. The box then shows a **dash** — not ticked, not empty — and the count
+  **grows by one with every answer that comes back**, so the conversation goes on from the point
+  you pinned it at and nothing before it:
+
+  ```
+  Append pinned: the last 1 request with their answers, standalone ones too, go with the next message, and each answer adds one. Click Append to leave it.
+  Calling [xai.grok-4.3] at /v1/chat/completions (Append pinned: 1 earlier request, 2 prior turns) ...
+  ```
+
+  **A click on the box, or Ctrl+E, leaves it**, to the empty box; Shift+click or Ctrl+Shift+E
+  again changes the number. It is not kept in the config — it is a choice about this log, and
+  it ends when another folder is opened — and the Append limit does not cut it short: the
+  number you picked is the number that goes.
 - **Enter** — the checkbox beside the Send button, **off when JRock starts and never
   remembered**: when it is on, plain Enter sends as well as Ctrl+Enter. It earns its place
   twice over. Ticked, it is the fast way to talk; unticked, it answers in the one place you are
@@ -5673,6 +5691,7 @@ second variant** of its plain twin. The same list is in the window itself, behin
 | Ctrl+P | Print log (or the selected text) / save as PDF |
 | Ctrl+D | Dialog only, then Monolog only, then everything again |
 | Ctrl+E | Toggle Append (send the prior dialog too) |
+| Ctrl+Shift+E | **Append the last N messages**, standalone ones too — asks how many; the box shows a dash and each answer adds one, until Append is clicked |
 | Ctrl+M | Open Configure on its **Window** tab (size and on-screen position) |
 | Ctrl+, | Configure |
 | F1 | Help |
