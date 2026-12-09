@@ -867,8 +867,11 @@ bill, and a guess is not one.
   went to the model was taken at the moment you pressed Send, so nothing you type afterwards can
   reach it. Write the next question while this one is being answered.
 
-- **Stop...**, when an answer is taking too long or you have changed your mind. While a
-  request is in flight the Send button reads **Stop...**, and pressing it asks first - the
+- **Stop**, when an answer is taking too long or you have changed your mind. While a
+  request is in flight the Send button reads **Stop.** and **counts the wait in dots**, one a
+  second — `Stop.`, `Stop..`, up to ten, then `Stop.` again — so a glance says how long the
+  model has been at it. The button keeps one size whatever it says, and the word stays where it
+  is while the dots grow to its right. Pressing it asks first - the
   press that abandons an answer is the same press that asked for it, and a thumb on a phone finds
   it twice. Say yes and the waiting ends, the button comes back, and the log says what happened:
 
