@@ -96,6 +96,24 @@ class JRockFetchUrlTest extends JRockGuiFixture {
         server.createContext("/docs/report.pdf", exchange ->
                 respond(exchange, "application/pdf",
                         "%PDF-1.4 not includable".getBytes(StandardCharsets.US_ASCII)));
+        // For IPv4 only / IPv6 only, which JRock fetches over a socket of its own rather
+        // than through java.net.http: a redirect it has to follow itself, to a page sent in
+        // chunks (a length of 0 makes this server send Transfer-Encoding: chunked).
+        server.createContext("/moved", exchange -> {
+            exchange.getResponseHeaders().set("Location", "/chunked/article");
+            exchange.sendResponseHeaders(302, -1);
+            exchange.close();
+        });
+        server.createContext("/chunked/article", exchange -> {
+            exchange.getResponseHeaders().set("Content-Type", "text/html; charset=ISO-8859-1");
+            exchange.sendResponseHeaders(200, 0);
+            byte[] body = PAGE.getBytes(StandardCharsets.ISO_8859_1);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(body, 0, 20);   // two writes, so two chunks at the least
+                out.flush();
+                out.write(body, 20, body.length - 20);
+            }
+        });
         server.start();
         base = "http://" + server.getAddress().getHostString() + ":"
                 + server.getAddress().getPort();
@@ -242,6 +260,78 @@ class JRockFetchUrlTest extends JRockGuiFixture {
     }
 
     @Test
+    @DisplayName("IPv4 only connects to an IPv4 address, follows a redirect, reads a chunked page, and says so")
+    void fetchesOverIpv4Only() throws Exception {
+        awaitReadyCount(1);
+
+        String url = base + "/moved";
+        fetchUrl(url, "ipv4");
+        awaitLogLine("new @txt token(s) for _'" + url + "'_", FETCH_TIMEOUT_SECONDS);
+
+        Path saved = urlsDirectory().resolve("article.html");
+        assertThat(new String(Files.readAllBytes(saved), StandardCharsets.UTF_8))
+                .describedAs("the page, put together from its chunks and saved as UTF-8")
+                .isEqualTo(PAGE);
+        assertThat(logPane().text()).describedAs("the log pane's text")
+                .contains("Fetching URL: _'" + url + "'_ over IPv4 only")
+                .contains("Redirected to: _'" + base + "/chunked/article'_")
+                .contains("Connected to " + server.getAddress().getAddress().getHostAddress()
+                        + " port " + server.getAddress().getPort() + " (IPv4).");
+    }
+
+    @Test
+    @DisplayName("IPv6 only refuses an IPv4 address by name, and inserts nothing")
+    void ipv6OnlyRefusesAnIpv4Address() throws Exception {
+        awaitReadyCount(1);
+
+        String promptBefore = promptArea().text();
+        String url = base + "/a/article";
+        fetchUrl(url, "ipv6");
+
+        awaitLogLine("is an IPv4 address", FETCH_TIMEOUT_SECONDS);
+        JOptionPaneFixture refusal =
+                JOptionPaneFinder.findOptionPane().withTimeout(DIALOG_TIMEOUT_MS).using(robot);
+        refusal.requireTitle("Could not fetch the URL");
+        assertThat(refusal.target().getMessage().toString())
+                .describedAs("the refusal dialog's message")
+                .contains(server.getAddress().getAddress().getHostAddress()
+                        + " is an IPv4 address, and IPv6 only was asked for.");
+        press(refusal.okButton());
+
+        assertThat(urlsDirectory()).describedAs("__JRock/urls/").doesNotExist();
+        assertThat(promptArea().text()).describedAs("the prompt").isEqualTo(promptBefore);
+        assertThat(logPane().text()).describedAs("the log pane's text")
+                .contains("Fetching URL: _'" + url + "'_ over IPv6 only");
+    }
+
+    @Test
+    @DisplayName("IPv6 only fetches from ::1, where this machine has IPv6")
+    void fetchesOverIpv6Only() throws Exception {
+        HttpServer v6;
+        try {
+            v6 = HttpServer.create(new InetSocketAddress(InetAddress.getByName("::1"), 0), 0);
+        } catch (IOException noIpv6) {
+            org.junit.jupiter.api.Assumptions.abort("no IPv6 loopback here: " + noIpv6);
+            return;
+        }
+        v6.createContext("/notes.json", exchange ->
+                respond(exchange, "application/json", JSON.getBytes(StandardCharsets.UTF_8)));
+        v6.start();
+        try {
+            awaitReadyCount(1);
+            String url = "http://[::1]:" + v6.getAddress().getPort() + "/notes.json";
+            fetchUrl(url, "ipv6");
+            awaitLogLine("new @txt token(s) for _'" + url + "'_", FETCH_TIMEOUT_SECONDS);
+            assertThat(logPane().text()).describedAs("the log pane's text")
+                    .contains("over IPv6 only")
+                    .contains("Connected to [0:0:0:0:0:0:0:1] port "
+                            + v6.getAddress().getPort() + " (IPv6).");
+        } finally {
+            v6.stop(0);
+        }
+    }
+
+    @Test
     @DisplayName("the dialog opens with the URL field focused, ready to type or paste into")
     void opensWithTheFieldFocused() throws Exception {
         awaitReadyCount(1);
@@ -315,11 +405,21 @@ class JRockFetchUrlTest extends JRockGuiFixture {
      * {@link #enterText} for why the address is set rather than typed.
      */
     private void fetchUrl(String url) {
+        fetchUrl(url, "ipAny");
+    }
+
+    /**
+     * As {@link #fetchUrl(String)}, over the protocol the named radio button chooses:
+     * {@code ipAny}, {@code ipv4} or {@code ipv6}. Always chosen, never left as found,
+     * because the dialog opens with the last choice made.
+     */
+    private void fetchUrl(String url, String protocol) {
         chooseInThePromptMenu("Fetch URL...");
         JOptionPaneFixture dialog =
                 JOptionPaneFinder.findOptionPane().withTimeout(DIALOG_TIMEOUT_MS).using(robot);
         dialog.requireTitle("Fetch URL");
         enterText(dialog.textBox(), url);
+        press(dialog.radioButton(protocol).target());
         press(dialog.okButton());
     }
 

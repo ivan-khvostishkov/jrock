@@ -724,10 +724,13 @@ provides the transport instead. Any host page can serve JRock by providing two f
   and attach the header in JRock's place. Everything is in the working folder's files on every
   platform, so each setting has one home, a missing key is always reported in the one place you
   would fix it, and nothing a page does can make a setting arrive by a second way you cannot see.
-- **`fetchUrl(url, options)`** resolving to `{ status, contentType, url, bytes }` — an arbitrary
+- **`fetchUrl(url, options)`** resolving to `{ status, contentType, url, bytes, via? }` — an arbitrary
   address, for which a body of *text* would not do: Fetch URL decides between a page and a
   picture by the response's own `Content-Type`, and an image has to arrive as bytes
-  (`Uint8Array`) to be saved at all. No credentials are attached to these.
+  (`Uint8Array`) to be saved at all. No credentials are attached to these. `options.ipFamily`
+  is the dialog's **Fetch over** choice (`"any"`, `"ipv4"` or `"ipv6"`); a client that can honour
+  it returns `via`, the address it connected to (`"[2606:4700::1] port 443 (IPv6)"`), and one
+  that cannot — the stock one, built on the browser's `fetch()` — leaves it out.
 
 `jrock-web/index.html` is the reference implementation of both.
 
@@ -1784,6 +1787,16 @@ Details:
   anything else keeps the scheme it was given, and one that is not `http` or `https` is
   refused by name. Redirects are followed (but not an `https` → `http` downgrade), and the
   address the bytes really came from is logged when it differs.
+- **Fetch over: IPv4 or IPv6 / IPv4 only / IPv6 only.** Three radio buttons under the URL say
+  which internet protocol to use. *IPv4 or IPv6* is the default and leaves it to the system, as
+  every other request does. *IPv4 only* and *IPv6 only* connect only to an address of that family —
+  `java.net.http` has no setting for it, so JRock makes that request itself, HTTP/1.1 over a socket
+  opened to the chosen address (TLS checked against the host name, as any `https` client does;
+  redirects followed the same way; no proxy, since a proxy would choose the protocol instead). The
+  log says it outright — `Fetching URL: … over IPv6 only`, then `Connected to [2606:…] port 443
+  (IPv6).` — and a host with no address of that family is refused by name: `example.org has no
+  IPv6 address - it resolves only to 93.184.215.14.` The choice is kept for the next fetch
+  until JRock is closed.
 - **JRock names itself** in the `User-Agent`, as `JRock/<version>
   (+https://github.com/ivan-khvostishkov/jrock)` — a client that says whose it is, which bot
   filters such as Akamai's (in front of `helpx.adobe.com`, among others) let through.
@@ -1795,7 +1808,11 @@ Details:
   finally landed on and the bytes themselves, which is everything the rules above need. The one
   difference is the browser's, not JRock's: a page it fetches must allow cross-origin reads
   (**CORS**), and most sites do not. A site that refuses is named as such, and the dialog says so
-  before you try.
+  before you try. The other is **Fetch over**: a browser picks IPv4 or IPv6 itself and its
+  `fetch()` has no option to be told, so the choice is handed to the page's client as
+  `ipFamily`, and when that client cannot honour it (the stock one cannot) the log says so in
+  as many words rather than letting you think it was. A client of your own that dials through a
+  proxy can honour it, and reports the address it used.
 
 ### Includes that outlive the session
 

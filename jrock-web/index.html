@@ -773,7 +773,7 @@
       //
       // Replace either method to change how requests are made - a different HTTP
       // stack, extra headers, a proxy - as long as `fetch` resolves to
-      // { status, body } and `fetchUrl` to { status, contentType, url, bytes }. That
+      // { status, body } and `fetchUrl` to { status, contentType, url, bytes, via? }. That
       // is all JRock needs. What a page cannot do is configure JRock: the key and the
       // region are JRock's own on every runtime, desktop and browser alike, kept in the
       // files named above - so a key never sits in a page's source, and there is one
@@ -801,8 +801,16 @@
         // A page can only read an address that allows cross-origin requests, so a site
         // that sends no CORS headers will refuse this - the browser's rule, not
         // JRock's, and the reason is passed on as it stands.
+        //
+        // options.ipFamily is "any", "ipv4" or "ipv6" (JRock's "Fetch over" choice). It
+        // is taken out before fetch() sees it: a browser picks IPv4 or IPv6 itself and
+        // has no option to be told, so this client returns no `via` and JRock's log says
+        // the choice could not be honoured. A client that CAN choose returns
+        // via: "<address> port <n> (IPv4|IPv6)" beside the rest.
         fetchUrl: async function (url, options) {
-          var resp = await window.fetch(url, options);
+          var opts = Object.assign({}, options);
+          delete opts.ipFamily;
+          var resp = await window.fetch(url, opts);
           return {
             status: resp.status,
             contentType: resp.headers.get("content-type") || "",
@@ -1225,10 +1233,17 @@
       // Fetch URL (Ctrl+U): any address, no credentials, the answer as bytes. Same
       // client as the Bedrock one, one method along (myBrowserHttp.fetchUrl).
       //
-      // The reply is "<status>\n<content-type>\n<final url>\n<base64 body>", or
+      // The reply is "<status>\n<content-type>\n<final url>\n<via>\n<base64 body>", or
       // "0\n<reason>" if it never completed. Base64 because the bridge hands Java a
       // string, and a PNG put through one is no longer a PNG.
-      async function Java_JRock_browserHttpFetch(lib, url, timeoutSeconds) {
+      //
+      // family is the Fetch URL dialog's "Fetch over" choice: "any", "ipv4" or "ipv6".
+      // It goes to the client as the option ipFamily. A browser's fetch() has no such
+      // setting, so the stock client below cannot honour it and returns no `via`, which
+      // JRock then says in its log. A client that can - one going through a proxy of
+      // your own that dials the address family it is told - returns `via`, the address
+      // it connected to ("[2606:4700::1] port 443 (IPv6)"), and JRock logs that instead.
+      async function Java_JRock_browserHttpFetch(lib, url, timeoutSeconds, family) {
         var http = window.myBrowserHttp;
         if (!http || typeof http.fetchUrl !== "function") {
           return "0\nThis page provides no window.myBrowserHttp.fetchUrl to fetch the "
@@ -1246,16 +1261,19 @@
             cache: "no-store",
             credentials: "omit",              // somebody else's site: no cookies, no key
             redirect: "follow",
-            signal: controller.signal
+            signal: controller.signal,
+            ipFamily: family || "any"         // see above: a hint the stock client cannot take
           });
           var status = (reply && typeof reply.status === "number") ? reply.status : 0;
           if (!status) {
             return "0\nThe page's HTTP client returned no status for " + url + ".";
           }
           var bytes = reply.bytes || new Uint8Array(0);
-          log("GET " + url + " -> " + status + " (" + bytes.length + " bytes)");
+          var via = String(reply.via || "").replace(/[\r\n]+/g, " ");
+          log("GET " + url + " (" + (family || "any") + ") -> " + status + " ("
+              + bytes.length + " bytes)" + (via ? " via " + via : ""));
           return status + "\n" + (reply.contentType || "") + "\n" + (reply.url || url)
-               + "\n" + base64OfBytes(bytes);
+               + "\n" + via + "\n" + base64OfBytes(bytes);
         } catch (e) {
           var why;
           if (e && e.name === "AbortError") {

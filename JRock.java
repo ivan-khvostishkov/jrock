@@ -6978,7 +6978,7 @@ public class JRock {
         int before = promptTokenCount(live);
         automationUrlRefusal = null;
         try {
-            fetchUrl(live.frame, live.input, live.log, false, url.trim());
+            fetchUrl(live.frame, live.input, live.log, false, url.trim(), IP_ANY);
         } catch (RuntimeException ex) {
             return "fetching " + url + " failed: " + ex;
         } finally {
@@ -14926,6 +14926,13 @@ public class JRock {
                 ? " In the browser the page fetches it, so the address has to allow "
                   + "cross-origin reads (CORS); plenty of sites do not."
                 : "";
+        // And the browser picks IPv4 or IPv6 itself: fetch() has no setting for it, so
+        // IPv4 only or IPv6 only is handed to the page's client, which may not be able to
+        // honour it. Said here, and again in the log for the fetch it concerned.
+        String ipNote = isCheerpJ()
+                ? " IPv4 only and IPv6 only are passed to the page's client; a browser's "
+                  + "own fetch() cannot be told which to use, and picks one itself."
+                : "";
         // 120px of it goes to the option pane's own borders, the icon gap and the frame -
         // measured, not guessed: on a 360px screen a 280px wrap still gave a 398px dialog,
         // while 240px gives 346x232, which fits with room to spare.
@@ -14936,7 +14943,7 @@ public class JRock {
                 + "A web page comes in as text (@txt), a picture as a picture (@img) - "
                 + "whichever the address itself answers with. HTML, plain text, JSON, "
                 + "XML, PNG, JPEG, GIF and WEBP are accepted, and the file is saved under "
-                + "__JRock/urls/." + cors
+                + "__JRock/urls/." + cors + ipNote
                 + "</body></html>");
         addTextSlack(what, wrapAt);
 
@@ -14945,7 +14952,38 @@ public class JRock {
         javax.swing.JPanel row = new javax.swing.JPanel(new BorderLayout(6, 0));
         row.add(new javax.swing.JLabel("URL:"), BorderLayout.WEST);
         row.add(isCheerpJ() ? pasteRow(urlF, "address") : urlF, BorderLayout.CENTER);
-        panel.add(row, BorderLayout.SOUTH);
+
+        // Which internet protocol to fetch over, said outright rather than left to the
+        // system: a site that answers differently over IPv4 and IPv6, or a network where
+        // one of them is broken, is exactly when it matters which one was used. The
+        // default is the system's own choice, as for every other request; the last
+        // choice is kept for the next fetch.
+        javax.swing.JRadioButton ipAny = new javax.swing.JRadioButton("IPv4 or IPv6");
+        javax.swing.JRadioButton ipV4 = new javax.swing.JRadioButton("IPv4 only");
+        javax.swing.JRadioButton ipV6 = new javax.swing.JRadioButton("IPv6 only");
+        ipAny.setName("ipAny");
+        ipV4.setName("ipv4");
+        ipV6.setName("ipv6");
+        ipAny.setToolTipText("Whichever the system picks, as for every other request");
+        ipV4.setToolTipText("Connect to an IPv4 address of the host, or fail saying it has none");
+        ipV6.setToolTipText("Connect to an IPv6 address of the host, or fail saying it has none");
+        javax.swing.ButtonGroup ipGroup = new javax.swing.ButtonGroup();
+        ipGroup.add(ipAny);
+        ipGroup.add(ipV4);
+        ipGroup.add(ipV6);
+        String chosen = urlFamily;
+        (IP_V4.equals(chosen) ? ipV4 : IP_V6.equals(chosen) ? ipV6 : ipAny).setSelected(true);
+        javax.swing.JPanel ipRow = new javax.swing.JPanel(
+                new WrapLayout(java.awt.FlowLayout.LEFT, 6, 0));
+        ipRow.add(new javax.swing.JLabel("Fetch over:"));
+        ipRow.add(ipAny);
+        ipRow.add(ipV4);
+        ipRow.add(ipV6);
+
+        javax.swing.JPanel bottom = new javax.swing.JPanel(new BorderLayout(0, 6));
+        bottom.add(row, BorderLayout.NORTH);
+        bottom.add(ipRow, BorderLayout.SOUTH);
+        panel.add(bottom, BorderLayout.SOUTH);
 
         // THE DIALOG OPENS WITH THE URL FIELD FOCUSED, so Ctrl+U, paste, Enter is all a
         // fetch takes.
@@ -14983,6 +15021,8 @@ public class JRock {
         if (result != javax.swing.JOptionPane.OK_OPTION) return;
 
         final String typed = urlF.getText();
+        final String family = ipV4.isSelected() ? IP_V4 : ipV6.isSelected() ? IP_V6 : IP_ANY;
+        urlFamily = family;
         // OK on an empty field - or one holding only punctuation: nothing was asked for
         if (cleanUrl(typed).isEmpty()) return;
 
@@ -14992,7 +15032,7 @@ public class JRock {
         new SwingWorker<Void, Void>() {
             @Override
             protected Void doInBackground() {
-                fetchUrl(frame, input, log, extend, typed);
+                fetchUrl(frame, input, log, extend, typed, family);
                 return null;
             }
 
@@ -15012,7 +15052,7 @@ public class JRock {
     // Downloads one address and includes what came back. Runs on a background thread
     // (see showFetchUrlDialog); the insertion itself goes through onEdt().
     private static void fetchUrl(JFrame frame, JTextArea input, LogView log,
-                                 boolean extend, String typed) {
+                                 boolean extend, String typed, String family) {
         // A bare "example.org/page" is what a paste from an address bar often looks
         // like, and it has an obvious reading. Anything else keeps the scheme it was
         // given, so a mistyped one is reported rather than papered over.
@@ -15041,10 +15081,10 @@ public class JRock {
         // Through the transport, which is how every other request goes out: on a normal
         // JVM its own HttpClient, and in the browser the hosting page's client, one method
         // along from the one Bedrock is called through (see HttpTransport.fetch).
-        log.gray("Fetching URL: " + shown(uri));
+        log.gray("Fetching URL: " + shown(uri) + " over " + ipFamilyName(family));
         UrlReply resp;
         try {
-            resp = http().fetch(address, URL_TIMEOUT_SECONDS);
+            resp = http().fetch(address, URL_TIMEOUT_SECONDS, family);
         } catch (Exception ex) {
             // The browser's failures arrive already explained, in words meant to be read
             // (a CORS refusal, a timeout); the JVM's arrive as an exception, which needs
@@ -15069,6 +15109,16 @@ public class JRock {
             finalUri = uri;      // whatever it answered with, it is not a URI we can use
         }
         if (!finalUri.equals(uri)) log.gray("Redirected to: " + shown(finalUri));
+        // Which address answered, when the transport knows; and when one protocol was
+        // asked for and the transport could not make sure of it, that - in so many words,
+        // since the log would otherwise suggest it was honoured.
+        if (resp.via != null) {
+            log.gray("Connected to " + resp.via + ".");
+        } else if (!IP_ANY.equals(family)) {
+            log.gray(ipFamilyName(family) + " was asked for, but this page's HTTP client "
+                    + "cannot choose: the browser picked IPv4 or IPv6 itself, and does not "
+                    + "tell a page which.");
+        }
 
         if (resp.status != 200) {
             urlRefused(frame, log, "The server refused the URL",
@@ -22128,11 +22178,19 @@ public class JRock {
         final String contentType;
         final String finalUrl;
         final byte[] body;
+        // The address it was fetched from, said the way the log shows it - "93.184.215.14
+        // port 443 (IPv4)" - or null when the transport cannot tell: java.net.http does not
+        // say which address it connected to, and neither does a browser's fetch().
+        final String via;
         UrlReply(int status, String contentType, String finalUrl, byte[] body) {
+            this(status, contentType, finalUrl, body, null);
+        }
+        UrlReply(int status, String contentType, String finalUrl, byte[] body, String via) {
             this.status = status;
             this.contentType = (contentType == null) ? "" : contentType;
             this.finalUrl = finalUrl;
             this.body = body;
+            this.via = (via == null || via.isBlank()) ? null : via;
         }
     }
 
@@ -22147,7 +22205,10 @@ public class JRock {
         // endpoint this application knows, with credentials attached and a text answer
         // expected, while this one carries nothing, goes wherever it is told, and has to
         // bring back the response's own media type and an image's bytes intact.
-        UrlReply fetch(String url, int timeoutSeconds) throws Exception;
+        //
+        // family is IP_ANY, IP_V4 or IP_V6: which internet protocol the connection is to
+        // use (see the radio buttons in showFetchUrlDialog).
+        UrlReply fetch(String url, int timeoutSeconds, String family) throws Exception;
 
         // Short description of the transport, for the startup log.
         String describe();
@@ -22182,14 +22243,15 @@ public class JRock {
         }
 
         @Override
-        public UrlReply fetch(String url, int timeoutSeconds) throws Exception {
+        public UrlReply fetch(String url, int timeoutSeconds, String family) throws Exception {
+            // IPv4 only or IPv6 only: java.net.http has no setting for that - it connects
+            // to whichever address the resolver lists first - so the request is made over
+            // a socket of JRock's own, opened to an address of the family asked for.
+            if (!IP_ANY.equals(family)) return fetchOverFamily(url, timeoutSeconds, family);
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(url))
                     .timeout(Duration.ofSeconds(timeoutSeconds))
-                    // JRock names itself the way a well-behaved client does, with a link
-                    // saying whose it is - which bot filters such as Akamai's (in front
-                    // of helpx.adobe.com, among others) accept, so those pages come in.
-                    .header("User-Agent", "JRock/" + VERSION + " (+" + GITHUB_URL + ")")
+                    .header("User-Agent", URL_USER_AGENT)   // see URL_USER_AGENT
                     .GET()
                     .build();
             HttpClient client = HttpClient.newBuilder()
@@ -22208,6 +22270,248 @@ public class JRock {
         }
 
         @Override public String describe() { return "java.net.http.HttpClient"; }
+    }
+
+    // ---- Fetch URL over IPv4 only or IPv6 only ------------------------------
+    // The radio buttons in the Fetch URL dialog. IP_ANY is what every other request
+    // does: the system resolves the name and connects to whichever address it prefers.
+    static final String IP_ANY = "any";
+    static final String IP_V4 = "ipv4";
+    static final String IP_V6 = "ipv6";
+
+    // The choice last made in the dialog, which the next one opens with. For this run
+    // only: a network that has no IPv6 today may have it tomorrow.
+    private static volatile String urlFamily = IP_ANY;
+
+    // The protocol, said the way the dialog and the log say it.
+    static String ipFamilyName(String family) {
+        return IP_V4.equals(family) ? "IPv4 only"
+                : IP_V6.equals(family) ? "IPv6 only"
+                : "IPv4 or IPv6, whichever the system picks";
+    }
+
+    private static final String URL_USER_AGENT =
+            // JRock names itself the way a well-behaved client does, with a link saying
+            // whose it is - which bot filters such as Akamai's (in front of
+            // helpx.adobe.com, among others) accept, so those pages come in.
+            "JRock/" + VERSION + " (+" + GITHUB_URL + ")";
+
+    // How many redirects are followed before giving up, as java.net.http does.
+    private static final int URL_MAX_REDIRECTS = 5;
+
+    // GET url over a connection of the given family only. HTTP/1.1 over a plain socket,
+    // or over TLS with the certificate checked against the host name exactly as an https
+    // client checks it (the host name, not the address, is what the certificate names,
+    // and it goes out as SNI too). Redirects are followed the way HttpClient's NORMAL
+    // follows them: not from https down to http. No proxy: going through one would
+    // leave the protocol to the proxy, which is the one thing this was asked to fix.
+    static UrlReply fetchOverFamily(String url, int timeoutSeconds, String family)
+            throws IOException {
+        boolean v6 = IP_V6.equals(family);
+        String want = v6 ? "IPv6" : "IPv4";
+        int readMs = Math.max(1, timeoutSeconds) * 1000;
+        URI uri = URI.create(url);
+        for (int hop = 0; ; hop++) {
+            String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase();
+            boolean tls = scheme.equals("https");
+            if (!tls && !scheme.equals("http")) {
+                throw new IOException("Only http and https can be fetched, not " + uri);
+            }
+            String host = uri.getHost();
+            if (host == null || host.isEmpty()) throw new IOException("No host in " + uri);
+            String bare = host.startsWith("[") ? host.substring(1, host.length() - 1) : host;
+            int port = uri.getPort() >= 0 ? uri.getPort() : tls ? 443 : 80;
+
+            java.net.InetAddress[] all = java.net.InetAddress.getAllByName(bare);
+            List<java.net.InetAddress> usable = new ArrayList<>();
+            for (java.net.InetAddress a : all) {
+                if (v6 ? a instanceof java.net.Inet6Address : a instanceof java.net.Inet4Address) {
+                    usable.add(a);
+                }
+            }
+            if (usable.isEmpty()) {
+                boolean literal = bare.contains(":") || bare.matches("[0-9.]+");
+                throw new IOException(literal
+                        ? bare + " is an " + (v6 ? "IPv4" : "IPv6") + " address, and "
+                          + want + " only was asked for."
+                        : bare + " has no " + want + " address - it resolves only to "
+                          + addressList(java.util.Arrays.asList(all)) + ".");
+            }
+
+            java.net.Socket sock = null;
+            IOException last = null;
+            for (java.net.InetAddress a : usable) {
+                java.net.Socket s = new java.net.Socket();
+                try {
+                    s.connect(new java.net.InetSocketAddress(a, port),
+                            CONNECT_TIMEOUT_SECONDS * 1000);
+                    sock = s;
+                    break;
+                } catch (IOException ex) {
+                    last = ex;
+                    s.close();
+                }
+            }
+            if (sock == null) {
+                throw new IOException("Could not connect to " + bare + " over " + want
+                        + " (" + addressList(usable) + " port " + port + "): "
+                        + (last == null ? "" : last.getMessage()), last);
+            }
+            String via = addressOf(sock.getInetAddress()) + " port " + port + " (" + want + ")";
+
+            int status;
+            java.util.Map<String, String> headers;
+            byte[] body;
+            try (java.net.Socket raw = sock) {
+                java.net.Socket io = raw;
+                if (tls) {
+                    javax.net.ssl.SSLSocket ssl = (javax.net.ssl.SSLSocket)
+                            ((javax.net.ssl.SSLSocketFactory) javax.net.ssl.SSLSocketFactory.getDefault())
+                                    .createSocket(raw, bare, port, true);
+                    javax.net.ssl.SSLParameters params = ssl.getSSLParameters();
+                    params.setEndpointIdentificationAlgorithm("HTTPS");
+                    ssl.setSSLParameters(params);
+                    io = ssl;
+                }
+                io.setSoTimeout(readMs);
+                String path = uri.getRawPath() == null || uri.getRawPath().isEmpty()
+                        ? "/" : uri.getRawPath();
+                if (uri.getRawQuery() != null) path += "?" + uri.getRawQuery();
+                String request = "GET " + path + " HTTP/1.1\r\n"
+                        + "Host: " + host + (uri.getPort() >= 0 ? ":" + uri.getPort() : "") + "\r\n"
+                        + "User-Agent: " + URL_USER_AGENT + "\r\n"
+                        + "Accept: */*\r\n"
+                        + "Accept-Encoding: identity\r\n"
+                        + "Connection: close\r\n\r\n";
+                java.io.OutputStream out = io.getOutputStream();
+                out.write(request.getBytes(StandardCharsets.ISO_8859_1));
+                out.flush();
+
+                java.io.InputStream in = new java.io.BufferedInputStream(io.getInputStream());
+                do {   // a 1xx is an interim answer; the real one follows it
+                    String statusLine = httpLine(in);
+                    if (statusLine == null) {
+                        throw new IOException(via + " closed the connection without an answer.");
+                    }
+                    String[] parts = statusLine.split(" ", 3);
+                    try {
+                        status = Integer.parseInt(parts.length > 1 ? parts[1] : "");
+                    } catch (NumberFormatException ex) {
+                        throw new IOException("Not an HTTP answer: " + statusLine);
+                    }
+                    headers = new java.util.HashMap<>();
+                    for (String line; (line = httpLine(in)) != null && !line.isEmpty(); ) {
+                        int colon = line.indexOf(':');
+                        if (colon > 0) {
+                            headers.putIfAbsent(line.substring(0, colon).trim().toLowerCase(),
+                                    line.substring(colon + 1).trim());
+                        }
+                    }
+                } while (status >= 100 && status < 200);
+
+                String encoding = headers.getOrDefault("transfer-encoding", "").toLowerCase();
+                String length = headers.get("content-length");
+                if (encoding.contains("chunked")) {
+                    body = httpChunked(in);
+                } else if (length != null) {
+                    body = httpExactly(in, Long.parseLong(length.trim()));
+                } else {
+                    body = in.readAllBytes();   // Connection: close - the end is the end
+                }
+            } catch (NumberFormatException ex) {
+                throw new IOException("A Content-Length that is not a number from " + via, ex);
+            }
+
+            String location = headers.get("location");
+            boolean redirect = status == 301 || status == 302 || status == 303
+                    || status == 307 || status == 308;
+            if (redirect && location != null && !location.isEmpty()) {
+                URI next;
+                try {
+                    next = uri.resolve(location.trim());
+                } catch (IllegalArgumentException ex) {
+                    throw new IOException("Redirected to something that is not a URL: "
+                            + location, ex);
+                }
+                String nextScheme = next.getScheme() == null ? "" : next.getScheme().toLowerCase();
+                boolean downgrade = tls && nextScheme.equals("http");
+                if (!downgrade && (nextScheme.equals("http") || nextScheme.equals("https"))) {
+                    if (hop >= URL_MAX_REDIRECTS) {
+                        throw new IOException("More than " + URL_MAX_REDIRECTS
+                                + " redirects, the last to " + next);
+                    }
+                    uri = next;
+                    continue;
+                }
+            }
+            return new UrlReply(status, headers.get("content-type"), uri.toString(), body, via);
+        }
+    }
+
+    // An address as it is written next to a port: an IPv6 one in brackets.
+    private static String addressOf(java.net.InetAddress a) {
+        String text = a.getHostAddress();
+        int zone = text.indexOf('%');
+        if (zone >= 0) text = text.substring(0, zone);
+        return a instanceof java.net.Inet6Address ? "[" + text + "]" : text;
+    }
+
+    private static String addressList(List<java.net.InetAddress> all) {
+        StringBuilder b = new StringBuilder();
+        for (java.net.InetAddress a : all) {
+            if (b.length() > 0) b.append(", ");
+            b.append(addressOf(a));
+        }
+        return b.toString();
+    }
+
+    // One header line, without its CR LF; null at the end of the stream. A line longer
+    // than any server sends is an answer that is not HTTP.
+    private static String httpLine(java.io.InputStream in) throws IOException {
+        java.io.ByteArrayOutputStream line = new java.io.ByteArrayOutputStream();
+        for (int c; (c = in.read()) != -1; ) {
+            if (c == '\n') {
+                byte[] b = line.toByteArray();
+                int n = (b.length > 0 && b[b.length - 1] == '\r') ? b.length - 1 : b.length;
+                return new String(b, 0, n, StandardCharsets.ISO_8859_1);
+            }
+            line.write(c);
+            if (line.size() > 65536) throw new IOException("A header line over 64 KB long.");
+        }
+        return line.size() == 0 ? null : line.toString(StandardCharsets.ISO_8859_1);
+    }
+
+    private static byte[] httpExactly(java.io.InputStream in, long n) throws IOException {
+        if (n < 0 || n > Integer.MAX_VALUE - 8) throw new IOException("A body of " + n + " bytes.");
+        byte[] b = in.readNBytes((int) n);
+        if (b.length != n) {
+            throw new IOException("The connection closed after " + b.length + " of " + n
+                    + " bytes.");
+        }
+        return b;
+    }
+
+    // Transfer-Encoding: chunked - each piece is a hex size line and that many bytes,
+    // and a size of 0 ends it (followed by trailer lines, which are read and dropped).
+    private static byte[] httpChunked(java.io.InputStream in) throws IOException {
+        java.io.ByteArrayOutputStream body = new java.io.ByteArrayOutputStream();
+        while (true) {
+            String sizeLine = httpLine(in);
+            if (sizeLine == null) throw new IOException("The connection closed inside a chunk.");
+            int semi = sizeLine.indexOf(';');
+            long size;
+            try {
+                size = Long.parseLong((semi >= 0 ? sizeLine.substring(0, semi) : sizeLine).trim(), 16);
+            } catch (NumberFormatException ex) {
+                throw new IOException("Not a chunk size: " + sizeLine);
+            }
+            if (size == 0) {
+                for (String t; (t = httpLine(in)) != null && !t.isEmpty(); ) { /* trailer */ }
+                return body.toByteArray();
+            }
+            body.write(httpExactly(in, size));
+            httpLine(in);   // the CR LF after the chunk
+        }
     }
 
     // ---- Browser bridge (JavaScript side of the transport) -------------------
@@ -22249,7 +22553,13 @@ public class JRock {
     // a PNG put through one is a PNG no longer. Three header lines rather than a JSON
     // object, for the same reason the rest of this bridge has none - each side reads
     // what it needs with indexOf.
-    static native String browserHttpFetch(String url, int timeoutSeconds);
+    //
+    // family ("any", "ipv4" or "ipv6") is handed to the page's client as the fetch
+    // option ipFamily. A browser's own fetch() has no such setting - the browser picks the
+    // protocol itself - so the stock client cannot honour it; a client that can (one that
+    // goes through a proxy of the user's, say) says which address it used in <via>:
+    //   -> "<status>\n<content-type>\n<final url>\n<via>\n<base64 body>"
+    static native String browserHttpFetch(String url, int timeoutSeconds, String family);
 
     // Clipboard, over the same bridge and the same "<ok>\n<rest>" wire format.
     // CheerpJ gives the JVM a clipboard of its own, private to the tab's Java
@@ -22420,10 +22730,10 @@ public class JRock {
         // headers refuses this where the desktop build simply downloads it. That failure
         // arrives as a reason from the page, and is reported as it stands.
         @Override
-        public UrlReply fetch(String url, int timeoutSeconds) throws Exception {
+        public UrlReply fetch(String url, int timeoutSeconds, String family) throws Exception {
             String framed;
             try {
-                framed = browserHttpFetch(url, timeoutSeconds);
+                framed = browserHttpFetch(url, timeoutSeconds, family);
             } catch (Throwable ex) {
                 throw new IOException("This page's HTTP bridge cannot fetch other "
                         + "addresses (an older jrock-web page does not have it): "
@@ -22433,8 +22743,8 @@ public class JRock {
                 throw new IOException("Browser HTTP bridge returned an empty reply.");
             }
 
-            // "<status>\n<content-type>\n<final url>\n<base64>", or "0\n<reason>".
-            String[] lines = framed.split("\n", 4);
+            // "<status>\n<content-type>\n<final url>\n<via>\n<base64>", or "0\n<reason>".
+            String[] lines = framed.split("\n", 5);
             int status;
             try {
                 status = Integer.parseInt(lines[0].trim());
@@ -22447,18 +22757,18 @@ public class JRock {
                 throw new IOException(why.isEmpty()
                         ? "Browser fetch failed (no reason reported)." : why);
             }
-            if (lines.length < 4) {
+            if (lines.length < 5) {
                 throw new IOException("Browser HTTP bridge returned a short reply: "
                         + framed);
             }
             byte[] body;
             try {
-                body = java.util.Base64.getMimeDecoder().decode(lines[3].trim());
+                body = java.util.Base64.getMimeDecoder().decode(lines[4].trim());
             } catch (IllegalArgumentException ex) {
                 throw new IOException("Browser HTTP bridge returned a body that is not "
                         + "base64: " + ex.getMessage(), ex);
             }
-            return new UrlReply(status, lines[1].trim(), lines[2].trim(), body);
+            return new UrlReply(status, lines[1].trim(), lines[2].trim(), body, lines[3].trim());
         }
 
         @Override public String describe() { return label; }
