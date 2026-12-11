@@ -136,7 +136,7 @@ class JRockFetchUrlTest extends JRockGuiFixture {
                 .contains("Fetching URL: " + url)
                 .contains("Decoded as ISO-8859-1, saved as UTF-8.")
                 .contains("Saved ")
-                .contains("bytes of text/html to " + saved)
+                .contains("bytes of text/html to __JRock/urls/" + saved.getFileName())
                 .contains("Included @txt " + hash + " from __JRock/urls/" + saved.getFileName())
                 .contains("With a Markdown reference above it: [](" + url + ")");
     }
@@ -164,7 +164,7 @@ class JRockFetchUrlTest extends JRockGuiFixture {
         // Included as an image, which is what the dimensions in the log show: they are
         // read out of the header of the file JRock saved.
         assertThat(logPane().text()).describedAs("the log pane's text")
-                .contains("bytes of image/png to " + saved)
+                .contains("bytes of image/png to __JRock/urls/" + saved.getFileName())
                 .contains("Image: " + IMAGE_WIDTH + " x " + IMAGE_HEIGHT)
                 .doesNotContain("Decoded as ");   // bytes kept byte for byte
     }
@@ -190,7 +190,7 @@ class JRockFetchUrlTest extends JRockGuiFixture {
                 .startsWith("[](" + url + ")\n@txt " + hash + "\n");
         assertThat(logPane().text()).describedAs("the log pane's text")
                 .contains("Decoded as UTF-8, saved as UTF-8.")
-                .contains("bytes of application/json to " + saved);
+                .contains("bytes of application/json to __JRock/urls/" + saved.getFileName());
     }
 
     @Test
@@ -213,7 +213,7 @@ class JRockFetchUrlTest extends JRockGuiFixture {
         assertThat(promptArea().text()).describedAs("the prompt")
                 .startsWith("[](" + url + ")\n@txt " + hash + "\n");
         assertThat(logPane().text()).describedAs("the log pane's text")
-                .contains("bytes of application/xml to " + saved)
+                .contains("bytes of application/xml to __JRock/urls/" + saved.getFileName())
                 .contains("Included @txt " + hash + " from __JRock/urls/" + saved.getFileName());
     }
 
@@ -237,7 +237,7 @@ class JRockFetchUrlTest extends JRockGuiFixture {
                 .startsWith("[](" + url + ")\n@txt " + hash + "\n");
         assertThat(logPane().text()).describedAs("the log pane's text")
                 .contains("Decoded as windows-1251, saved as UTF-8.")
-                .contains("bytes of text/plain to " + saved);
+                .contains("bytes of text/plain to __JRock/urls/" + saved.getFileName());
     }
 
     @Test

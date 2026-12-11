@@ -13310,10 +13310,10 @@ public class JRock {
             }
             Path target = includeCopyTarget(dir, file);
             if (Files.exists(target)) {
-                log.gray("Include copy already saved: " + target);
+                log.gray("Include copy already saved: " + includeLogPath(target));
             } else {
                 copyBytes(file, target);
-                log.gray("Copied for the include: " + file + " -> " + target);
+                log.gray("Copied for the include: " + file + " -> " + includeLogPath(target));
             }
             return target;
         } catch (IOException | RuntimeException ex) {
@@ -13438,7 +13438,7 @@ public class JRock {
                     hashFile(scratch));
             if (Files.exists(target)) {
                 Files.delete(scratch);
-                log.gray("Include copy already saved: " + target);
+                log.gray("Include copy already saved: " + includeLogPath(target));
             } else {
                 Files.move(scratch, target);
                 log.gray("Downscaled for the include: " + size[0] + " x " + size[1]
@@ -13446,7 +13446,7 @@ public class JRock {
                         + imagesDpi + " dpi has room for.");
                 // The line a full-size copy writes too, and on purpose: it is what says
                 // where an include came from.
-                log.gray("Copied for the include: " + file + " -> " + target);
+                log.gray("Copied for the include: " + file + " -> " + includeLogPath(target));
             }
             scratch = null;
             return target;
@@ -14249,10 +14249,10 @@ public class JRock {
             Files.createDirectories(dir);
             out = urlSaveTarget(dir, urlFileName(finalUri, ext), bytes);
             if (Files.exists(out)) {
-                log.gray("Already saved from this URL: " + out);
+                log.gray("Already saved from this URL: " + includeLogPath(out));
             } else {
                 Files.write(out, bytes);
-                log.gray("Saved " + fmtNum(bytes.length) + " bytes of " + mime + " to " + out);
+                log.gray("Saved " + fmtNum(bytes.length) + " bytes of " + mime + " to " + includeLogPath(out));
             }
         } catch (IOException | RuntimeException ex) {
             urlRefused(frame, log, "Could not save the download",
@@ -14968,7 +14968,7 @@ public class JRock {
         if (Files.exists(out)) {
             try {
                 deleteRecursively(out);
-                log.gray("Replacing the earlier conversion at " + out);
+                log.gray("Replacing the earlier conversion at " + includeLogPath(out));
             } catch (IOException ex) {
                 log.gray("Could not remove the earlier conversion at " + out + ": "
                         + ex.getMessage() + " - nothing included.");
@@ -15014,7 +15014,7 @@ public class JRock {
                     + "; nothing included.");
             return;
         }
-        log.gray(tool + " wrote " + out);
+        log.gray(tool + " wrote " + includeLogPath(out));
 
         if (html) {
             try {
@@ -16653,7 +16653,7 @@ public class JRock {
             log.gray("Could not write " + out + ": " + ex.getMessage());
             return;
         }
-        log.gray("Markdown written to " + out);
+        log.gray("Markdown written to " + includeLogPath(out));
 
         boolean[] added = new boolean[1];
         // Inserts the token into the prompt's document, so: on the EDT.
@@ -17303,7 +17303,7 @@ public class JRock {
             log.gray("Could not write " + out + ": " + ex.getMessage());
             return;
         }
-        log.gray("Markdown written to " + out);
+        log.gray("Markdown written to " + includeLogPath(out));
         for (Path picture : converted.pictures) log.gray("Picture written to " + picture);
         if (!converted.skipped.isEmpty()) {
             log.gray("Not taken out of " + docx.getFileName() + ": its "
@@ -18139,7 +18139,7 @@ public class JRock {
                 log.gray("Could not write " + out + ": " + ex.getMessage());
                 continue;
             }
-            log.gray("Sheet \"" + sheet.getKey() + "\" written to " + out);
+            log.gray("Sheet \"" + sheet.getKey() + "\" written to " + includeLogPath(out));
             boolean[] added = new boolean[1];
             onEdt(() -> added[0] = includeOne(input, log, extend, out, "txt", false, null,
                     refs == null ? null : refs.apply(out)));
@@ -22255,7 +22255,7 @@ public class JRock {
             Path target = includeCopyTarget(dir, LocalDateTime.now().format(STAMP_FMT)
                     + "." + ext, hash);
             if (Files.exists(target)) {
-                log.gray("The reply's " + ext + " was already saved: " + target);
+                log.gray("The reply's " + ext + " was already saved: " + includeLogPath(target));
             } else {
                 Files.write(target, bytes);
                 log.gray("Saved the " + ext + " the reply carried (" + fmtNum(bytes.length)

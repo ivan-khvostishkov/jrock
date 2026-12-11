@@ -160,7 +160,7 @@ class JRockIncludeCopyTest extends JRockGuiFixture {
         // under that name, so that copy is the one to include.
         includeWithCopies(true, first, "Include copy already saved: ");
         assertThat(logPane().text()).describedAs("the log pane's text")
-                .contains("Include copy already saved: " + copies.resolve("photo.png"));
+                .contains("Include copy already saved: __JRock/includes/photo.png");
         try (java.util.stream.Stream<Path> saved = Files.list(copies)) {
             assertThat(saved).describedAs("what is under __JRock/includes/").hasSize(2);
         }
