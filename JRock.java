@@ -4067,6 +4067,20 @@ public class JRock {
         return ids;
     }
 
+    // What Clock says about itself, on a hover and on a right-click (see explains).
+    static final String CLOCK_TOOLTIP =
+            "Send the local time and time zone with each message, as <clock><now>...</now></clock>";
+    static final String CLOCK_EXPLAINED = "A model has no clock: on its own it cannot tell "
+                + "whether now is Monday morning or Friday night, and asked for "
+                + "\"tomorrow\" it guesses. Ticked, the local date, time and time zone go "
+                + "to the model with each message, as one short extra message of its own, "
+                + "so \"today\", \"this evening\" and \"last week\" mean what you mean by "
+                + "them. Unticked, the model is told nothing about the time.\n\n"
+                + "This is not the date the log prints after a header, which Append turns "
+                + "on: that one is written for you to read and is never sent. Each clock "
+                + "that is sent is saved as its own __JRock/messages/<date>-<time>-clock.txt, "
+                + "so the record shows exactly what the model was told.";
+
     private static void createAndShowGui(String sourceArg) {
         // Before the window, because it is about the folder the window is made from: a
         // JRock/ left over from 5.2.0 is renamed to __JRock/ (see migrateLegacyDir), and
@@ -4289,30 +4303,22 @@ public class JRock {
                 + "alone (Ctrl+E).\n\n"
                 + "With it on, each header in the log is dated as well, so the order of "
                 + "the conversation is plain to see. That date is printed for you and is "
-                + "never sent - telling the model the time is Clock's job, beside this.");
+                + "never sent - telling the model the time is Clock's job, in Configure.");
 
         // "Clock" mode: tell the model what time it is here, with each message. On by
         // default - a model that has to guess the date guesses wrong, and one extra
         // short message is a cheap way to stop it (see clockMessage). Kept per folder, as
         // clock$ in the config: a folder whose model cannot take it (Voxtral) keeps it off.
+        //
+        // Set in Configure, on the Model timeout line (see openConfigure); this box is
+        // not on the window any more, and stays only as the Ui's copy of the setting.
         javax.swing.JCheckBox clockMode = new javax.swing.JCheckBox("Clock", clockOn);
-        clockMode.setToolTipText(
-                "Send the local time and time zone with each message, as <clock><now>...</now></clock>");
+        clockMode.setToolTipText(CLOCK_TOOLTIP);
         clockMode.addActionListener(e -> {
             clockOn = clockMode.isSelected();
             saveConfigQuietly();
         });
-        explains(clockMode, "Clock", "A model has no clock: on its own it cannot tell "
-                + "whether now is Monday morning or Friday night, and asked for "
-                + "\"tomorrow\" it guesses. Ticked, the local date, time and time zone go "
-                + "to the model with each message, as one short extra message of its own, "
-                + "so \"today\", \"this evening\" and \"last week\" mean what you mean by "
-                + "them. Unticked, the model is told nothing about the time.\n\n"
-                + "This is not the date the log prints after a header, which Append turns "
-                + "on: that one is written for you to read and is never sent. Each clock "
-                + "that is sent is saved as its own __JRock/messages/<date>-<time>-clock.txt, "
-                + "so the record shows exactly what the model was told.");
-
+        explains(clockMode, "Clock", CLOCK_EXPLAINED);
         JButton send = new JButton(SEND_LABEL);
         send.setToolTipText("Call the model with the prompt below (Ctrl+Enter)");
         explains(send, "Send", "Calls the model in Configure with the prompt below, and "
@@ -4447,7 +4453,7 @@ public class JRock {
             // prompt, so the request is [history...] + [new prompt].
             final int pinned = appendPinned;
             boolean extend = pinned >= 0 || extendMode.isSelected();
-            boolean clock = clockMode.isSelected();
+            boolean clock = clockOn;
             java.util.List<String[]> history = pinned >= 0
                     ? pinnedHistory(log.dialogHistory(true), pinned)
                     : extend ? limitHistory(log.dialogHistory(), historyLimit)
@@ -4781,7 +4787,6 @@ public class JRock {
             }).start();
             extendSide.add(mic);
         }
-        extendSide.add(clockMode);
         extendSide.add(javax.swing.Box.createHorizontalStrut(10));
         extendSide.add(extendMode);
 
@@ -5509,6 +5514,9 @@ public class JRock {
         // And the plain one, under it: any number of PDFs, in the order they are picked,
         // a + b + c = d. The clever merge above it is the special case.
         addMenuItem(windowMenu, "Merge PDFs...", () -> mergePdfs(frame, log));
+        // A sister project, for what JRock does not do to a PDF: in the browser.
+        addMenuItem(windowMenu, "Open PDFHero (pdfhero.nosocial.net)...",
+                () -> openUrl(PDFHERO_URL));
         windowMenu.addSeparator();
         addMenuItem(windowMenu, "Backup log...", () -> backupLog(frame, log, sendGate, true));
         addMenuItem(windowMenu, "Load from backup...",
@@ -8815,7 +8823,7 @@ public class JRock {
         // Autobackup, on a line of its own. The checkbox says what it is in its own
         // label, so the left column of its row stays empty rather than repeating it.
         javax.swing.JCheckBox autoBackupF =
-                new javax.swing.JCheckBox("Autobackup log", autoBackupLog);
+                new javax.swing.JCheckBox("Autobackup log to " + BACKUP_DIR + "/", autoBackupLog);
         autoBackupF.setFont(autoBackupF.getFont().deriveFont(java.awt.Font.PLAIN));
         autoBackupF.setToolTipText("Zip the JRock folder into a jrock-backup-....zip in "
                 + BACKUP_DIR + "/, beside the JRock folder, after " + IDLE_BACKUP_MINUTES + " minutes "
@@ -8866,7 +8874,17 @@ public class JRock {
                 + "giving up. A reasoning model on a long prompt can need minutes.");
         javax.swing.JPanel timeoutRow = new javax.swing.JPanel(new BorderLayout(12, 0));
         timeoutRow.add(timeoutF, BorderLayout.WEST);
-        timeoutRow.add(new javax.swing.JLabel("seconds"), BorderLayout.CENTER);
+        // Clock, on the same line: it was a checkbox on the main window's bottom bar, but
+        // it is set once per folder and left, which is what this dialog is for.
+        javax.swing.JCheckBox clockF = new javax.swing.JCheckBox("Clock", clockOn);
+        clockF.setName("clock");
+        clockF.setFont(clockF.getFont().deriveFont(java.awt.Font.PLAIN));
+        clockF.setToolTipText(CLOCK_TOOLTIP);
+        explains(clockF, "Clock", CLOCK_EXPLAINED);
+        javax.swing.JPanel secondsAndClock = new javax.swing.JPanel(new BorderLayout(24, 0));
+        secondsAndClock.add(new javax.swing.JLabel("seconds"), BorderLayout.WEST);
+        secondsAndClock.add(clockF, BorderLayout.CENTER);
+        timeoutRow.add(secondsAndClock, BorderLayout.CENTER);
         javax.swing.JPanel historyRow = new javax.swing.JPanel(new BorderLayout(12, 0));
         historyRow.add(historyF, BorderLayout.WEST);
 
@@ -9027,7 +9045,7 @@ public class JRock {
         // handler (below) opens the default browser.
         javax.swing.JLabel about = new javax.swing.JLabel(
                 "<html><a href=\"" + GITHUB_URL + "\">JRock</a> version "
-                + VERSION + " (c) 2026</html>");
+                + VERSION + " (c) 2026 NoSocial.Net</html>");
         about.setToolTipText(GITHUB_URL);
         about.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
         about.addMouseListener(new java.awt.event.MouseAdapter() {
@@ -9218,6 +9236,8 @@ public class JRock {
         // Autobackup: the idle timer reads this when it next fires, so a change here
         // applies to the spell of inactivity that starts the moment this dialog closes.
         autoBackupLog = autoBackupF.isSelected();
+        clockOn = clockF.isSelected();
+        if (ui != null) ui.clock.setSelected(clockOn);
 
         // The settings of the folder being worked in, so the next start comes up the
         // way this dialog was left.
@@ -9370,6 +9390,7 @@ public class JRock {
     // opens on top of the Configure dialog rather than being part of it, so the form is
     // a form and nothing typed into it is lost while this is being read.
     private static final String CONTACT_EMAIL = "jrock@nosocial.net";
+    static final String PDFHERO_URL = "https://pdfhero.nosocial.net";
 
     private static void showHelpDialog(java.awt.Component parent) {
         java.awt.Font plainFont = plainLabelFont();
@@ -9383,7 +9404,7 @@ public class JRock {
         int contentH = Math.max(240, Math.min(540, screen.height - 220));
 
         // Which JRock this is, repeated from Configure so the window says it itself.
-        javax.swing.JLabel title = new javax.swing.JLabel("JRock version " + VERSION + " (c) 2026");
+        javax.swing.JLabel title = new javax.swing.JLabel("JRock version " + VERSION + " (c) 2026 NoSocial.Net");
         title.setFont(plainFont.deriveFont(java.awt.Font.BOLD, plainFont.getSize2D() + 2f));
         title.setAlignmentX(0f);
 
@@ -9399,9 +9420,12 @@ public class JRock {
         javax.swing.JLabel home = linkLabel("Source, releases, donate:", GITHUB_URL,
                 GITHUB_URL, plainFont, contentW);
 
+        // One border, the titled one, as "The JRock folder" has: the text area's own
+        // margin inside it read as a second box within the first.
         javax.swing.JTextArea notes = wrapped(configNotes(), plainFont, contentW);
         notes.setBorder(javax.swing.BorderFactory.createCompoundBorder(
-                javax.swing.BorderFactory.createTitledBorder("Notes"), notes.getBorder()));
+                javax.swing.BorderFactory.createTitledBorder("Notes"),
+                javax.swing.BorderFactory.createEmptyBorder(4, 4, 4, 4)));
 
         // The whole of what JRock saves, named file by file (see folderNotes), in its own
         // box above the notes: the one place in the window that says what the folder
@@ -9413,13 +9437,18 @@ public class JRock {
 
         javax.swing.JPanel content = new ViewportWidthPanel();
         content.setLayout(new javax.swing.BoxLayout(content, javax.swing.BoxLayout.Y_AXIS));
+        // Room round the words, as the folder window has (see showFolderDialog).
+        content.setBorder(javax.swing.BorderFactory.createEmptyBorder(4, 10, 10, 12));
+        // The mark, as it heads the README on GitHub (see LogoIcon).
+        javax.swing.JLabel logo = new javax.swing.JLabel(new LogoIcon(
+                Math.min(320, contentW - 8)));
+        logo.setName("jrockLogo");
+        logo.setAlignmentX(0f);
+        content.add(logo);
+        content.add(javax.swing.Box.createVerticalStrut(6));
         content.add(title);
         content.add(javax.swing.Box.createVerticalStrut(8));
         content.add(about);
-        content.add(javax.swing.Box.createVerticalStrut(10));
-        content.add(mail);
-        content.add(javax.swing.Box.createVerticalStrut(4));
-        content.add(home);
         content.add(javax.swing.Box.createVerticalStrut(10));
         javax.swing.JPanel shortcuts = shortcutsPanel(plainFont, (int) (contentW * 0.62) - 16);
         shortcuts.setAlignmentX(0f);   // all left, or BoxLayout shifts them against each other
@@ -9430,6 +9459,21 @@ public class JRock {
         content.add(files);
         content.add(javax.swing.Box.createVerticalStrut(10));
         content.add(notes);
+        // Where to write and where the source is, last: what someone who has read this
+        // far and still has a question needs next. Set in from the left like the text
+        // inside the boxes above, rather than against the window's edge.
+        javax.swing.JPanel links = new javax.swing.JPanel();
+        links.setLayout(new javax.swing.BoxLayout(links, javax.swing.BoxLayout.Y_AXIS));
+        links.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 8, 4, 8));
+        links.setOpaque(false);
+        mail.setAlignmentX(0f);
+        home.setAlignmentX(0f);
+        links.add(mail);
+        links.add(javax.swing.Box.createVerticalStrut(4));
+        links.add(home);
+        links.setAlignmentX(0f);
+        content.add(javax.swing.Box.createVerticalStrut(10));
+        content.add(links);
 
         javax.swing.JScrollPane scroll = new javax.swing.JScrollPane(content);
         // The look's own scroll-pane border, as the log has: without an edge round the
@@ -9452,6 +9496,84 @@ public class JRock {
         java.awt.Window owner = javax.swing.SwingUtilities.getWindowAncestor(parent);
         javax.swing.JOptionPane.showMessageDialog(owner != null ? owner : parent, scroll,
                 "JRock Help", javax.swing.JOptionPane.PLAIN_MESSAGE);
+    }
+
+    /**
+     * JRock's mark - the file name read as a knife, pointing left: "JRock" struck into
+     * the blade, the dot of ".java" the rivet in the handle, "java" on the handle - drawn
+     * from the same shapes as images/jrock-logo.svg, the picture heading the README on
+     * GitHub. Drawn rather than loaded, so the jar stays one class file's worth of JRock
+     * with nothing beside it to go missing.
+     */
+    static final class LogoIcon implements javax.swing.Icon {
+        private final int width;
+        LogoIcon(int width) { this.width = Math.max(80, width); }
+        @Override public int getIconWidth() { return width; }
+        @Override public int getIconHeight() { return Math.round(width * 200f / 640f); }
+        @Override public void paintIcon(java.awt.Component c, java.awt.Graphics g, int x, int y) {
+            java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
+            g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING,
+                    java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING,
+                    java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            g2.translate(x, y);
+            double k = width / 640.0;
+            g2.scale(k, k);
+            // The blade: a straight spine, a straight clip to the point, a curved belly.
+            java.awt.geom.Path2D blade = new java.awt.geom.Path2D.Double();
+            blade.moveTo(352, 58); blade.lineTo(130, 58); blade.lineTo(14, 100);
+            blade.quadTo(140, 146, 352, 141); blade.closePath();
+            g2.setPaint(new java.awt.LinearGradientPaint(0f, 58f, 0f, 141f,
+                    new float[] { 0f, 0.45f, 1f }, new java.awt.Color[] {
+                        new java.awt.Color(0xF2F5F6), new java.awt.Color(0xDCE3E6),
+                        new java.awt.Color(0xB9C4C9) }));
+            g2.fill(blade);
+            g2.setColor(new java.awt.Color(0x9AA8AE));
+            g2.setStroke(new java.awt.BasicStroke(2f));
+            g2.draw(blade);
+            // The light along the spine and the bevel above the edge.
+            g2.setColor(new java.awt.Color(255, 255, 255, 190));
+            g2.setStroke(new java.awt.BasicStroke(3f, java.awt.BasicStroke.CAP_ROUND,
+                    java.awt.BasicStroke.JOIN_ROUND));
+            g2.drawLine(136, 69, 344, 69);
+            g2.setColor(new java.awt.Color(255, 255, 255, 140));
+            g2.setStroke(new java.awt.BasicStroke(2.5f, java.awt.BasicStroke.CAP_ROUND,
+                    java.awt.BasicStroke.JOIN_ROUND));
+            g2.draw(new java.awt.geom.QuadCurve2D.Double(34, 105, 142, 136, 348, 132));
+            // The bolster.
+            g2.setColor(new java.awt.Color(0x0A6A6C));
+            g2.fill(new java.awt.geom.RoundRectangle2D.Double(348, 52, 26, 96, 14, 14));
+            // The handle.
+            java.awt.geom.Path2D handle = new java.awt.geom.Path2D.Double();
+            handle.moveTo(372, 64); handle.lineTo(578, 64); handle.quadTo(612, 64, 612, 100);
+            handle.quadTo(612, 136, 578, 136); handle.lineTo(372, 136); handle.closePath();
+            g2.setPaint(new java.awt.GradientPaint(0f, 64f, new java.awt.Color(0x139A9C),
+                    0f, 136f, new java.awt.Color(0x0B7577)));
+            g2.fill(handle);
+            // The rivet: the dot of JRock.java.
+            g2.setColor(new java.awt.Color(0xF4F6F7));
+            g2.fill(new java.awt.geom.Ellipse2D.Double(393.5, 89.5, 21, 21));
+            g2.setColor(new java.awt.Color(0x0A, 0x6A, 0x6C, 128));
+            g2.setStroke(new java.awt.BasicStroke(1.5f));
+            g2.draw(new java.awt.geom.Ellipse2D.Double(393.5, 89.5, 21, 21));
+            // The name on the blade, the language on the handle.
+            word(g2, "JRock", 208, 112, 56f, new java.awt.Color(0x0B5E60));
+            word(g2, "java", 516, 116, 50f, java.awt.Color.WHITE);
+            g2.dispose();
+        }
+        private static void word(java.awt.Graphics2D g2, String text, int cx, int baseline,
+                                 float size, java.awt.Color colour) {
+            java.util.Map<java.awt.font.TextAttribute, Object> a = new java.util.HashMap<>();
+            a.put(java.awt.font.TextAttribute.FAMILY, java.awt.Font.SANS_SERIF);
+            a.put(java.awt.font.TextAttribute.WEIGHT, java.awt.font.TextAttribute.WEIGHT_BOLD);
+            a.put(java.awt.font.TextAttribute.SIZE, size);
+            a.put(java.awt.font.TextAttribute.TRACKING, 0.02f);
+            java.awt.Font f = new java.awt.Font(a);
+            g2.setFont(f);
+            g2.setColor(colour);
+            int w = g2.getFontMetrics().stringWidth(text);
+            g2.drawString(text, cx - w / 2, baseline);
+        }
     }
 
     // What the JRock folder holds, in a window of its own: the same text the Help window
@@ -9483,6 +9605,9 @@ public class JRock {
         javax.swing.JPanel where = new javax.swing.JPanel(new BorderLayout(8, 0));
         where.setOpaque(false);
         where.add(path, BorderLayout.CENTER);
+        javax.swing.JPanel buttons = new javax.swing.JPanel(
+                new java.awt.GridLayout(1, 0, 6, 0));
+        buttons.setOpaque(false);
         if (!isCheerpJ()) {
             JButton open = new JButton("Open");
             open.setName("openJRockFolder");
@@ -9495,8 +9620,16 @@ public class JRock {
                             "The JRock folder", javax.swing.JOptionPane.WARNING_MESSAGE);
                 }
             });
-            where.add(open, BorderLayout.EAST);
+            buttons.add(open);
         }
+        // And the Help window, straight from here: the folder is half of what it
+        // explains, and it is the window F1 opens - without Configure under it.
+        JButton help = new JButton("Help (F1)");
+        help.setName("folderHelp");
+        help.setToolTipText("What JRock is, every shortcut, the folder and the notes (F1)");
+        help.addActionListener(e -> showHelpDialog(help));
+        buttons.add(help);
+        where.add(buttons, BorderLayout.EAST);
         where.setAlignmentX(0f);
         where.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE,
                 where.getPreferredSize().height));
@@ -10273,7 +10406,7 @@ public class JRock {
                + "listens all the time: speech starts a recording, and "
                + RECORD_SILENCE_MS / 1000.0 + " s of quiet ends it. What was said before "
                + "it was heard is not kept, so start with a word to be heard by. "
-               + "A red dot and \"Mic\" beside Clock show whenever the microphone is open.\n\n"
+               + "A red dot and \"Mic\" beside Append show whenever the microphone is open.\n\n"
                + (transcribeAvailable()
                   ? "With Transcribe recordings ticked, Windows speech recognition turns the "
                   + "recording into text typed into the prompt instead. The audio is kept "
@@ -10363,7 +10496,7 @@ public class JRock {
         keys.add(new String[] {"Ctrl+Shift+E", "Append the last N messages, standalone ones too, counting on"});
         keys.add(new String[] {"Ctrl+M", "Window size and position (Configure, Window tab)"});
         keys.add(new String[] {"Ctrl+,", "Configure"});
-        keys.add(new String[] {"F1", "This Help window"});
+        keys.add(new String[] {"F1", "Opens this Help window (also Help (F1) in What is in the JRock folder)"});
         javax.swing.JPanel shortcuts = new javax.swing.JPanel(new java.awt.GridBagLayout());
         shortcuts.setBorder(javax.swing.BorderFactory.createTitledBorder("Shortcuts"));
         java.awt.GridBagConstraints sc = new java.awt.GridBagConstraints();

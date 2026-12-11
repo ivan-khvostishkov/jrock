@@ -863,7 +863,7 @@ bill, and a guess is not one.
   answer is "a new line, nothing else". It starts off, and stays off next time, so that answer
   never depends on a window that has already closed.
   **It goes when the bottom bar has no room for it**, and comes back when it has. That row is
-  Send and Enter on one side, the microphone, Clock and Append on the other, and a `BorderLayout`
+  Send and Enter on one side, the microphone and Append on the other, and a `BorderLayout`
   gives each side the width it asks for: narrower than the two together, it does not shrink either
   — they run into each other, and what you see is a checkbox clipped to *"E"* against the mic's
   red dot. Which happens at an ordinary width, because [the mic label](#mic-always-on) §30 appears
@@ -871,7 +871,7 @@ bill, and a guess is not one.
 
   Enter is the one that gives way, being the least of the four: it starts unticked, it is never
   remembered, and what it does is also what Ctrl+Enter and Shift+Enter do whichever way it stands
-  — while Clock and Append say what goes out with the next message and the mic says the
+  — while Append says what goes out with the next message and the mic says the
   microphone is open. Hidden, the key types a new line, which is what the box says when it is
   unticked. The test is **measured**, not a width in pixels: the preferred widths of both sides
   against the room there is, re-checked on every resize and twice a second (the mic's own timer),
@@ -1058,7 +1058,7 @@ an answer is reused exactly as it was given.
 
 ## Clock
 
-**Clock** — the checkbox left of *Append*, **on by default** — sends the current
+**Clock** — a checkbox in [Configure](#configure-dialog-top-left-button) §28, on the *Model timeout* line, **on by default** — sends the current
 local time with each message, as one extra `system` message ahead of the dialog — and with it
 **your name**, when one is set in [Configure](#configure-dialog-top-left-button) §28:
 
@@ -2158,6 +2158,9 @@ includes in prior turns are expanded too.
 
 **Click the `__JRock/` label beside Configure → Merge PDFs...** — under *Merge two-sided (duplex)
 PDF scans...*, which is the clever version of this one.
+
+Under both, **Open PDFHero (pdfhero.nosocial.net)...** opens [PDFHero](https://pdfhero.nosocial.net),
+a sister project for working on PDFs in the browser, in the default browser.
 
 *a* + *b* + *c* = *d*: every page of every file you pick, in the order you pick them, each
 document's own pages in its own order. A letter and its appendices into one document; a scan that
@@ -4740,8 +4743,9 @@ session report again, so what changed is visible in the log rather than taken on
 - **Model timeout** — under the Model: how long a send waits for the answer before giving up, from
   10 seconds to 360, and **60** by default. A reasoning model on a long prompt can need minutes,
   and a quick one that has not answered in ten seconds is not going to. Kept per folder as
-  `model-timeout$`.
-- **Autobackup log** — on a line of its own, right under the Model, and **off by default**: after five
+  `model-timeout$`. **Clock** sits on the same line, after *seconds*: it used to be on the
+  window's bottom bar, but it is set once per folder and left (see [**Clock**](#clock) §09).
+- **Autobackup log to __JRock.bak/** — on a line of its own, right under the Model, and **off by default**: after five
   minutes without the cursor moving in the prompt, the whole `__JRock/` folder is zipped into
   `jrock-backup-yymmddhhmm.zip` in the working directory, with the Send button held for as
   long as it takes (see [**backup and restore**](#backup-and-restore) §12). Reported at startup
@@ -4931,15 +4935,20 @@ IntelliJ IDEA. That line wraps on a screen too narrow for it, such as a phone's.
 
 ### Help (the button on the first line)
 
-Which JRock this is — the title and version, repeated at the top — what it is, where to write
-about it — **jrock@nosocial.net** — and *Source, releases, donate*, which is this repository:
-both as links that open the mail program and the browser, each **address on its own line** under
-its caption, since on a phone a caption and an address never fit together and one label wrapping
-while the other did not looked like two different kinds of line. Then the whole **Shortcuts**
-list, **The JRock folder** — every file and subfolder JRock can keep in the working folder, each
-with the line that says what it holds (see
+JRock's mark at the top — the knife of the logo heading this README — then which JRock this is
+(*JRock version … (c) 2026 NoSocial.Net*) and what it is. Then the whole **Shortcuts** list,
+**The JRock folder** — every file and subfolder JRock can keep in the working folder, each with
+the line that says what it holds (see
 [**Persistence**](#persistence-crash-recovery--full-local-history) §10) — and the **Notes** on what
-every setting does and which file keeps it. All of it in one scrolling window that opens *on top
+every setting does and which file keeps it. Last, where to write about it — **jrock@nosocial.net**
+— and *Source, releases, donate*, which is this repository: both as links that open the mail
+program and the browser, each **address on its own line** under its caption, since on a phone a
+caption and an address never fit together.
+
+**F1** opens the same window from the main window, and so does **Help (F1)** beside *Open* in
+*What is in the JRock folder...* — neither needs Configure open.
+
+All of it in one scrolling window; from Configure's Help it opens *on top
 of* Configure and centred on it, so anything already typed into the form is still there when it
 closes.
 
@@ -5503,7 +5512,7 @@ it is included or transcribed like any other.
 - The thresholds are starting values, tested against synthetic sounds in `JRockEarsTest`. A
   given microphone and room may need them tuned (`JRock.Ears`).
 
-- **A red dot and "Mic" blink to the left of Clock** whenever the microphone is open: listening,
+- **A red dot and "Mic" blink to the left of Append** whenever the microphone is open: listening,
   or recording from Ctrl+Space, the menu, an agent or Mic always on. They are gone when it is
   closed.
 - **Unplug the microphone and it stops listening; plug it back in and it listens again**, on
@@ -5674,7 +5683,7 @@ waiting for.*
   plain click or tap rather than a right-click, the label being there for nothing else. *What is
   in the JRock folder...* first, naming every file and subfolder JRock can keep there (see
   [**Persistence**](#persistence-crash-recovery--full-local-history) §10), then Merge two-sided
-  (duplex) PDF scans... and Merge PDFs... above their own separator (see [**merging duplex
+  (duplex) PDF scans..., Merge PDFs... and Open PDFHero (pdfhero.nosocial.net)... above their own separator (see [**merging duplex
   scans**](#merging-duplex-scans-ghostscript) and [**merging
   PDFs**](#merging-pdfs-ghostscript)), then Backup log..., Load from backup... and
   Cleanup JRock files... (see [**backup and restore**](#backup-and-restore) §12 and [**cleaning

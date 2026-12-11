@@ -69,11 +69,18 @@ class JRockExplainsTest extends JRockGuiFixture {
     }
 
     @Test
-    @DisplayName("right-clicking Clock explains it, and does not tick it")
+    @DisplayName("right-clicking Clock, in Configure, explains it, and does not tick it")
     void explainsClockWithoutTickingIt() throws Exception {
         awaitReadyCount(1);
 
-        JCheckBox clock = checkBox("Clock");
+        // In Configure, on the Model timeout line - no longer on the window's bottom bar.
+        JOptionPaneFixture configure = openConfigure();
+        JCheckBox clock = robot.finder().find(configure.target(),
+                new GenericTypeMatcher<JCheckBox>(JCheckBox.class) {
+                    @Override protected boolean isMatching(JCheckBox box) {
+                        return "clock".equals(box.getName());
+                    }
+                });
         boolean before = selectionOf(clock);
         rightClick(clock);
 
@@ -89,6 +96,7 @@ class JRockExplainsTest extends JRockGuiFixture {
         assertThat(selectionOf(clock))
                 .describedAs("Clock, after being asked what it does")
                 .isEqualTo(before);
+        press(configure.cancelButton());
     }
 
     @Test
