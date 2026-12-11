@@ -65,7 +65,7 @@ class JRockHeicIncludeTest extends JRockGuiFixture {
         // 3. Included as a picture, from that JPEG.
         assertThat(logPane().text()).describedAs("the log pane's text")
                 .contains("Image: 64 x 48")
-                .contains("from __JRock/includes/IMG_0001.HEIC.magick.jpg");
+                .contains("from _'__JRock/includes/IMG_0001.HEIC.magick.jpg'_");
         assertThat(countOccurrences(promptArea().text(), "@img "))
                 .describedAs("@img tokens in the prompt").isEqualTo(1);
     }

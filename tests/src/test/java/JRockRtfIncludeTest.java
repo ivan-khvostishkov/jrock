@@ -48,7 +48,7 @@ class JRockRtfIncludeTest extends JRockGuiFixture {
                 .describedAs("the log pane's text")
                 .contains("Converting RTF to Markdown with Swing's RTF reader: ")
                 .contains("Markdown written to ")
-                .contains("Inserted 1 new @txt token(s) for quarterly.rtf.");
+                .contains("Inserted 1 new @txt token(s) for _'quarterly.rtf'_.");
 
         // 2. The Markdown landed where the README says it does, named after the RTF.
         Path markdown = workingDirectory().resolve("__JRock").resolve("includes")
@@ -87,11 +87,11 @@ class JRockRtfIncludeTest extends JRockGuiFixture {
         // No token line to wait for here - the refusal is the last thing said about
         // this file, so that is what the wait is on.
         chooseInTheIncludeDialog(RTF_FILTER, notRtf);
-        awaitLogLine("No text found in renamed.rtf", CONVERSION_TIMEOUT_SECONDS);
+        awaitLogLine("No text found in _'renamed.rtf'_", CONVERSION_TIMEOUT_SECONDS);
 
         assertThat(logPane().text())
                 .describedAs("the log pane's text")
-                .contains("No text found in renamed.rtf; nothing included.");
+                .contains("No text found in _'renamed.rtf'_; nothing included.");
         assertThat(promptArea().text()).describedAs("the prompt").doesNotContain("@txt ");
         assertThat(workingDirectory().resolve("__JRock").resolve("includes")
                 .resolve("renamed.rtf.md"))

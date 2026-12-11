@@ -74,8 +74,8 @@ class JRockIncludeDirectoryTest extends JRockGuiFixture {
 
         // 2. What was not taken is named in the log, and counted.
         assertThat(logPane().text()).describedAs("the log pane's text")
-                .contains("Skipped " + dir.resolve("c-archive.xyz") + ": not a type Include file takes.")
-                .contains("Include directory " + dir + ": 7 file(s) included, 1 skipped.");
+                .contains("Skipped _'" + dir.resolve("c-archive.xyz") + "'_: not a type Include file takes.")
+                .contains("Include directory _'" + dir + "'_: 7 file(s) included, 1 skipped.");
     }
 
     private static void write(Path file, String text) throws Exception {

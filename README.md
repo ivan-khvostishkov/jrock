@@ -1661,8 +1661,8 @@ session** — so the picture is a file you own, in the folder the log names, wit
 own:
 
 ```
-Saved the png the reply carried (175,969 bytes): C:\work\JRock\includes\20261010-202058-403.png
-Included @img 078adf22bb5d from __JRock/includes/20261010-202058-403.png
+Saved the png the reply carried (175,969 bytes): _'__JRock/includes/20261010-202058-403.png'_
+Included @img 078adf22bb5d from _'__JRock/includes/20261010-202058-403.png'_
 With a Markdown reference above it: ![Image: 1004 x 669, 17.0 cm x 11.3 cm @ 150 DPI, 671,676 pixels, 175,969 bytes](20261010-202058-403.png)
 Image: 1004 x 669, 17.0 cm x 11.3 cm @ 150 DPI, 671,676 pixels, 175,969 bytes
 ```
@@ -1786,7 +1786,7 @@ folder you own:
 
 ```
 Copied for the include: C:\photos\IMG_4002.jpg -> C:\demo\JRock\includes\IMG_4002.jpg
-Included @img 1f3a9c0b7e42 from __JRock/includes/IMG_4002.jpg
+Included @img 1f3a9c0b7e42 from _'__JRock/includes/IMG_4002.jpg'_
 ```
 
 Two different files of the same name both survive, the second as `IMG_4002-2.jpg`; the same
@@ -1849,7 +1849,7 @@ history it is:
 
 | In the log | What it means |
 |---|---|
-| `Included @img <hash> from <path>` (or `@txt`, or `@audio`) | remember `<hash>` → `<path>`, replacing an earlier path for that hash — the file was included again, perhaps from somewhere else. A file inside `__JRock/` is written as `__JRock/...` and read back in the working directory's own `__JRock/`, so a folder copied or restored elsewhere finds its includes; an older absolute path is followed to the same file under this `__JRock/` when it is there |
+| `Included @img <hash> from _'<path>'_` (or `@txt`, or `@audio`) | remember `<hash>` → `<path>`, replacing an earlier path for that hash — the file was included again, perhaps from somewhere else. The path is written `_'…'_` (see *How the log writes a file*); a line from before that, without the marks, is read the same. A file inside `__JRock/` is written as `__JRock/...` and read back in the working directory's own `__JRock/`, so a folder copied or restored elsewhere finds its includes; an older absolute path is followed to the same file under this `__JRock/` when it is there |
 | a message (yours or the model's) referring to a hash | that hash is wanted, at the path remembered for it **at that point**, so a later include cannot rewrite what an earlier message meant |
 
 Both spellings of a reference count: the `@img`/`@txt`/`@audio` token, and the
@@ -5493,7 +5493,8 @@ the items are greyed out. And the same menu opens on a phone, from a long press 
 has for everything the Ctrl shortcuts do, and the page turns it into the right-click Swing is
 waiting for.*
 
-- **Log pane** — *Select previous answer*, Save log copy as..., Print... The first
+- **Log pane** — *Select previous answer*, *Select previous file / URL*, Save log copy as...,
+  Print... The first
   (**Ctrl+Shift+A**) selects the **body of the most recent answer, whole** — not the teal role
   header above it, not the gray lines under it — which is the selection everything else in this
   menu acts on: ask for a letter to be drafted, select the answer, export it as a document.
@@ -5526,6 +5527,23 @@ waiting for.*
   path holds spaces — `C:\Program Files\...` — and nothing in running text says where one ends,
   so select the name, all of it, and nothing else. Surrounding spaces, a trailing newline and a
   pair of quotation marks around it are forgiven.
+
+  **How the log writes a file or an address: `_'name'_`.** Every file and every address JRock
+  puts in its log is written from the object itself (a `Path`, a `URI`) by one rule, never pasted
+  together from text: in **single quotes**, so it can be copied straight into a shell — `cp`,
+  `mv`, `wget` — whatever spaces it holds (a quote inside a name is written `'\''`, the way a
+  shell wants it; inside an address it is `%27`), and between **underscores**, so where one name
+  ends is never a guess. The window **underlines** the name between the quotes. A file inside
+  this folder's `__JRock/` is written from the working directory —
+  `_'__JRock/includes/IMG_4002.png'_` — so a log restored on another machine names the files
+  that came with it; any other file by its absolute path. The marks are in the log file too, so a
+  reloaded log is marked the same way.
+
+  *Select previous file / URL* walks up those names as *Select previous answer* walks up the
+  answers: the last one first, chosen again the one before it, up to the first, where it stays.
+  It selects the name **in its quotes** — `'__JRock/includes/IMG_4002.png'` — which is what Copy
+  puts into a shell as it is, and what **Ctrl+Shift+L** opens (a `__JRock/…` name from the
+  working directory) or **Ctrl+Shift+U** opens as an address.
 
   **Two checks, at two moments.** What the selection *looks like* decides whether the item is
   live, and costs nothing on a right-click: a drive and a separator, a UNC share, or an absolute

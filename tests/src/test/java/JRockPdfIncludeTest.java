@@ -82,7 +82,7 @@ class JRockPdfIncludeTest extends JRockGuiFixture {
         assertThat(copy).describedAs("the PDF's copy").exists();
         assertThat(Files.readAllBytes(copy)).isEqualTo(Files.readAllBytes(pdf));
         assertThat(logPane().text()).describedAs("the log pane's text")
-                .contains("Copied for the include: " + pdf + " -> ");
+                .contains("Copied for the include: _'" + pdf + "'_ -> ");
         String gsLine = logLines().get(lineStartingWith(logLines(),
                 "Converting PDF with Ghostscript: "));
         assertThat(gsLine).describedAs("the logged Ghostscript command line")

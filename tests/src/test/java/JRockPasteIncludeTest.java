@@ -49,8 +49,8 @@ class JRockPasteIncludeTest extends JRockGuiFixture {
         assertThat(back.getWidth()).isEqualTo(90);
         assertThat(back.getHeight()).isEqualTo(60);
         assertThat(logPane().text()).describedAs("the log pane's text")
-                .contains("Pasted picture saved: __JRock/includes/" + saved.getFileName() + " (90 x 60)")
-                .contains("from __JRock/includes/" + saved.getFileName());
+                .contains("Pasted picture saved: _'__JRock/includes/" + saved.getFileName() + "'_ (90 x 60)")
+                .contains("from _'__JRock/includes/" + saved.getFileName() + "'_");
         assertThat(countOccurrences(promptArea().text(), "@img "))
                 .describedAs("@img tokens in the prompt").isEqualTo(1);
     }

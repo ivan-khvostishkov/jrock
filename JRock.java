@@ -1313,10 +1313,10 @@ public class JRock {
                 try {
                     deleteRecursively(folder);
                     log.gray("Removed the leftover " + JROCK_DIR + "/"
-                            + folder.getFileName() + "/ - " + size[0] + " file(s), "
+                            + shown(folder.getFileName()) + "/ - " + size[0] + " file(s), "
                             + fmtNum(size[1]) + " bytes");
                 } catch (IOException ex) {
-                    log.gray("Could not remove " + folder + ": " + ex.getMessage()
+                    log.gray("Could not remove " + shown(folder) + ": " + ex.getMessage()
                             + " - it is still there, and nothing in it is read");
                 }
             }
@@ -1544,13 +1544,13 @@ public class JRock {
         String stored = readFileQuietly(configFile());
         if (stored == null) {
             saveConfigQuietly();
-            settingsSource = "__JRock/jrock-config.txt (created with the current settings)";
+            settingsSource = shown(configFile()) + " (created with the current settings)";
         } else {
             java.util.Map<String, String> settings = parseConfig(stored);
             String endpoint = settings.get(CONFIG_ENDPOINT);
             if (endpoint != null && !endpoint.isEmpty()) {
                 ENDPOINT = endpoint;
-                endpointSource = "from __JRock/jrock-config.txt";
+                endpointSource = "from " + shown(configFile());
                 applyRegionOfEndpoint();
             }
             String model = settings.get(CONFIG_MODEL);
@@ -1595,7 +1595,7 @@ public class JRock {
                 try { logChooserDir.set(Paths.get(logSaveDir)); }
                 catch (java.nio.file.InvalidPathException ignore) { /* stays the folder */ }
             }
-            settingsSource = "__JRock/jrock-config.txt";
+            settingsSource = shown(configFile());
         }
         adoptKeyOfWorkingDir();
     }
@@ -1608,15 +1608,15 @@ public class JRock {
         if (stored == null) {
             atomicWriteQuietly(keyFile(), "");
             apiKey = null;
-            apiKeySource = "none yet - put one in __JRock/bedrock-key.txt, "
+            apiKeySource = "none yet - put one in " + shown(keyFile()) + ", "
                     + "or type it into Configure";
             return;
         }
         String key = stored.trim();
         apiKey = key.isEmpty() ? null : key;
         apiKeySource = key.isEmpty()
-                ? "none yet - __JRock/bedrock-key.txt is empty, and Configure fills it in"
-                : "loaded from __JRock/bedrock-key.txt";
+                ? "none yet - " + shown(keyFile()) + " is empty, and Configure fills it in"
+                : "loaded from " + shown(keyFile());
     }
 
     // Writes the key to the working folder, where the next start reads it from. One
@@ -2357,13 +2357,13 @@ public class JRock {
             try {
                 Files.createDirectories(candidate);
             } catch (IOException ex) {
-                workingDirNote = "(" + WORKING_DIR_FLAG + " " + candidate
+                workingDirNote = "(" + WORKING_DIR_FLAG + " " + shown(candidate)
                         + " could not be created - ignored: " + ex.getMessage() + ")";
                 return;
             }
         }
         if (!Files.isDirectory(candidate)) {
-            workingDirNote = "(" + WORKING_DIR_FLAG + " " + candidate
+            workingDirNote = "(" + WORKING_DIR_FLAG + " " + shown(candidate)
                     + " is not a directory - ignored)";
             return;
         }
@@ -2392,13 +2392,13 @@ public class JRock {
             return;
         }
         if (!Files.isDirectory(candidate)) {
-            promptsDirNote = candidate + " (not a directory - using the working directory)";
+            promptsDirNote = shown(candidate) + " (not a directory - using the working directory)";
         } else if (candidate.equals(workingDir) && installedPrompts() == null) {
             // Accepted, and then deliberately not stored: prompts already open here.
             // Left as null to keep promptsDir's invariant (see its declaration). Still
             // reported, because the flag WAS given and silence would look like it had
             // been dropped.
-            promptsDirNote = candidate + " (same as the working directory)";
+            promptsDirNote = shown(candidate) + " (same as the working directory)";
         } else {
             promptsDir = candidate;
         }
@@ -2625,6 +2625,71 @@ public class JRock {
         return JROCK_DIR + "/" + own.relativize(abs).toString().replace('\\', '/');
     }
 
+    // ---- How a file or an address is written into the log ---------------------
+    //
+    // _'name'_ : in single quotes, so the name can be copied straight into a shell -
+    // cp, mv, wget - whatever spaces it holds, with a quote inside it written as '\''
+    // the way a shell wants it; and between underscores, so a reader, a program and
+    // Select previous file / URL can all tell where one name ends. The pane underlines
+    // what is between the quotes (see appendMarked). The underscores and the quotes are
+    // in the log file too, so a log read back - by Reload, by a restore on another
+    // machine - is marked the same way.
+    //
+    // ALWAYS FROM THE OBJECT. A file is a Path and an address a URI everywhere a line
+    // is made of them; the string is made here and nowhere else, so every name in the
+    // log is written by the same rule and read back by the same one (unshown).
+    //
+    // A file inside this folder's __JRock/ is named from the working directory (see
+    // includeLogPath), which is what lets a copied log find its files again; any other
+    // absolute name as it is; a bare name - a getFileName() - as it is too.
+    static String shown(Path file) {
+        if (file == null) return shownText("");
+        return shownText(file.isAbsolute() ? includeLogPath(file) : file.toString());
+    }
+
+    // An address, with any quote in it percent-encoded - still the same address, and
+    // nothing a shell or the marking has to escape.
+    static String shown(java.net.URI address) {
+        return shownText(address == null ? "" : address.toString().replace("'", "%27"));
+    }
+
+    // An address JRock was handed as text - typed, pasted, read out of a reply - made
+    // into a URI first, and written as itself when it is not one a URI can hold.
+    static String shownUrl(String address) {
+        java.net.URI uri = uriOf(address);
+        return uri != null ? shown(uri) : shownText(address == null ? "" : address);
+    }
+
+    static java.net.URI uriOf(String address) {
+        if (address == null) return null;
+        try {
+            return new java.net.URI(address.strip());
+        } catch (java.net.URISyntaxException notOne) {
+            return null;
+        }
+    }
+
+    static String shownText(String text) {
+        return "_'" + text.replace("'", "'\\''") + "'_";
+    }
+
+    // One _'...'_ in a line: group 1 is what is between the quotes, still escaped.
+    static final java.util.regex.Pattern SHOWN =
+            java.util.regex.Pattern.compile("_'((?:[^'\\n]|'\\\\'')*)'_");
+
+    // A name as written by shown, back to the name; anything else as it is.
+    static String unshown(String written) {
+        if (written == null) return null;
+        String text = written.strip();
+        java.util.regex.Matcher m = SHOWN.matcher(text);
+        if (m.matches()) return m.group(1).replace("'\\''", "'");
+        // A selection of the quoted part alone, without the underscores.
+        if (text.length() >= 2 && text.startsWith("'") && text.endsWith("'")) {
+            return text.substring(1, text.length() - 1).replace("'\\''", "'");
+        }
+        return text;
+    }
+
     // The file an include line names, read back (see includeLogPath): "__JRock/..." in
     // this working directory's own folder, anything else as written. An absolute path
     // written before includes were named this way, by a log that has since been copied
@@ -2632,7 +2697,7 @@ public class JRock {
     // folder's __JRock/ when that is where it now is: the part after the last __JRock
     // in it, whichever separators it was written with. Null when the text is no path.
     static Path includePathOfLog(String written) {
-        String text = written.trim();
+        String text = unshown(written.trim());
         String prefix = JROCK_DIR + "/", winPrefix = JROCK_DIR + "\\";
         try {
             if (text.startsWith(prefix) || text.startsWith(winPrefix)) {
@@ -2961,6 +3026,45 @@ public class JRock {
         // Each answer is found in the pane the way selectLast finds the last one, from
         // the end upwards, each search starting above where the later one was found, so
         // two answers with the same words are still two places.
+        // Select previous file / URL: the last file or address the log names - written
+        // _'name'_ (see shown) - and chosen again with one of them selected, the one
+        // before it, up to the first, where it stays, as Select previous answer does.
+        // What is selected is the name in its quotes, 'name': what a shell takes as
+        // it is when it is copied, and what Ctrl+Shift+L or Ctrl+Shift+U then opens.
+        // False when the log names none. On the EDT.
+        boolean namesAFile() {
+            try {
+                javax.swing.text.Document doc = pane.getDocument();
+                return SHOWN.matcher(doc.getText(0, doc.getLength())).find();
+            } catch (BadLocationException ex) {
+                return false;
+            }
+        }
+
+        boolean selectPreviousShown() {
+            try {
+                javax.swing.text.Document doc = pane.getDocument();
+                String shown = doc.getText(0, doc.getLength());
+                int selStart = pane.getSelectionStart(), selEnd = pane.getSelectionEnd();
+                java.util.List<int[]> spans = new ArrayList<>();
+                java.util.regex.Matcher m = SHOWN.matcher(shown);
+                while (m.find()) spans.add(new int[] { m.start(1) - 1, m.end(1) + 1 });
+                if (spans.isEmpty()) return false;
+                int pick = spans.size() - 1;
+                for (int i = spans.size() - 1; i >= 0; i--) {
+                    int[] s = spans.get(i);
+                    if (s[0] == selStart && s[1] == selEnd) {
+                        pick = Math.max(0, i - 1);   // the one above it; on the first, stay
+                        break;
+                    }
+                }
+                int[] s = spans.get(pick);
+                return select(s[0], s[1] - s[0]);
+            } catch (BadLocationException ex) {
+                return false;
+            }
+        }
+
         boolean selectPreviousAnswer() {
             try {
                 javax.swing.text.Document doc = pane.getDocument();
@@ -3256,7 +3360,8 @@ public class JRock {
                 SimpleAttributeSet attrs = new SimpleAttributeSet();
                 StyleConstants.setForeground(attrs, (java.awt.Color) run[1]);
                 try {
-                    doc.insertString(at, (String) run[0], attrs);
+                    if (run[1] == java.awt.Color.GRAY) insertMarked(at, (String) run[0], attrs);
+                    else doc.insertString(at, (String) run[0], attrs);
                     at += ((String) run[0]).length();
                 } catch (BadLocationException ignored) {
                     // 0..length is always valid; ignore defensively.
@@ -3386,12 +3491,38 @@ public class JRock {
         private void appendStyledRaw(String text, java.awt.Color color) {
             SimpleAttributeSet attrs = new SimpleAttributeSet();
             StyleConstants.setForeground(attrs, color);
+            appendMarked(text, attrs);
+        }
+
+        // Inserts text at the end of the pane, with every file or address in it written
+        // the shown way - _'name'_ - underlined between its quotes, the underscores and
+        // the quotes themselves left plain. The text is unchanged: what is underlined is
+        // what Select previous file / URL selects and what Ctrl+Shift+L / U open.
+        private void appendMarked(String text, SimpleAttributeSet attrs) {
             try {
-                pane.getStyledDocument().insertString(
-                        pane.getStyledDocument().getLength(), text, attrs);
+                insertMarked(pane.getStyledDocument().getLength(), text, attrs);
             } catch (BadLocationException ignored) {
                 // Position is always valid (document end); ignore defensively.
             }
+        }
+
+        // The same at any offset (the restore puts earlier lines in at the top).
+        private void insertMarked(int offset, String text, SimpleAttributeSet attrs)
+                throws BadLocationException {
+            javax.swing.text.StyledDocument doc = pane.getStyledDocument();
+            SimpleAttributeSet marked = new SimpleAttributeSet(attrs);
+            StyleConstants.setUnderline(marked, true);
+            java.util.regex.Matcher m = SHOWN.matcher(text);
+            int at = 0, to = offset;
+            while (m.find()) {
+                String before = text.substring(at, m.start(1));
+                doc.insertString(to, before, attrs);
+                to += before.length();
+                doc.insertString(to, m.group(1), marked);
+                to += m.group(1).length();
+                at = m.end(1);
+            }
+            doc.insertString(to, text.substring(at), attrs);
         }
 
         private void appendStyled(String line, java.awt.Color color, boolean follow) {
@@ -3405,11 +3536,15 @@ public class JRock {
             int from = pane.getSelectionStart();
             int to = pane.getSelectionEnd();
             boolean selecting = from != to;
-            try {
-                pane.getStyledDocument().insertString(
-                        pane.getStyledDocument().getLength(), line + "\n", attrs);
-            } catch (BadLocationException ignored) {
-                // Position is always valid (document end); ignore defensively.
+            if (color == java.awt.Color.GRAY) {
+                appendMarked(line + "\n", attrs);    // JRock's own lines name files
+            } else {
+                try {
+                    pane.getStyledDocument().insertString(
+                            pane.getStyledDocument().getLength(), line + "\n", attrs);
+                } catch (BadLocationException ignored) {
+                    // Position is always valid (document end); ignore defensively.
+                }
             }
             if (selecting) {
                 // The insert went in at the very end, past the selection, so its offsets
@@ -3499,7 +3634,18 @@ public class JRock {
         if (text == null || text.length() <= GRAY_RUN_MAX) return text;
         StringBuilder out = new StringBuilder(text.length() + 64);
         int run = 0;
+        // A file or an address written the shown way is left whole: a space put into
+        // one would go along with it into a shell or a browser when it is copied.
+        java.util.regex.Matcher shownName = SHOWN.matcher(text);
+        int skipFrom = shownName.find() ? shownName.start() : -1;
         for (int i = 0; i < text.length(); i++) {
+            if (i == skipFrom) {
+                out.append(text, i, shownName.end());
+                run += shownName.end() - i;
+                i = shownName.end() - 1;
+                skipFrom = shownName.find() ? shownName.start() : -1;
+                continue;
+            }
             char c = text.charAt(i);
             out.append(c);
             if (Character.isWhitespace(c)) { run = 0; continue; }
@@ -3591,18 +3737,18 @@ public class JRock {
 
         // The session report begins here; the working directory is its first line.
         // A restored log already ends with its own trailing blank line.
-        log.gray("Working directory: " + workingDir
+        log.gray("Working directory: " + shown(workingDir)
                 + (workingDirNote == null ? "" : "  " + workingDirNote));
         // Only when prompts don't simply follow the working directory - saying so
         // when they do would just repeat the line above. promptsDirNote covers the
         // cases where promptsDir is null but something still needs explaining: a
         // --prompts-dir that was rejected, or one that named the working directory.
         if (promptsDir != null) {
-            log.gray("Prompts: " + promptsDir);
+            log.gray("Prompts: " + shown(promptsDir));
         } else if (promptsDirNote != null) {
             log.gray("Prompts: " + promptsDirNote);
         } else if (installedPrompts() != null) {
-            log.gray("Prompts: " + installedPrompts() + " (beside jrock.jar)");
+            log.gray("Prompts: " + shown(installedPrompts()) + " (beside jrock.jar)");
         }
         // App identity + local date/time in the user's locale/format.
         log.gray("JRock version " + VERSION + " - " + humanNow());
@@ -3632,9 +3778,9 @@ public class JRock {
         // The one place the address is spelled out in full; later request lines log the
         // path alone, which keeps them narrow enough to read on a phone.
         if (endpointSource != null) {
-            log.gray("API endpoint: " + ENDPOINT + " (" + endpointSource + ")");
+            log.gray("API endpoint: " + shownUrl(ENDPOINT) + " (" + endpointSource + ")");
         } else {
-            log.gray("API endpoint: " + ENDPOINT);
+            log.gray("API endpoint: " + shownUrl(ENDPOINT));
         }
         log.gray("Configured model: " + MODEL_ID);
         resolveAndLogCard(MODEL_ID, log);
@@ -3981,7 +4127,7 @@ public class JRock {
             String fromArg = (argPath == null) ? null : readFileQuietly(argPath);
             if (fromArg != null) {
                 initialPrompt = fromArg;
-                promptSource = "command-line file (read-only): " + argPath;
+                promptSource = "command-line file (read-only): " + shown(argPath);
             } else {
                 initialPrompt = PROMPT;
                 promptSource = "default (could not read "
@@ -4277,7 +4423,7 @@ public class JRock {
                     ? cachedAnswer(prompt, cachedFrom) : null;
             if (cached != null) {
                 log.gray("Local prompt cache: this prompt was answered before - reusing "
-                        + "__JRock/messages/" + cachedFrom[0].getFileName()
+                        + shown(cachedFrom[0])
                         + ", with no call to Bedrock.");
                 log.gray("");
                 log.assistant(cached, extend);
@@ -4988,6 +5134,11 @@ public class JRock {
         // as often as not.
         javax.swing.JMenuItem selectAnswerItem = addEditItem(logMenu,
                 "Select previous answer", output, log::selectPreviousAnswer);
+        // The same walk up the log for the files and addresses JRock names in it (see
+        // selectPreviousShown), each selected in its quotes, ready for Ctrl+Shift+L
+        // (open the file), Ctrl+Shift+U (open the address) or Copy into a shell.
+        javax.swing.JMenuItem selectShownItem = addEditItem(logMenu,
+                "Select previous file / URL", output, log::selectPreviousShown);
         javax.swing.JMenuItem saveLogItem =
                 addMenuItem(logMenu, "Save log copy as...", () -> saveLogAs(frame, log));
         addMenuItem(logMenu, "Reload log from disk", reloadLog);
@@ -5033,6 +5184,7 @@ public class JRock {
             @Override public void popupMenuWillBecomeVisible(javax.swing.event.PopupMenuEvent e) {
                 boolean selected = log.selectedText() != null;
                 selectAnswerItem.setEnabled(log.lastAnswer() != null);
+                selectShownItem.setEnabled(log.namesAFile());
                 saveLogItem.setText(selected ? "Save selected text as..." : "Save log copy as...");
                 printLogItem.setText(selected ? "Print selected text..."  : "Print...");
                 // THE LOG'S OWN SELECTION, because this is the log's menu. The prompt's
@@ -6573,7 +6725,7 @@ public class JRock {
         if (file == null) return "there is no prompt file to load.";
         boolean justTheName = file.equals(file.getFileName());
         if (!file.isAbsolute() && !justTheName) {
-            return file + " is neither an absolute path nor a file name of this folder. "
+            return shown(file) + " is neither an absolute path nor a file name of this folder. "
                     + "Give one or the other: Paths.get(\"one.txt\") is read from the "
                     + "folder this is running in, and an absolute path from anywhere.";
         }
@@ -6581,15 +6733,15 @@ public class JRock {
                 ? Paths.get("").toAbsolutePath().resolve(file)
                 : file.toAbsolutePath().normalize();
         String loaded = readFileQuietly(source);
-        if (loaded == null) return "could not read " + source;
+        if (loaded == null) return "could not read " + shown(source);
         // The same guard Ctrl+O applies, and for the same reason: a prompt is text, and
         // an image loaded as one fills the prompt area with rubbish.
-        if (looksBinary(loaded)) return source + " does not look like a text file.";
+        if (looksBinary(loaded)) return shown(source) + " does not look like a text file.";
         onEdt(() -> {
             live.input.setText(loaded);      // triggers the autosave, as Ctrl+O does
             live.input.setCaretPosition(live.input.getDocument().getLength());
         });
-        live.log.gray("Loaded prompt from (read-only): " + source);
+        live.log.gray("Loaded prompt from (read-only): " + shown(source));
         return null;
     }
 
@@ -6677,11 +6829,11 @@ public class JRock {
         // attachment. A relative path would be resolved against the process's working
         // directory, which an agent did not choose and the Configure dialog can change.
         if (!file.isAbsolute()) {
-            return file + " is not an absolute path. What is included comes from "
+            return shown(file) + " is not an absolute path. What is included comes from "
                     + "wherever it is, so say where that is in full.";
         }
         Path path = file.toAbsolutePath().normalize();
-        if (!Files.isRegularFile(path)) return "not a file: " + path;
+        if (!Files.isRegularFile(path)) return "not a file: " + shown(path);
         int before = promptTokenCount(live);
         // The include dialog's own path, and nothing beside it: what a PDF, an RTF, a
         // picture or a spreadsheet becomes is read off the extension and this folder's
@@ -6693,14 +6845,14 @@ public class JRock {
         try {
             includeFile(act, path);
         } catch (RuntimeException ex) {
-            return "including " + path + " failed: " + ex;
+            return "including " + shown(path) + " failed: " + ex;
         }
         live.log.gray("");   // closes the include block, as the dialog's own done() does
         int after = promptTokenCount(live);
         if (after == before) {
-            return "nothing was included from " + path + " - the log says why.";
+            return "nothing was included from " + shown(path) + " - the log says why.";
         }
-        live.log.gray("Included " + (after - before) + " file(s) from " + path.getFileName()
+        live.log.gray("Included " + (after - before) + " file(s) from " + shown(path.getFileName())
                 + ", as this folder is set to read them.");
         live.log.gray("");
         return null;
@@ -6945,7 +7097,7 @@ public class JRock {
         // tick in Configure is about the menu item a person just chose.
         String failure = writeMarkdownExport(live.log, selected[0], true, false,
                 "DOCX (A4 portrait)", target, false);
-        return failure == null ? null : "could not export " + target + ": " + failure;
+        return failure == null ? null : "could not export " + shown(target) + ": " + failure;
     }
 
 
@@ -6978,7 +7130,7 @@ public class JRock {
         Path target = Paths.get(file).toAbsolutePath().normalize();
         String failure = writeMarkdownExport(live.log, markdown[0], true, false,
                 "DOCX (A4 portrait)", target, false);
-        return failure == null ? null : "could not export " + target + ": " + failure;
+        return failure == null ? null : "could not export " + shown(target) + ": " + failure;
     }
 
     // Empties the prompt, as selecting it all and deleting would. Returns null, or why not.
@@ -7556,8 +7708,8 @@ public class JRock {
         Path front = Paths.get(frontFile).toAbsolutePath().normalize();
         Path back = Paths.get(backFile).toAbsolutePath().normalize();
         Path out = Paths.get(outFile).toAbsolutePath().normalize();
-        if (!Files.isRegularFile(front)) return "no such file: " + front;
-        if (!Files.isRegularFile(back)) return "no such file: " + back;
+        if (!Files.isRegularFile(front)) return "no such file: " + shown(front);
+        if (!Files.isRegularFile(back)) return "no such file: " + shown(back);
         if (front.equals(back)) return "the front pass and the back pass are the same file.";
         if (out.equals(front) || out.equals(back)) {
             return "the merge would write over one of the two scans it reads.";
@@ -7566,8 +7718,8 @@ public class JRock {
             duplexProblem = null;
             duplexSilent = true;
             try {
-                live.log.gray("Duplex merge for an automation, front pass: " + front);
-                live.log.gray("Duplex merge, back pass (in reverse): " + back);
+                live.log.gray("Duplex merge for an automation, front pass: " + shown(front));
+                live.log.gray("Duplex merge, back pass (in reverse): " + shown(back));
                 runDuplexMerge(live.frame, live.log, engine, front, back, out);
             } catch (RuntimeException ex) {
                 return "the merge failed: " + ex;
@@ -9808,7 +9960,7 @@ public class JRock {
                                   java.util.function.Consumer<Boolean> sendGate,
                                   boolean ask) {
         if (!Files.isDirectory(jrockDir())) {
-            backupNote(frame, log, ask, "There is no " + jrockDir()
+            backupNote(frame, log, ask, "There is no " + shown(jrockDir())
                     + " folder yet - nothing to back up.",
                     javax.swing.JOptionPane.INFORMATION_MESSAGE);
             return;
@@ -9817,7 +9969,7 @@ public class JRock {
         try {
             Files.createDirectories(backupDir());
         } catch (IOException ex) {
-            backupNote(frame, log, ask, "Could not create " + backupDir() + ": " + ex,
+            backupNote(frame, log, ask, "Could not create " + shown(backupDir()) + ": " + ex,
                     javax.swing.JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -9849,7 +10001,7 @@ public class JRock {
         if (zip.startsWith(jrockDir().toAbsolutePath().normalize())) {
             backupNote(frame, log, ask,
                     "A backup cannot be written inside the folder it packs.\nChoose a "
-                    + "place outside " + jrockDir() + ".",
+                    + "place outside " + shown(jrockDir()) + ".",
                     javax.swing.JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -9858,7 +10010,7 @@ public class JRock {
         // that writes to the log without being asked, so it is the only thing that must
         // not move the view out from under a reader (see LogView.grayQuiet).
         java.util.function.Consumer<String> note = ask ? log::gray : log::grayQuiet;
-        note.accept("Backing up " + jrockDir() + " to " + zip + " ...");
+        note.accept("Backing up " + shown(jrockDir()) + " to " + shown(zip) + " ...");
         sendGate.accept(false);
         new SwingWorker<String, Void>() {
             private long files, bytes, skipped;
@@ -9873,7 +10025,7 @@ public class JRock {
                     skipped = counts[2];
                     return null;
                 } catch (IOException ex) {
-                    return "Could not write the backup " + zip + ": " + ex;
+                    return "Could not write the backup " + shown(zip) + ": " + ex;
                 }
             }
 
@@ -9883,11 +10035,11 @@ public class JRock {
                 try {
                     failure = get();
                 } catch (Exception ex) {
-                    failure = "Could not write the backup " + zip + ": " + ex;
+                    failure = "Could not write the backup " + shown(zip) + ": " + ex;
                 }
                 if (failure == null) {
                     note.accept("Backed up " + files + " file(s), " + fmtNum(bytes)
-                            + " bytes, to " + zip);
+                            + " bytes, to " + shown(zip));
                     if (skipped > 0) {
                         note.accept(skipped + " file(s) were being written while the backup "
                                 + "ran and were left out of it. Nothing is missing from "
@@ -10175,7 +10327,7 @@ public class JRock {
             if (choice != javax.swing.JOptionPane.OK_OPTION) return;
         }
 
-        log.gray("Restoring " + zip + " into " + target + " ...");
+        log.gray("Restoring " + shown(zip) + " into " + shown(target) + " ...");
         sendGate.accept(false);
         new SwingWorker<String, Void>() {
             private long files;
@@ -10188,7 +10340,7 @@ public class JRock {
                     files = unpackBackup(zip, target);
                     return null;
                 } catch (IOException ex) {
-                    return "Could not restore " + zip + " into " + target + ": " + ex;
+                    return "Could not restore " + shown(zip) + " into " + shown(target) + ": " + ex;
                 }
             }
 
@@ -10198,7 +10350,7 @@ public class JRock {
                 try {
                     failure = get();
                 } catch (Exception ex) {
-                    failure = "Could not restore " + zip + " into " + target + ": " + ex;
+                    failure = "Could not restore " + shown(zip) + " into " + shown(target) + ": " + ex;
                 }
                 if (failure != null) {
                     log.gray(failure);
@@ -10220,7 +10372,7 @@ public class JRock {
                 System.setProperty("user.dir", target.toString());
                 applyWindowIdentity(frame);
                 initSession(log, input, adoptPromptOfWorkingDir(input));
-                log.gray("Restored " + files + " file(s) from " + zip);
+                log.gray("Restored " + files + " file(s) from " + shown(zip));
                 sendGate.accept(true);
             }
         }.execute();
@@ -10527,7 +10679,23 @@ public class JRock {
         if (name.length() >= 2 && name.startsWith("\"") && name.endsWith("\"")) {
             name = name.substring(1, name.length() - 1).strip();
         }
+        // A name the log wrote - _'name'_, or 'name' as Select previous file / URL
+        // selects it - is that name, its '\'' back to a quote.
+        name = unshown(name);
         if (name.isEmpty() || name.contains("://")) return null;   // an address, not a path
+        // A file in this folder's own __JRock/ is written from the working directory
+        // (see shown), and is opened from there.
+        if (name.startsWith(JROCK_DIR + "/") || name.startsWith(JROCK_DIR + "\\")) {
+            for (int i = 0; i < name.length(); i++) {
+                if (name.charAt(i) < ' ') return null;
+            }
+            try {
+                name = workingDir.resolve(name.replace('\\', '/')).toAbsolutePath()
+                        .normalize().toString();
+            } catch (java.nio.file.InvalidPathException notHere) {
+                return null;
+            }
+        }
         for (int i = 0; i < name.length(); i++) {
             char c = name.charAt(i);
             if (c == '\n' || c == '\r' || c == '\t' || c < ' ') return null;
@@ -10556,19 +10724,19 @@ public class JRock {
         try {
             file = Paths.get(name);
         } catch (RuntimeException notAName) {
-            log.gray("Not opened: " + name + " is not a name this file system can take.");
+            log.gray("Not opened: " + shownText(name) + " is not a name this file system can take.");
             return;
         }
         if (!Files.exists(file)) {
-            log.gray("Not opened: " + file + " is not there.");
+            log.gray("Not opened: " + shown(file) + " is not there.");
             return;
         }
         boolean folder = Files.isDirectory(file);
         String failure = openWithDesktop(file);
         log.gray(failure == null
-                ? "Opened " + (folder ? "the folder " : "") + file
+                ? "Opened " + (folder ? "the folder " : "") + shown(file)
                         + (folder ? " in the file manager." : " with its own program.")
-                : "Could not open " + file + ": " + failure);
+                : "Could not open " + shown(file) + ": " + failure);
     }
 
     // Desktop.open first, which IS the platform's "open with the default program" -
@@ -11162,9 +11330,9 @@ public class JRock {
                     Path wav = stampedWav("narration");
                     try {
                         writeWav(wav, heard.toByteArray(), NARRATE_FORMAT);
-                        log.gray("Narration audio saved to " + wav);
+                        log.gray("Narration audio saved to " + shown(wav));
                     } catch (IOException ex) {
-                        log.gray("Could not save the narration audio to " + wav + ": "
+                        log.gray("Could not save the narration audio to " + shown(wav) + ": "
                                 + ex.getMessage());
                     }
                 } else if (mine.voice != null) {
@@ -12179,7 +12347,7 @@ public class JRock {
                 if (recordTranscribe && transcribeAvailable()) {
                     Path wav = stampedWav("transcribe");
                     writeWav(wav, bytes.toByteArray(), format);
-                    log.gray("Recording saved to " + wav + " - transcribing...");
+                    log.gray("Recording saved to " + shown(wav) + " - transcribing...");
                     String said = transcribe(wav, log);
                     if (said == null) return;   // the reason is in the log
                     if (said.isBlank()) {
@@ -12198,7 +12366,7 @@ public class JRock {
                 Path wav = stampedWav("recording");
                 writeWav(wav, bytes.toByteArray(), format);
                 Path included = wav;
-                log.gray("Recording saved to " + wav);
+                log.gray("Recording saved to " + shown(wav));
                 onEdt(() -> includeOne(input, log, extend, included, "audio", false));
             } catch (javax.sound.sampled.LineUnavailableException | IllegalArgumentException ex) {
                 log.gray("Could not record from " + device + ": " + ex.getMessage()
@@ -12285,7 +12453,7 @@ public class JRock {
                 Path file = stampedWav("recording");
                 Files.createDirectories(file.getParent());
                 Files.write(file, wav);
-                log.gray("Recording saved to " + file);
+                log.gray("Recording saved to " + shown(file));
                 onEdt(() -> includeOne(input, log, extend, file, "audio", false));
             } catch (IOException ex) {
                 log.gray("Recording failed: " + ex.getMessage());
@@ -12418,7 +12586,7 @@ public class JRock {
             }
             if (code != 0) {
                 log.gray("Transcribing failed (PowerShell exit " + code + ") - nothing was "
-                        + "typed into the prompt. The recording is kept in " + wav + ".");
+                        + "typed into the prompt. The recording is kept in " + shown(wav) + ".");
                 return null;
             }
             return text;
@@ -12602,7 +12770,7 @@ public class JRock {
         }
         input.setText(loaded);            // triggers autosave to jrock-prompt.txt
         input.setCaretPosition(0);
-        if (log != null) log.gray("Loaded prompt from (read-only): " + source);
+        if (log != null) log.gray("Loaded prompt from (read-only): " + shown(source));
     }
 
     // ---- Include file (Ctrl+I) ---------------------------------------------
@@ -12795,11 +12963,11 @@ public class JRock {
                 log.gray("Could not write the pasted picture: no PNG writer for it.");
                 return null;
             }
-            log.gray("Pasted picture saved: " + pathFromWorkingDir(target) + " ("
+            log.gray("Pasted picture saved: " + shown(target) + " ("
                     + picture.getWidth() + " x " + picture.getHeight() + ")");
             return target;
         } catch (IOException | RuntimeException ex) {
-            log.gray("Could not save the pasted picture into " + dir + ": " + ex.getMessage());
+            log.gray("Could not save the pasted picture into " + shown(dir) + ": " + ex.getMessage());
             return null;
         }
     }
@@ -13055,7 +13223,7 @@ public class JRock {
     private static void includeFile(IncludeAction act, Path file) {
         String kind = includeKindOf(file);
         if (kind == null) {
-            act.log.gray("Not included: " + file + " - not a type Include file takes.");
+            act.log.gray("Not included: " + shown(file) + " - not a type Include file takes.");
             return;
         }
         boolean toJRock = kind.equals("pdf")
@@ -13064,7 +13232,7 @@ public class JRock {
                 || kind.equals("heic");
         if (toJRock && !includeProcessedCopies) {
             String what = kind.toUpperCase(java.util.Locale.ROOT);
-            act.log.gray("Not included: " + file + " - a " + what + " is converted into a "
+            act.log.gray("Not included: " + shown(file) + " - a " + what + " is converted into a "
                     + "file under __JRock/includes/, and \"Include from processed copies in __JRock/includes/\" "
                     + "is off. Turn it on in Configure to include it.");
             if (!act.copiesWarned[0]) {
@@ -13182,7 +13350,7 @@ public class JRock {
     private static void includeDirectory(IncludeAction act, Path dir) throws IOException {
         int[] counts = new int[2];   // included, skipped
         includeTree(act.inFolder(), dir, counts);
-        act.log.gray("Include directory " + dir + ": " + counts[0] + " file(s) included, "
+        act.log.gray("Include directory " + shown(dir) + ": " + counts[0] + " file(s) included, "
                 + counts[1] + " skipped.");
     }
 
@@ -13204,7 +13372,7 @@ public class JRock {
             }
             if (!Files.isRegularFile(entry) || includeKindOf(entry) == null) {
                 counts[1]++;
-                act.log.gray("Skipped " + entry + ": not a type Include file takes.");
+                act.log.gray("Skipped " + shown(entry) + ": not a type Include file takes.");
                 continue;
             }
             counts[0]++;
@@ -13214,11 +13382,11 @@ public class JRock {
         Path backups = backupDir().toAbsolutePath().normalize();
         for (Path folder : folders) {
             if (folder.toAbsolutePath().normalize().equals(own)) {
-                act.log.gray("Skipped " + folder + ": JRock's own folder.");
+                act.log.gray("Skipped " + shown(folder) + ": JRock's own folder.");
                 continue;
             }
             if (folder.toAbsolutePath().normalize().equals(backups)) {
-                act.log.gray("Skipped " + folder + ": JRock's backups.");
+                act.log.gray("Skipped " + shown(folder) + ": JRock's backups.");
                 continue;
             }
             includeTree(act, folder, counts);
@@ -13310,14 +13478,14 @@ public class JRock {
             }
             Path target = includeCopyTarget(dir, file);
             if (Files.exists(target)) {
-                log.gray("Include copy already saved: " + includeLogPath(target));
+                log.gray("Include copy already saved: " + shown(target));
             } else {
                 copyBytes(file, target);
-                log.gray("Copied for the include: " + file + " -> " + includeLogPath(target));
+                log.gray("Copied for the include: " + shown(file) + " -> " + shown(target));
             }
             return target;
         } catch (IOException | RuntimeException ex) {
-            log.gray("Could not copy " + file + " into " + dir + ": " + ex.getMessage()
+            log.gray("Could not copy " + shown(file) + " into " + shown(dir) + ": " + ex.getMessage()
                     + " - including the file where it is.");
             return file;
         }
@@ -13409,7 +13577,7 @@ public class JRock {
         String name = file.getFileName().toString();
         String format = imageWriteFormat(name);
         if (format == null) {
-            log.gray("Copied at full size: " + name + " is " + size[0] + " x " + size[1]
+            log.gray("Copied at full size: " + shown(file.getFileName()) + " is " + size[0] + " x " + size[1]
                     + ", more than A4 at " + imagesDpi + " dpi has room for (" + room[0]
                     + " x " + room[1] + "), but rewriting that format would change what "
                     + "the file is.");
@@ -13438,7 +13606,7 @@ public class JRock {
                     hashFile(scratch));
             if (Files.exists(target)) {
                 Files.delete(scratch);
-                log.gray("Include copy already saved: " + includeLogPath(target));
+                log.gray("Include copy already saved: " + shown(target));
             } else {
                 Files.move(scratch, target);
                 log.gray("Downscaled for the include: " + size[0] + " x " + size[1]
@@ -13446,7 +13614,7 @@ public class JRock {
                         + imagesDpi + " dpi has room for.");
                 // The line a full-size copy writes too, and on purpose: it is what says
                 // where an include came from.
-                log.gray("Copied for the include: " + file + " -> " + includeLogPath(target));
+                log.gray("Copied for the include: " + shown(file) + " -> " + shown(target));
             }
             scratch = null;
             return target;
@@ -13456,7 +13624,7 @@ public class JRock {
             // than an exception (see ImageHeader, which is header arithmetic for that
             // reason). An image that cannot be scaled is still an image to copy, so this
             // is a note on the way past, not a failed include.
-            log.gray("Could not downscale " + name + " (" + ex + ") - copying it at full "
+            log.gray("Could not downscale " + shown(file.getFileName()) + " (" + ex + ") - copying it at full "
                     + "size.");
             if (scratch != null) {
                 try {
@@ -13729,7 +13897,7 @@ public class JRock {
                                             String refTarget) {
         String hash = hashFile(file);
         if (hash == null) {
-            log.gray("Include failed: could not read " + file);
+            log.gray("Include failed: could not read " + shown(file));
             return null;
         }
         // Always (re)register the hash -> path mapping. After a restart this makes
@@ -13754,7 +13922,7 @@ public class JRock {
         // The one place these lines are written: INCLUDE_LOG_LINE reads the first back
         // and REF_LOG_PREFIX the second when the includes are reloaded from the log, so
         // their wording is part of the format (see reloadIncludes).
-        log.gray("Included @" + kind + " " + hash + " from " + includeLogPath(file));
+        log.gray("Included @" + kind + " " + hash + " from " + shown(file));
         if (refLine != null) log.gray(REF_LOG_PREFIX + refLine);
         log.gray(about);
 
@@ -14029,16 +14197,16 @@ public class JRock {
         if (isCheerpJ()) {
             try {
                 String[] r = bridgeReply(browserOpenTab(url));
-                log.gray("1".equals(r[0]) ? "Opened " + url + " in a new tab."
-                        : "Could not open " + url + ": " + r[1]);
+                log.gray("1".equals(r[0]) ? "Opened " + shownUrl(url) + " in a new tab."
+                        : "Could not open " + shownUrl(url) + ": " + r[1]);
             } catch (Throwable ex) {
                 log.gray("This page provides no bridge to open a tab (" + ex + ").");
             }
             return;
         }
         String failure = openUrl(url);
-        log.gray(failure == null ? "Opened " + url + " in the browser."
-                : "Could not open " + url + ": " + failure);
+        log.gray(failure == null ? "Opened " + shownUrl(url) + " in the browser."
+                : "Could not open " + shownUrl(url) + ": " + failure);
     }
 
     // Asks for a URL and, if one is given, fetches and includes it.
@@ -14160,28 +14328,28 @@ public class JRock {
         // cleanUrl - so " - https://example.com/ ," is https://example.com/.
         String cleaned = cleanUrl(typed);
         String address = cleaned.contains("://") ? cleaned : "https://" + cleaned;
-        if (!address.equals(typed)) log.gray("Reading \"" + typed + "\" as " + address);
+        if (!address.equals(typed)) log.gray("Reading " + shownText(typed) + " as " + shownUrl(address));
 
         URI uri;
         try {
             uri = URI.create(address);
         } catch (IllegalArgumentException ex) {
-            urlRefused(frame, log, "Not a URL", "\"" + address + "\" is not a URL: "
+            urlRefused(frame, log, "Not a URL", shownText(address) + " is not a URL: "
                     + ex.getMessage());
             return;
         }
         String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase();
         if (!scheme.equals("http") && !scheme.equals("https")) {
             urlRefused(frame, log, "Not a web address",
-                    "Only http and https addresses can be inserted; \"" + address
-                    + "\" is " + (scheme.isEmpty() ? "missing a scheme" : scheme + ":") + ".");
+                    "Only http and https addresses can be inserted; " + shown(uri)
+                    + " is " + (scheme.isEmpty() ? "missing a scheme" : scheme + ":") + ".");
             return;
         }
 
         // Through the transport, which is how every other request goes out: on a normal
         // JVM its own HttpClient, and in the browser the hosting page's client, one method
         // along from the one Bedrock is called through (see HttpTransport.fetch).
-        log.gray("Fetching URL: " + address);
+        log.gray("Fetching URL: " + shown(uri));
         UrlReply resp;
         try {
             resp = http().fetch(address, URL_TIMEOUT_SECONDS);
@@ -14193,7 +14361,7 @@ public class JRock {
                     ? ex.getMessage()
                     : ex.getClass().getSimpleName() + ": " + ex.getMessage();
             urlRefused(frame, log, "Could not fetch the URL",
-                    "Could not fetch " + address + ": " + why);
+                    "Could not fetch " + shown(uri) + ": " + why);
             return;
         }
 
@@ -14208,11 +14376,11 @@ public class JRock {
         } catch (IllegalArgumentException ignored) {
             finalUri = uri;      // whatever it answered with, it is not a URI we can use
         }
-        if (!finalUri.equals(uri)) log.gray("Redirected to: " + finalUri);
+        if (!finalUri.equals(uri)) log.gray("Redirected to: " + shown(finalUri));
 
         if (resp.status != 200) {
             urlRefused(frame, log, "The server refused the URL",
-                    "HTTP " + resp.status + " from " + finalUri
+                    "HTTP " + resp.status + " from " + shown(finalUri)
                     + " - nothing was inserted.");
             return;
         }
@@ -14249,14 +14417,14 @@ public class JRock {
             Files.createDirectories(dir);
             out = urlSaveTarget(dir, urlFileName(finalUri, ext), bytes);
             if (Files.exists(out)) {
-                log.gray("Already saved from this URL: " + includeLogPath(out));
+                log.gray("Already saved from this URL: " + shown(out));
             } else {
                 Files.write(out, bytes);
-                log.gray("Saved " + fmtNum(bytes.length) + " bytes of " + mime + " to " + includeLogPath(out));
+                log.gray("Saved " + fmtNum(bytes.length) + " bytes of " + mime + " to " + shown(out));
             }
         } catch (IOException | RuntimeException ex) {
             urlRefused(frame, log, "Could not save the download",
-                    "Could not save " + address + " into " + dir + ": " + ex.getMessage());
+                    "Could not save " + shown(uri) + " into " + shown(dir) + ": " + ex.getMessage());
             return;
         }
 
@@ -14266,7 +14434,7 @@ public class JRock {
         onEdt(() -> added[0] = includeOne(input, log, extend, out, kind, isImage,
                 hash -> "[](" + address + ")"));
         log.gray("Inserted " + (added[0] ? 1 : 0) + " new @" + kind + " token(s) for "
-                + address + ".");
+                + shown(uri) + ".");
     }
 
     // Reports a URL insert that cannot go on: the reason in the log, where the rest of
@@ -14877,14 +15045,14 @@ public class JRock {
         try {
             Files.createDirectories(outDir);
         } catch (IOException ex) {
-            log.gray("Could not create " + outDir + ": " + ex.getMessage());
+            log.gray("Could not create " + shown(outDir) + ": " + ex.getMessage());
             return;
         }
         String prefix = pdf.getFileName().toString() + "." + engine.tag() + ".";
         List<Path> pages = engine.render(pdf, imagesDpi, pdfPageLimit, outDir, prefix, log);
         if (pages == null) return;   // the engine has said why
         if (pages.isEmpty()) {
-            log.gray(engine.name() + " produced no pages for " + pdf.getFileName() + ".");
+            log.gray(engine.name() + " produced no pages for " + shown(pdf.getFileName()) + ".");
             return;
         }
 
@@ -14900,7 +15068,7 @@ public class JRock {
             if (added[0]) inserted++;
         }
         log.gray("Inserted " + inserted + " new @img token(s) for "
-                + pdf.getFileName() + ".");
+                + shown(pdf.getFileName()) + ".");
         // No requestFocusInWindow here: the caller's done() puts focus back on the
         // prompt once the whole batch is finished, on the EDT where it belongs.
     }
@@ -14958,7 +15126,7 @@ public class JRock {
         try {
             Files.createDirectories(outDir);
         } catch (IOException ex) {
-            log.gray("Could not create " + outDir + ": " + ex.getMessage());
+            log.gray("Could not create " + shown(outDir) + ": " + ex.getMessage());
             return;
         }
 
@@ -14968,9 +15136,9 @@ public class JRock {
         if (Files.exists(out)) {
             try {
                 deleteRecursively(out);
-                log.gray("Replacing the earlier conversion at " + includeLogPath(out));
+                log.gray("Replacing the earlier conversion at " + shown(out));
             } catch (IOException ex) {
-                log.gray("Could not remove the earlier conversion at " + out + ": "
+                log.gray("Could not remove the earlier conversion at " + shown(out) + ": "
                         + ex.getMessage() + " - nothing included.");
                 return;
             }
@@ -15010,24 +15178,24 @@ public class JRock {
             return;
         }
         if (html != Files.isDirectory(out)) {
-            log.gray(tool + " wrote " + out + ", which is not a " + what
+            log.gray(tool + " wrote " + shown(out) + ", which is not a " + what
                     + "; nothing included.");
             return;
         }
-        log.gray(tool + " wrote " + includeLogPath(out));
+        log.gray(tool + " wrote " + shown(out));
 
         if (html) {
             try {
                 includeDirectory(new IncludeAction(frame, input, log, extend, refsOn, true), out);
             } catch (IOException ex) {
-                log.gray("Could not list " + out + ": " + ex.getMessage());
+                log.gray("Could not list " + shown(out) + ": " + ex.getMessage());
             }
         } else {
             boolean[] added = new boolean[1];
             onEdt(() -> added[0] = includeOne(input, log, extend, out, "txt", false, null,
                     refsOn ? out.getFileName().toString() : null));
             log.gray("Inserted " + (added[0] ? 1 : 0) + " new @txt token(s) for "
-                    + name + ".");
+                    + shown(pdf.getFileName()) + ".");
         }
     }
 
@@ -15062,21 +15230,21 @@ public class JRock {
         String source = video.toAbsolutePath().toString();
         double seconds = videoSeconds(exe, source, log);
         if (seconds <= 0) {
-            log.gray("ffmpeg could not tell how long " + name + " is; nothing included.");
+            log.gray("ffmpeg could not tell how long " + shown(video.getFileName()) + " is; nothing included.");
             return;
         }
         Path outDir = includesDir();
         try {
             Files.createDirectories(outDir);
         } catch (IOException ex) {
-            log.gray("Could not create " + outDir + ": " + ex.getMessage());
+            log.gray("Could not create " + shown(outDir) + ": " + ex.getMessage());
             return;
         }
 
         int count = mp4Frames;
         boolean sound = mp4Audio;
         log.gray("Cutting " + count + " frame(s)" + (sound ? ", each with "
-                + MP4_AUDIO_SECONDS + " s of sound," : "") + " out of " + name + " ("
+                + MP4_AUDIO_SECONDS + " s of sound," : "") + " out of " + shown(video.getFileName()) + " ("
                 + String.format(java.util.Locale.ROOT, "%.1f", seconds) + " s) with ffmpeg.");
         // In prompt order: a frame, then its sound when there is any.
         java.util.List<Path> parts = new java.util.ArrayList<>();
@@ -15109,7 +15277,7 @@ public class JRock {
             }
         }
         if (parts.isEmpty()) {
-            log.gray("ffmpeg produced nothing for " + name + "; nothing included.");
+            log.gray("ffmpeg produced nothing for " + shown(video.getFileName()) + "; nothing included.");
             return;
         }
 
@@ -15123,7 +15291,7 @@ public class JRock {
             if (added[0] && !image) clips++;
         }
         log.gray("Inserted " + images + " new @img and " + clips + " new @audio token(s) for "
-                + name + ".");
+                + shown(video.getFileName()) + ".");
     }
 
     // The MP4_AUDIO_SECONDS of sound centred on middle, as a mono mp3 at out - moved in to
@@ -15141,7 +15309,7 @@ public class JRock {
         try {
             Files.deleteIfExists(out);   // so a file there afterwards is this run's
         } catch (IOException ex) {
-            log.gray("Could not replace " + out + ": " + ex.getMessage());
+            log.gray("Could not replace " + shown(out) + ": " + ex.getMessage());
             return null;
         }
         java.util.List<String> cmd = java.util.Arrays.asList(exe, "-hide_banner",
@@ -15231,7 +15399,7 @@ public class JRock {
             Files.createDirectories(outDir);
             Files.deleteIfExists(out);   // so a file there afterwards is this run's
         } catch (IOException ex) {
-            log.gray("Could not write " + out + ": " + ex.getMessage());
+            log.gray("Could not write " + shown(out) + ": " + ex.getMessage());
             return;
         }
         java.util.List<String> cmd = java.util.Arrays.asList(exe,
@@ -15256,14 +15424,14 @@ public class JRock {
                 boolean noDecoder = lower.contains("no decode delegate")
                         || lower.contains("unsupported codec")
                         || lower.contains("nodecodedelegate");
-                log.gray("ImageMagick wrote nothing for " + name
+                log.gray("ImageMagick wrote nothing for " + shown(photo.getFileName())
                         + (said.isBlank() ? "." : ": " + said.trim())
                         + (noDecoder ? " It reads HEIC through libheif and its HEVC decoder"
                                 + " (libde265), which this build of it is missing." : ""));
                 return;
             }
         } catch (IOException ex) {
-            log.gray("Could not read " + out + ": " + ex.getMessage());
+            log.gray("Could not read " + shown(out) + ": " + ex.getMessage());
             return;
         }
         Path included = includeCopyOf(out, log, true);   // downscaled to Images DPI
@@ -15274,7 +15442,7 @@ public class JRock {
     // page - as ghostscriptMissing does for Ghostscript.
     private static void imageMagickMissing(JFrame frame, LogView log) {
         String url = "https://imagemagick.org/script/download.php";
-        log.gray("ImageMagick (magick) was not found on PATH. Install it from " + url
+        log.gray("ImageMagick (magick) was not found on PATH. Install it from " + shownUrl(url)
                 + " to include HEIC photos, then try again.");
         // Nothing more under an automation, for the reason xpdfMissing gives.
         if (automating) return;
@@ -15292,7 +15460,7 @@ public class JRock {
     // page - as ghostscriptMissing does for Ghostscript.
     private static void ffmpegMissing(JFrame frame, LogView log) {
         String url = "https://ffmpeg.org/download.html";
-        log.gray("ffmpeg was not found on PATH. Install it from " + url
+        log.gray("ffmpeg was not found on PATH. Install it from " + shownUrl(url)
                 + " to include MP4 videos, then try again.");
         // Nothing more under an automation, for the reason xpdfMissing gives.
         if (automating) return;
@@ -15311,7 +15479,7 @@ public class JRock {
     private static void xpdfMissing(JFrame frame, LogView log, String tool) {
         String url = "https://www.xpdfreader.com/download.html";
         log.gray(tool + " was not found on PATH. Install the Xpdf command line tools "
-                + "from " + url + ", then try again.");
+                + "from " + shownUrl(url) + ", then try again.");
         // Nothing more under an automation: the reason is in the log, the include will
         // report that it added nothing, and a dialog with nobody to close it - plus a
         // browser opening on top of it - would hold the automation and whatever is
@@ -15579,7 +15747,7 @@ public class JRock {
         @Override
         public List<Path> render(Path pdf, int dpi, int maxPages, Path outDir,
                                  String prefix, LogView log) {
-            log.gray("Rendering PDF with PDF.js at " + dpi + " dpi: " + pdf);
+            log.gray("Rendering PDF with PDF.js at " + dpi + " dpi: " + shown(pdf));
             String[] opened = open(pdf, log);
             if (opened == null) return null;
             int count = leadingInt(opened[1]);
@@ -15597,7 +15765,7 @@ public class JRock {
                     byte[] png = "1".equals(reply[0]) ? base64(reply[1]) : null;
                     if (png == null || png.length == 0) {
                         log.gray("PDF.js could not render page " + page + " of "
-                                + pdf.getFileName() + ": " + (reply[1].isBlank()
+                                + shown(pdf.getFileName()) + ": " + (reply[1].isBlank()
                                     ? "no reason given" : reply[1].trim())
                                 + "; no pages included.");
                         return null;
@@ -15625,7 +15793,7 @@ public class JRock {
                 reply = bridgeReply(browserPdfOpen(java.util.Base64.getEncoder()
                         .encodeToString(Files.readAllBytes(pdf))));
             } catch (IOException ex) {
-                log.gray("Could not read " + pdf.getFileName() + ": " + ex.getMessage());
+                log.gray("Could not read " + shown(pdf.getFileName()) + ": " + ex.getMessage());
                 return null;
             } catch (Throwable ex) {
                 // No PDF engine on this page at all: an older jrock-web, or another host.
@@ -15635,7 +15803,7 @@ public class JRock {
             }
             String[] lines = reply[1].split("\n", -1);
             if (!"1".equals(reply[0]) || lines.length < 2 || leadingInt(lines[1].trim()) < 1) {
-                log.gray("PDF.js could not open " + pdf.getFileName() + ": "
+                log.gray("PDF.js could not open " + shown(pdf.getFileName()) + ": "
                         + (reply[1].isBlank() ? "no reason given" : reply[1].trim()));
                 return null;
             }
@@ -15709,7 +15877,7 @@ public class JRock {
         // Name the executable the current platform actually looks for.
         String exe = isWindows() ? "gswin64" : "gs";
         log.gray("Ghostscript (" + exe + ") was not found on PATH. Install it from "
-                + "https://ghostscript.com/ to " + task + ", then try again.");
+                + shownUrl("https://ghostscript.com/") + " to " + task + ", then try again.");
         // Nothing more under an automation: the reason is in the log, the include will
         // report that it added nothing, and a dialog with nobody to close it - plus a
         // browser opening on top of it - would hold the automation and whatever is
@@ -15841,9 +16009,9 @@ public class JRock {
                         olderThan(urlsDir(), cut, null, false, log)),
                 new Sweep("narrations and recordings in __JRock/wav/",
                         olderThan(wavDir(), cut, null, false, log)),
-                new Sweep("backup zip(s) in " + backupDir(),
+                new Sweep("backup zip(s) in " + shown(backupDir()),
                         olderThan(backupDir(), cut, "jrock-backup-", false, log)),
-                new Sweep("older backup zip(s) in " + workingDir,
+                new Sweep("older backup zip(s) in " + shown(workingDir),
                         olderThan(workingDir, cut, "jrock-backup-", false, log)));
 
         java.util.List<Path> doomed = new ArrayList<>();
@@ -15891,7 +16059,7 @@ public class JRock {
                         freed += size;
                         gone++;
                     } catch (IOException wontGo) {
-                        kept.add(file.getFileName() + " (" + wontGo.getMessage() + ")");
+                        kept.add(shown(file.getFileName()) + " (" + wontGo.getMessage() + ")");
                     }
                 }
                 log.gray("Cleanup: deleted " + fmtNum(gone) + " item(s) older than "
@@ -16008,7 +16176,7 @@ public class JRock {
                 }
             }
         } catch (IOException cannotRead) {
-            log.gray("Cleanup: could not read " + dir + ": " + cannotRead.getMessage());
+            log.gray("Cleanup: could not read " + shown(dir) + ": " + cannotRead.getMessage());
         }
         return found;
     }
@@ -16196,8 +16364,8 @@ public class JRock {
             return;
         }
 
-        log.gray("Duplex merge, front pass (the earlier name): " + front);
-        log.gray("Duplex merge, back pass (in reverse): " + back);
+        log.gray("Duplex merge, front pass (the earlier name): " + shown(front));
+        log.gray("Duplex merge, back pass (in reverse): " + shown(back));
         new SwingWorker<Void, Void>() {
             @Override
             protected Void doInBackground() {
@@ -16289,13 +16457,13 @@ public class JRock {
         int backs  = engine.pageCount(back, log);
         if (sheets < 1 || backs < 1) {
             duplexNote(frame, log, engine.name() + " would not say how many pages "
-                    + (sheets < 1 ? front : back).getFileName() + " has, so its pages "
+                    + shown((sheets < 1 ? front : back).getFileName()) + " has, so its pages "
                     + "cannot be paired with the other pass's.");
             return;
         }
         if (sheets != backs) {
             duplexNote(frame, log, "The two passes have different page counts: "
-                    + front.getFileName() + " has " + sheets + ", " + back.getFileName()
+                    + shown(front.getFileName()) + " has " + sheets + ", " + shown(back.getFileName())
                     + " has " + backs + ". Both passes feed the same sheets, so one of "
                     + "these is not the file it was taken for - merging them would put "
                     + "the wrong back on every front.");
@@ -16350,9 +16518,9 @@ public class JRock {
 
         // Not the command line itself: it names both files once per sheet, which for a
         // full feeder is thousands of characters of the same two names.
-        log.gray("Merging with Ghostscript (" + gs + "): " + front.getFileName()
-                + " pages 1.." + sheets + " interleaved with " + back.getFileName()
-                + " pages " + sheets + "..1, into " + out);
+        log.gray("Merging with Ghostscript (" + gs + "): " + shown(front.getFileName())
+                + " pages 1.." + sheets + " interleaved with " + shown(back.getFileName())
+                + " pages " + sheets + "..1, into " + shown(out));
         if (windowed) {
             // Said plainly, because the log falls silent for the whole merge and the
             // window is somewhere else on screen - possibly behind this one.
@@ -16380,12 +16548,12 @@ public class JRock {
             return;
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
-            duplexNote(frame, log, "The merge was interrupted; " + out
+            duplexNote(frame, log, "The merge was interrupted; " + shown(out)
                     + " is whatever Ghostscript had written by then.");
             return;
         }
         if (code != 0) {
-            duplexNote(frame, log, "Ghostscript exited with code " + code + ", so " + out
+            duplexNote(frame, log, "Ghostscript exited with code " + code + ", so " + shown(out)
                     + " is not a finished merge."
                     + (windowed ? " It reported the reason in its own window." : ""));
             return;
@@ -16395,7 +16563,7 @@ public class JRock {
         try {
             size = Files.size(out);
         } catch (IOException ignore) { /* the line below simply says less */ }
-        log.gray("Merged " + (2 * sheets) + " pages into " + out
+        log.gray("Merged " + (2 * sheets) + " pages into " + shown(out)
                 + (size < 0 ? "" : " (" + fmtNum(size) + " bytes)"));
         // Said out loud, because until the merge has been checked the scans are the
         // only good copy of the batch.
@@ -16441,9 +16609,9 @@ public class JRock {
         }
 
         log.gray("Merging " + inputs.size() + " PDFs with Ghostscript (" + gs + "), in "
-                + "this order, into " + out + ":");
+                + "this order, into " + shown(out) + ":");
         for (int i = 0; i < inputs.size(); i++) {
-            log.gray("  " + (i + 1) + ". " + inputs.get(i));
+            log.gray("  " + (i + 1) + ". " + shown(inputs.get(i)));
         }
         if (windowed) {
             log.gray("Ghostscript reports its progress in its own window; it closes "
@@ -16468,12 +16636,12 @@ public class JRock {
             return;
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
-            duplexNote(frame, log, "The merge was interrupted; " + out
+            duplexNote(frame, log, "The merge was interrupted; " + shown(out)
                     + " is whatever Ghostscript had written by then.");
             return;
         }
         if (code != 0) {
-            duplexNote(frame, log, "Ghostscript exited with code " + code + ", so " + out
+            duplexNote(frame, log, "Ghostscript exited with code " + code + ", so " + shown(out)
                     + " is not a finished merge."
                     + (windowed ? " It reported the reason in its own window." : ""));
             return;
@@ -16483,7 +16651,7 @@ public class JRock {
             size = Files.size(out);
         } catch (IOException ignore) { /* the line below simply says less */ }
         int pages = pdf().pageCount(out, log);
-        log.gray("Merged " + inputs.size() + " PDFs into " + out
+        log.gray("Merged " + inputs.size() + " PDFs into " + shown(out)
                 + (pages < 0 ? "" : " (" + pages + " pages")
                 + (size < 0 ? (pages < 0 ? "" : ")") : (pages < 0 ? " (" : ", ")
                         + fmtNum(size) + " bytes)"));
@@ -16526,7 +16694,7 @@ public class JRock {
                 "-sJRockPdf=" + path,
                 "-c", "JRockPdf (r) file runpdfbegin pdfpagecount = quit"), null);
         if (quick > 0) return quick;
-        log.gray("Ghostscript would not count the pages of " + pdf.getFileName()
+        log.gray("Ghostscript would not count the pages of " + shown(pdf.getFileName())
                 + " from its page tree (a version 10 build cannot); reading the file "
                 + "through to count them instead.");
         return gsNumber(java.util.Arrays.asList(
@@ -16623,20 +16791,20 @@ public class JRock {
     // touches the prompt's document, goes through onEdt().
     private static void includeRtfAsMarkdown(JTextArea input, LogView log,
                                              boolean extend, Path rtf, java.util.function.Function<Path, String> refs) {
-        log.gray("Converting RTF to Markdown with Swing's RTF reader: " + rtf);
+        log.gray("Converting RTF to Markdown with Swing's RTF reader: " + shown(rtf));
 
         String markdown;
         try {
             markdown = RtfMarkdown.of(rtf);
         } catch (IOException | BadLocationException | RuntimeException ex) {
-            log.gray("Could not read RTF " + rtf.getFileName() + ": " + ex.getMessage());
+            log.gray("Could not read RTF " + shown(rtf.getFileName()) + ": " + ex.getMessage());
             return;
         }
         if (markdown.isBlank()) {
             // Also what a file that isn't really RTF looks like: the reader wants the
             // "{\rtf1" header and control words, and finds no text without them. It
             // does not complain about that, so this line has to cover both cases.
-            log.gray("No text found in " + rtf.getFileName() + "; nothing included. "
+            log.gray("No text found in " + shown(rtf.getFileName()) + "; nothing included. "
                     + "(An empty document - or a file that is not really RTF.)");
             return;
         }
@@ -16650,17 +16818,17 @@ public class JRock {
             Files.createDirectories(outDir);
             Files.write(out, markdown.getBytes(StandardCharsets.UTF_8));
         } catch (IOException ex) {
-            log.gray("Could not write " + out + ": " + ex.getMessage());
+            log.gray("Could not write " + shown(out) + ": " + ex.getMessage());
             return;
         }
-        log.gray("Markdown written to " + includeLogPath(out));
+        log.gray("Markdown written to " + shown(out));
 
         boolean[] added = new boolean[1];
         // Inserts the token into the prompt's document, so: on the EDT.
         onEdt(() -> added[0] = includeOne(input, log, extend, out, "txt", false, null,
                 refs == null ? null : refs.apply(out)));
         log.gray("Inserted " + (added[0] ? 1 : 0) + " new @txt token(s) for "
-                + rtf.getFileName() + ".");
+                + shown(rtf.getFileName()) + ".");
     }
 
     // RTF -> Markdown, with the JDK's RTF reader doing the parsing.
@@ -17270,7 +17438,7 @@ public class JRock {
     // touches the prompt's document, goes through onEdt().
     private static void includeDocxAsMarkdown(JTextArea input, LogView log,
                                               boolean extend, Path docx, java.util.function.Function<Path, String> refs) {
-        log.gray("Converting DOCX to Markdown: " + docx);
+        log.gray("Converting DOCX to Markdown: " + shown(docx));
 
         // Output goes to __JRock/includes/, named "<docxname>.md" - the same naming as every
         // other conversion, so two documents of the same stem can't collide - and the
@@ -17279,7 +17447,7 @@ public class JRock {
         try {
             Files.createDirectories(outDir);
         } catch (IOException ex) {
-            log.gray("Could not create " + outDir + ": " + ex.getMessage());
+            log.gray("Could not create " + shown(outDir) + ": " + ex.getMessage());
             return;
         }
 
@@ -17287,11 +17455,11 @@ public class JRock {
         try {
             converted = DocxMarkdown.of(docx, outDir);
         } catch (IOException | RuntimeException ex) {
-            log.gray("Could not read DOCX " + docx.getFileName() + ": " + ex.getMessage());
+            log.gray("Could not read DOCX " + shown(docx.getFileName()) + ": " + ex.getMessage());
             return;
         }
         if (converted.markdown.isBlank()) {
-            log.gray("No text found in " + docx.getFileName() + "; nothing included. "
+            log.gray("No text found in " + shown(docx.getFileName()) + "; nothing included. "
                     + "(An empty document - or a .docx with no body text of its own.)");
             return;
         }
@@ -17300,13 +17468,13 @@ public class JRock {
         try {
             Files.write(out, converted.markdown.getBytes(StandardCharsets.UTF_8));
         } catch (IOException ex) {
-            log.gray("Could not write " + out + ": " + ex.getMessage());
+            log.gray("Could not write " + shown(out) + ": " + ex.getMessage());
             return;
         }
-        log.gray("Markdown written to " + includeLogPath(out));
-        for (Path picture : converted.pictures) log.gray("Picture written to " + picture);
+        log.gray("Markdown written to " + shown(out));
+        for (Path picture : converted.pictures) log.gray("Picture written to " + shown(picture));
         if (!converted.skipped.isEmpty()) {
-            log.gray("Not taken out of " + docx.getFileName() + ": its "
+            log.gray("Not taken out of " + shown(docx.getFileName()) + ": its "
                     + String.join(", ", converted.skipped) + " picture(s). A request carries "
                     + "PNG, JPEG, GIF and WEBP, and a reference to a picture nothing can "
                     + "read would be a hole in the document - so no reference was written "
@@ -17318,7 +17486,7 @@ public class JRock {
         onEdt(() -> added[0] = includeOne(input, log, extend, out, "txt", false, null,
                 refs == null ? null : refs.apply(out)));
         log.gray("Inserted " + (added[0] ? 1 : 0) + " new @txt token(s) for "
-                + docx.getFileName() + ".");
+                + shown(docx.getFileName()) + ".");
 
         // EVERY PICTURE OF THE DOCUMENT, each as an @img token of its own. The Markdown
         // says where a picture belongs - "![its alt text](quarterly.docx.image1.png)",
@@ -17338,7 +17506,7 @@ public class JRock {
         }
         if (!converted.pictures.isEmpty()) {
             log.gray("Inserted " + inserted + " new @img token(s) for the "
-                    + converted.pictures.size() + " picture(s) in " + docx.getFileName()
+                    + converted.pictures.size() + " picture(s) in " + shown(docx.getFileName())
                     + ".");
         }
     }
@@ -18105,17 +18273,17 @@ public class JRock {
     // which touch the prompt's document, go through onEdt().
     private static void includeXlsxAsCsv(JTextArea input, LogView log,
                                          boolean extend, Path xlsx, java.util.function.Function<Path, String> refs) {
-        log.gray("Converting XLSX to CSV, one file per sheet: " + xlsx);
+        log.gray("Converting XLSX to CSV, one file per sheet: " + shown(xlsx));
 
         java.util.LinkedHashMap<String, String> sheets;
         try {
             sheets = XlsxCsv.of(xlsx);
         } catch (IOException | RuntimeException ex) {
-            log.gray("Could not read XLSX " + xlsx.getFileName() + ": " + ex.getMessage());
+            log.gray("Could not read XLSX " + shown(xlsx.getFileName()) + ": " + ex.getMessage());
             return;
         }
         if (sheets.isEmpty()) {
-            log.gray("No sheets found in " + xlsx.getFileName() + "; nothing included.");
+            log.gray("No sheets found in " + shown(xlsx.getFileName()) + "; nothing included.");
             return;
         }
 
@@ -18136,16 +18304,16 @@ public class JRock {
                 Files.createDirectories(outDir);
                 Files.write(out, sheet.getValue().getBytes(StandardCharsets.UTF_8));
             } catch (IOException ex) {
-                log.gray("Could not write " + out + ": " + ex.getMessage());
+                log.gray("Could not write " + shown(out) + ": " + ex.getMessage());
                 continue;
             }
-            log.gray("Sheet \"" + sheet.getKey() + "\" written to " + includeLogPath(out));
+            log.gray("Sheet \"" + sheet.getKey() + "\" written to " + shown(out));
             boolean[] added = new boolean[1];
             onEdt(() -> added[0] = includeOne(input, log, extend, out, "txt", false, null,
                     refs == null ? null : refs.apply(out)));
             if (added[0]) inserted++;
         }
-        log.gray("Inserted " + inserted + " new @txt token(s) for " + xlsx.getFileName() + ".");
+        log.gray("Inserted " + inserted + " new @txt token(s) for " + shown(xlsx.getFileName()) + ".");
     }
 
     // XLSX -> CSV, sheet by sheet.
@@ -18598,7 +18766,7 @@ public class JRock {
         try {
             byte[] bytes = asDocx ? document.docx() : document.rtf();
             Files.write(target, bytes);
-            log.gray("Exported the selection as " + kind + ": " + target + " - "
+            log.gray("Exported the selection as " + kind + ": " + shown(target) + " - "
                     + fmtNum(document.blocks()) + " block(s), "
                     + fmtNum(document.tables()) + " table(s), "
                     + (asDocx ? fmtNum(document.images()) + " image(s), " : "")
@@ -18620,12 +18788,12 @@ public class JRock {
                 String notOpened = openWithDesktop(target);
                 if (notOpened != null) {
                     log.gray("Wrote it, but could not open it: " + notOpened
-                            + " - the file is there, at " + target + ".");
+                            + " - the file is there, at " + shown(target) + ".");
                 }
             }
             return null;
         } catch (IOException | RuntimeException ex) {
-            log.gray("Could not export " + kind + " to " + target + ": " + ex);
+            log.gray("Could not export " + kind + " to " + shown(target) + ": " + ex);
             return ex.getMessage() == null ? ex.toString() : ex.getMessage();
         }
     }
@@ -19042,7 +19210,7 @@ public class JRock {
             }
             int[] size = ImageHeader.size(file);
             if (size == null) {
-                warn("Could not read the pixel size of " + file
+                warn("Could not read the pixel size of " + shown(file)
                         + ", so it is not a PNG, JPEG, GIF or WEBP this can place");
                 return null;
             }
@@ -19050,12 +19218,12 @@ public class JRock {
             try {
                 bytes = Files.readAllBytes(file);
             } catch (IOException | RuntimeException ex) {
-                warn("Could not read " + file + ": " + ex);
+                warn("Could not read " + shown(file) + ": " + ex);
                 return null;
             }
             String[] type = mediaType(bytes);
             if (type == null) {
-                warn("The bytes of " + file + " are not a PNG, JPEG, GIF or WEBP");
+                warn("The bytes of " + shown(file) + " are not a PNG, JPEG, GIF or WEBP");
                 return null;
             }
             Image image = new Image(file.getFileName().toString(), type[0], type[1], bytes,
@@ -20975,16 +21143,16 @@ public class JRock {
                 continue;
             }
             if (!includeAvailable(hash)) {
-                missing.add("included file is missing: " + path + " (" + token + ")");
+                missing.add("included file is missing: " + shown(path) + " (" + token + ")");
                 continue;
             }
             String current = hashFile(path);
             if (current == null) {
-                missing.add("could not read included file: " + path + " (" + token + ")");
+                missing.add("could not read included file: " + shown(path) + " (" + token + ")");
                 continue;
             }
             if (!current.equals(hash)) {
-                return "Included file has changed since it was added: " + path
+                return "Included file has changed since it was added: " + shown(path)
                         + " (@" + kind + " " + hash + "). Re-include it with Ctrl+I.";
             }
         }
@@ -22255,16 +22423,16 @@ public class JRock {
             Path target = includeCopyTarget(dir, LocalDateTime.now().format(STAMP_FMT)
                     + "." + ext, hash);
             if (Files.exists(target)) {
-                log.gray("The reply's " + ext + " was already saved: " + includeLogPath(target));
+                log.gray("The reply's " + ext + " was already saved: " + shown(target));
             } else {
                 Files.write(target, bytes);
                 log.gray("Saved the " + ext + " the reply carried (" + fmtNum(bytes.length)
-                        + " bytes): " + target);
+                        + " bytes): " + shown(target));
             }
             return target;
         } catch (IOException | RuntimeException ex) {
             log.gray("Could not save the " + fmtNum(bytes.length) + " bytes the reply "
-                    + "carried into " + dir + ": " + ex.getMessage());
+                    + "carried into " + shown(dir) + ": " + ex.getMessage());
             return null;
         }
     }

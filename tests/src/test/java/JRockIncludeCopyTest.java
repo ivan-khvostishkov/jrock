@@ -80,7 +80,7 @@ class JRockIncludeCopyTest extends JRockGuiFixture {
 
         // 1. Named from the working directory, not from the root of this computer.
         assertThat(logPane().text()).describedAs("the log pane's text")
-                .contains("Included @img " + hash + " from __JRock/includes/IMG_4002.png")
+                .contains("Included @img " + hash + " from _'__JRock/includes/IMG_4002.png'_")
                 .doesNotContain(" from " + workingDirectory().resolve("__JRock"));
 
         // 2. The whole folder, copied as a backup is restored: somewhere else entirely.
@@ -98,8 +98,8 @@ class JRockIncludeCopyTest extends JRockGuiFixture {
         //    followed to the same file under this folder's __JRock/.
         Path logFile = moved.resolve("__JRock").resolve("jrock-log.txt");
         String log = new String(Files.readAllBytes(logFile), java.nio.charset.StandardCharsets.UTF_8);
-        assertThat(log).contains("from __JRock/includes/IMG_4002.png");
-        Files.write(logFile, log.replace("from __JRock/includes/IMG_4002.png",
+        assertThat(log).contains("from _'__JRock/includes/IMG_4002.png'_");
+        Files.write(logFile, log.replace("from _'__JRock/includes/IMG_4002.png'_",
                 "from G:\\My Drive\\Home\\Utility Payments\\__JRock\\includes\\IMG_4002.png")
                 .getBytes(java.nio.charset.StandardCharsets.UTF_8));
         includes().clear();
@@ -160,7 +160,7 @@ class JRockIncludeCopyTest extends JRockGuiFixture {
         // under that name, so that copy is the one to include.
         includeWithCopies(true, first, "Include copy already saved: ");
         assertThat(logPane().text()).describedAs("the log pane's text")
-                .contains("Include copy already saved: __JRock/includes/photo.png");
+                .contains("Include copy already saved: _'__JRock/includes/photo.png'_");
         try (java.util.stream.Stream<Path> saved = Files.list(copies)) {
             assertThat(saved).describedAs("what is under __JRock/includes/").hasSize(2);
         }

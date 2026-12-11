@@ -97,8 +97,8 @@ class JRockDropAndSaveDirTest extends JRockGuiFixture {
 
         assertThat(logPane().text()).describedAs("the log pane's text")
                 .contains("Included @txt ")
-                .contains("from " + note)
-                .contains("Include directory " + dir + ": 1 file(s) included, 0 skipped.");
+                .contains("from _'" + note + "'_")
+                .contains("Include directory _'" + dir + "'_: 1 file(s) included, 0 skipped.");
         assertThat(countOccurrences(promptArea().text(), "@txt "))
                 .describedAs("@txt tokens in the prompt").isEqualTo(2);
     }

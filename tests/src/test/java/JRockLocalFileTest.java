@@ -76,6 +76,52 @@ class JRockLocalFileTest {
         }
     }
 
+    @Test
+    @DisplayName("a name the log wrote _'like this'_ is that name, its quote and all")
+    void takesANameAsTheLogWritesIt() throws Exception {
+        String path = WINDOWS ? "C:\\work\\Ivan's report.docx" : "/work/Ivan's report.docx";
+        java.nio.file.Path file = java.nio.file.Paths.get(path);
+
+        // Written in single quotes a shell takes as they are, the quote in the name as
+        // '\'' the way a shell wants it, and between underscores.
+        String shown = (String) call("shown", java.nio.file.Path.class, file);
+        assertThat(shown).isEqualTo("_'" + path.replace("'", "'\\''") + "'_");
+        assertThat(call("unshown", String.class, shown)).isEqualTo(path);
+
+        // Taken back whole, with the underscores or without them - Select previous
+        // file / URL selects the quoted part alone.
+        assertThat(localPathIn(shown)).isEqualTo(path);
+        assertThat(localPathIn(shown.substring(1, shown.length() - 1))).isEqualTo(path);
+
+        // An address: a quote in it is %27, which is the same address.
+        String address = (String) call("shown", java.net.URI.class,
+                java.net.URI.create("https://example.org/it's"));
+        assertThat(address).isEqualTo("_'https://example.org/it%27s'_");
+    }
+
+    @Test
+    @DisplayName("a __JRock/ name the log wrote is opened from the working directory")
+    void takesAJRockNameFromTheWorkingDirectory() throws Exception {
+        java.lang.reflect.Field wd = JRock.class.getDeclaredField("workingDir");
+        wd.setAccessible(true);
+        java.nio.file.Path before = (java.nio.file.Path) wd.get(null);
+        java.nio.file.Path here = java.nio.file.Files.createTempDirectory("jrock-shown");
+        try {
+            wd.set(null, here);
+            assertThat(localPathIn("'__JRock/includes/IMG_4002.png'"))
+                    .isEqualTo(here.resolve("__JRock").resolve("includes")
+                            .resolve("IMG_4002.png").toAbsolutePath().toString());
+        } finally {
+            wd.set(null, before);
+        }
+    }
+
+    private static Object call(String name, Class<?> type, Object arg) throws Exception {
+        Method m = JRock.class.getDeclaredMethod(name, type);
+        m.setAccessible(true);
+        return m.invoke(null, arg);
+    }
+
     private static String localPathIn(String selection) throws Exception {
         Method m = JRock.class.getDeclaredMethod("localPathIn", String.class);
         m.setAccessible(true);

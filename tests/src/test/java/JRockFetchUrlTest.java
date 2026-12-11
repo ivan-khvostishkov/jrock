@@ -116,7 +116,7 @@ class JRockFetchUrlTest extends JRockGuiFixture {
 
         String url = base + "/a/article";
         fetchUrl(url);
-        awaitLogLine("new @txt token(s) for " + url, FETCH_TIMEOUT_SECONDS);
+        awaitLogLine("new @txt token(s) for _'" + url + "'_", FETCH_TIMEOUT_SECONDS);
 
         // Named after the URL's last path segment, with the extension its media type
         // called for - and holding the page, re-encoded as UTF-8.
@@ -133,11 +133,11 @@ class JRockFetchUrlTest extends JRockGuiFixture {
                 .startsWith("[](" + url + ")\n@txt " + hash + "\n");
 
         assertThat(logPane().text()).describedAs("the log pane's text")
-                .contains("Fetching URL: " + url)
+                .contains("Fetching URL: _'" + url + "'_")
                 .contains("Decoded as ISO-8859-1, saved as UTF-8.")
                 .contains("Saved ")
-                .contains("bytes of text/html to __JRock/urls/" + saved.getFileName())
-                .contains("Included @txt " + hash + " from __JRock/urls/" + saved.getFileName())
+                .contains("bytes of text/html to _'__JRock/urls/" + saved.getFileName() + "'_")
+                .contains("Included @txt " + hash + " from _'__JRock/urls/" + saved.getFileName() + "'_")
                 .contains("With a Markdown reference above it: [](" + url + ")");
     }
 
@@ -148,7 +148,7 @@ class JRockFetchUrlTest extends JRockGuiFixture {
 
         String url = base + "/pics/cat.png";
         fetchUrl(url);
-        awaitLogLine("new @img token(s) for " + url, FETCH_TIMEOUT_SECONDS);
+        awaitLogLine("new @img token(s) for _'" + url + "'_", FETCH_TIMEOUT_SECONDS);
 
         // The URL already named it ".png" and the media type agrees, so the extension
         // is not added twice.
@@ -164,7 +164,7 @@ class JRockFetchUrlTest extends JRockGuiFixture {
         // Included as an image, which is what the dimensions in the log show: they are
         // read out of the header of the file JRock saved.
         assertThat(logPane().text()).describedAs("the log pane's text")
-                .contains("bytes of image/png to __JRock/urls/" + saved.getFileName())
+                .contains("bytes of image/png to _'__JRock/urls/" + saved.getFileName() + "'_")
                 .contains("Image: " + IMAGE_WIDTH + " x " + IMAGE_HEIGHT)
                 .doesNotContain("Decoded as ");   // bytes kept byte for byte
     }
@@ -176,7 +176,7 @@ class JRockFetchUrlTest extends JRockGuiFixture {
 
         String url = base + "/data/notes.json";
         fetchUrl(url);
-        awaitLogLine("new @txt token(s) for " + url, FETCH_TIMEOUT_SECONDS);
+        awaitLogLine("new @txt token(s) for _'" + url + "'_", FETCH_TIMEOUT_SECONDS);
 
         // Already named ".json", which the media type agrees with: not added twice.
         Path saved = urlsDirectory().resolve("notes.json");
@@ -190,7 +190,7 @@ class JRockFetchUrlTest extends JRockGuiFixture {
                 .startsWith("[](" + url + ")\n@txt " + hash + "\n");
         assertThat(logPane().text()).describedAs("the log pane's text")
                 .contains("Decoded as UTF-8, saved as UTF-8.")
-                .contains("bytes of application/json to __JRock/urls/" + saved.getFileName());
+                .contains("bytes of application/json to _'__JRock/urls/" + saved.getFileName() + "'_");
     }
 
     @Test
@@ -200,7 +200,7 @@ class JRockFetchUrlTest extends JRockGuiFixture {
 
         String url = base + "/feeds/catalog";
         fetchUrl(url);
-        awaitLogLine("new @txt token(s) for " + url, FETCH_TIMEOUT_SECONDS);
+        awaitLogLine("new @txt token(s) for _'" + url + "'_", FETCH_TIMEOUT_SECONDS);
 
         // No extension in the URL, so the one its media type calls for is added.
         Path saved = urlsDirectory().resolve("catalog.xml");
@@ -213,8 +213,8 @@ class JRockFetchUrlTest extends JRockGuiFixture {
         assertThat(promptArea().text()).describedAs("the prompt")
                 .startsWith("[](" + url + ")\n@txt " + hash + "\n");
         assertThat(logPane().text()).describedAs("the log pane's text")
-                .contains("bytes of application/xml to __JRock/urls/" + saved.getFileName())
-                .contains("Included @txt " + hash + " from __JRock/urls/" + saved.getFileName());
+                .contains("bytes of application/xml to _'__JRock/urls/" + saved.getFileName() + "'_")
+                .contains("Included @txt " + hash + " from _'__JRock/urls/" + saved.getFileName() + "'_");
     }
 
     @Test
@@ -224,7 +224,7 @@ class JRockFetchUrlTest extends JRockGuiFixture {
 
         String url = base + "/notes/readme";
         fetchUrl(url);
-        awaitLogLine("new @txt token(s) for " + url, FETCH_TIMEOUT_SECONDS);
+        awaitLogLine("new @txt token(s) for _'" + url + "'_", FETCH_TIMEOUT_SECONDS);
 
         Path saved = urlsDirectory().resolve("readme.txt");
         assertThat(saved).describedAs("the saved text").exists();
@@ -237,7 +237,7 @@ class JRockFetchUrlTest extends JRockGuiFixture {
                 .startsWith("[](" + url + ")\n@txt " + hash + "\n");
         assertThat(logPane().text()).describedAs("the log pane's text")
                 .contains("Decoded as windows-1251, saved as UTF-8.")
-                .contains("bytes of text/plain to __JRock/urls/" + saved.getFileName());
+                .contains("bytes of text/plain to _'__JRock/urls/" + saved.getFileName() + "'_");
     }
 
     @Test

@@ -209,8 +209,8 @@ class JRockReloadIncludesTest extends JRockGuiFixture {
         awaitLogLine("Not sent: ", RELOAD_TIMEOUT_SECONDS);
 
         assertThat(logLines()).describedAs("the log's lines")
-                .contains("Missing include: included file is missing: " + png
-                        + " (@img " + hash + ").")
+                .contains("Missing include: included file is missing: _'" + png
+                        + "'_ (@img " + hash + ").")
                 .contains("Not sent: 1 included file is missing. Include them again with "
                         + "Ctrl+I, or turn off \"Stop a send on a missing include\" in "
                         + "Configure to send their tokens as text.");
@@ -233,7 +233,7 @@ class JRockReloadIncludesTest extends JRockGuiFixture {
         assertThat(verify.invoke(null, prompt, warnings))
                 .describedAs("the error that would stop the send").isNull();
         assertThat(warnings).describedAs("what is missing").containsExactly(
-                "included file is missing: " + png + " (@img " + hash + ")",
+                "included file is missing: _'" + png + "'_ (@img " + hash + ")",
                 "@txt 0123456789ab is not known - no include of it is recorded in the log");
 
         // Neither token is expanded: the prompt goes as the one text it is.

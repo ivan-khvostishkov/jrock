@@ -141,6 +141,56 @@ class JRockSelectAnswerTest extends JRockGuiFixture {
     }
 
     @Test
+    @DisplayName("Select previous file / URL walks up the names the log wrote, each in its quotes, underlined")
+    void selectsTheFilesAndAddressesTheLogNames() throws Exception {
+        awaitReadyCount(1);
+
+        gray("Saved to " + shown(java.nio.file.Paths.get("/work/first file.txt")));
+        gray("Fetching URL: " + shownUrl("https://example.org/page"));
+        gray("Copied for the include: " + shown(java.nio.file.Paths.get("/work/it's.png")) + " -> x");
+        awaitLogLine("Copied for the include: ", LINE_TIMEOUT_SECONDS);
+
+        chooseInTheLogMenu("Select previous file / URL");
+        awaitSelection();
+        int last = selectionStart();
+        assertThat(selected()).describedAs("the last name, in its quotes")
+                .isEqualTo("'/work/it'\\''s.png'");
+        // Underlined in the pane, the quotes not.
+        assertThat(underlined(last + 1)).describedAs("the name between the quotes").isTrue();
+        assertThat(underlined(last)).describedAs("the opening quote").isFalse();
+
+        chooseInTheLogMenu("Select previous file / URL");
+        awaitSelectionStartBelow(last);
+        int middle = selectionStart();
+        assertThat(selected()).describedAs("the one before it").isEqualTo("'https://example.org/page'");
+
+        chooseInTheLogMenu("Select previous file / URL");
+        awaitSelectionStartBelow(middle);
+        assertThat(selected()).describedAs("the first").isEqualTo("'/work/first file.txt'");
+    }
+
+    private boolean underlined(final int offset) {
+        return GuiActionRunner.execute(new GuiQuery<Boolean>() {
+            @Override protected Boolean executeInEDT() {
+                return javax.swing.text.StyleConstants.isUnderline(
+                        pane().getStyledDocument().getCharacterElement(offset).getAttributes());
+            }
+        });
+    }
+
+    private static String shown(java.nio.file.Path file) throws Exception {
+        Method m = JRock.class.getDeclaredMethod("shown", java.nio.file.Path.class);
+        m.setAccessible(true);
+        return (String) m.invoke(null, file);
+    }
+
+    private static String shownUrl(String address) throws Exception {
+        Method m = JRock.class.getDeclaredMethod("shownUrl", String.class);
+        m.setAccessible(true);
+        return (String) m.invoke(null, address);
+    }
+
+    @Test
     @DisplayName("with no answer in the log, it says so instead of doing nothing")
     void saysSoWhenNothingHasBeenAnswered() throws Exception {
         awaitReadyCount(1);

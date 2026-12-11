@@ -39,7 +39,7 @@ class JRockXpdfIncludeTest extends JRockGuiFixture {
         Path pdf = A4Pdf.writeTwoPages(workingDirectory().resolve("two-page-a4.pdf"));
         field("pdfIncludeMode").set(null, "text");
         chooseInTheIncludeDialog(PDF_TEXT_FILTER, pdf);
-        awaitLogLine("token(s) for " + pdf.getFileName(), CONVERSION_TIMEOUT_SECONDS);
+        awaitLogLine("token(s) for _'" + pdf.getFileName() + "'_", CONVERSION_TIMEOUT_SECONDS);
 
         Path txt = includes().resolve("two-page-a4.pdf.txt");
         assertThat(new String(Files.readAllBytes(txt), StandardCharsets.UTF_8))
@@ -53,7 +53,7 @@ class JRockXpdfIncludeTest extends JRockGuiFixture {
         assertThat(logPane().text())
                 .contains("Converting PDF with xpdf: ")
                 .contains("-enc UTF-8")
-                .contains("Inserted 1 new @txt token(s) for two-page-a4.pdf.");
+                .contains("Inserted 1 new @txt token(s) for _'two-page-a4.pdf'_.");
         assertThat(countOccurrences(promptArea().text(), "@txt "))
                 .describedAs("@txt tokens in the prompt").isEqualTo(1);
     }
@@ -79,7 +79,7 @@ class JRockXpdfIncludeTest extends JRockGuiFixture {
                 .doesNotExist();
         assertThat(logPane().text())
                 .contains("-nofonts")
-                .contains("Include directory " + dir);
+                .contains("Include directory _'" + dir + "'_");
         // index.html and one page<N>.html per page, at the least.
         assertThat(countOccurrences(promptArea().text(), "@txt "))
                 .describedAs("@txt tokens in the prompt").isGreaterThanOrEqualTo(3);
@@ -97,14 +97,14 @@ class JRockXpdfIncludeTest extends JRockGuiFixture {
         Files.write(txt, "an earlier conversion".getBytes(StandardCharsets.UTF_8));
         field("pdfIncludeMode").set(null, "text");
         chooseInTheIncludeDialog(PDF_TEXT_FILTER, pdf);
-        awaitLogLine("token(s) for " + pdf.getFileName(), CONVERSION_TIMEOUT_SECONDS);
+        awaitLogLine("token(s) for _'" + pdf.getFileName() + "'_", CONVERSION_TIMEOUT_SECONDS);
 
         assertThat(new String(Files.readAllBytes(txt), StandardCharsets.UTF_8))
                 .describedAs("the text under __JRock/includes/")
                 .doesNotContain("an earlier conversion")
                 .contains("JRock PDF test - page 1");
         assertThat(logPane().text())
-                .contains("Replacing the earlier conversion at " + txt)
+                .contains("Replacing the earlier conversion at _'__JRock/includes/two-page-a4.pdf.txt'_")
                 .contains("Converting PDF with xpdf: ");
     }
 
@@ -120,7 +120,7 @@ class JRockXpdfIncludeTest extends JRockGuiFixture {
         chooseInTheIncludeDialog(PDF_TEXT_FILTER, false, pdf);
         press(JOptionPaneFinder.findOptionPane().withTimeout(DIALOG_TIMEOUT_MS).using(robot)
                 .okButton());
-        awaitLogLine("Not included: " + pdf, CONVERSION_TIMEOUT_SECONDS);
+        awaitLogLine("Not included: _'" + pdf + "'_", CONVERSION_TIMEOUT_SECONDS);
 
         assertThat(logPane().text()).describedAs("the log pane's text")
                 .contains("\"Include from processed copies in __JRock/includes/\" is off. Turn it on "

@@ -44,7 +44,7 @@ class JRockPromptCacheTest extends JRockGuiFixture {
             assertThat(read(JRock.automationMessageFile("assistant", sent.assistant()))).isEqualTo("4.");
             assertThat(logPane().text())
                     .contains("Local prompt cache: this prompt was answered before - reusing "
-                            + "__JRock/messages/20260101-100005-000-assistant.txt, with no call "
+                            + "_'__JRock/messages/20260101-100005-000-assistant.txt'_, with no call "
                             + "to Bedrock.")
                     .doesNotContain("Calling ");
 

@@ -39,7 +39,7 @@ class JRockXlsxIncludeTest extends JRockGuiFixture {
 
         assertThat(logPane().text())
                 .contains("Converting XLSX to CSV, one file per sheet: ")
-                .contains("Inserted 2 new @txt token(s) for stock.xlsx.");
+                .contains("Inserted 2 new @txt token(s) for _'stock.xlsx'_.");
         // In tab order, which is not the order of the sheets' parts in the file.
         String log = logPane().text();
         assertThat(log.indexOf("Sheet \"Sales Q1\"")).isLessThan(log.indexOf("Sheet \"Заметки\""));
@@ -55,7 +55,7 @@ class JRockXlsxIncludeTest extends JRockGuiFixture {
         Files.write(notXlsx, "a,b\n1,2\n".getBytes(StandardCharsets.UTF_8));
 
         chooseInTheIncludeDialog(XLSX_FILTER, notXlsx);
-        awaitLogLine("Could not read XLSX renamed.xlsx", CONVERSION_TIMEOUT_SECONDS);
+        awaitLogLine("Could not read XLSX _'renamed.xlsx'_", CONVERSION_TIMEOUT_SECONDS);
 
         assertThat(countOccurrences(promptArea().text(), "@txt ")).isZero();
     }

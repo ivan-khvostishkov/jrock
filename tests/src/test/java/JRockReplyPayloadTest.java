@@ -120,7 +120,7 @@ class JRockReplyPayloadTest extends JRockGuiFixture {
 
         assertThat(theLog()).describedAs("the log pane's text")
                 // The include's own lines, which a restart reads the mapping back from.
-                .contains("Included @img " + hash + " from __JRock/includes/" + saved.getFileName())
+                .contains("Included @img " + hash + " from _'__JRock/includes/" + saved.getFileName() + "'_")
                 .contains("With a Markdown reference above it: ![Image: ")
                 // "content":null is no text, not the name of the next field along.
                 .doesNotContain("extra_content\n")

@@ -443,7 +443,7 @@ abstract class JRockGuiFixture {
         // line it writes is the signal, and it is only written once the tokens are in
         // the prompt.
         for (Path file : files) {
-            awaitLogLine("token(s) for " + file.getFileName(), timeoutSeconds);
+            awaitLogLine("token(s) for _'" + file.getFileName() + "'_", timeoutSeconds);
         }
     }
 
@@ -785,7 +785,7 @@ abstract class JRockGuiFixture {
      * so a "Ready." after that line belongs to this report.
      */
     protected void awaitSessionReportFor(final Path dir) {
-        final String firstLine = "Working directory: " + dir;
+        final String firstLine = "Working directory: _'" + dir + "'_";
         pause(new Condition("the session report for " + dir) {
             @Override
             public boolean test() {

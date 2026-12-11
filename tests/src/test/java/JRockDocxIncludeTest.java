@@ -46,7 +46,7 @@ class JRockDocxIncludeTest extends JRockGuiFixture {
                 .describedAs("the log pane's text")
                 .contains("Converting DOCX to Markdown: ")
                 .contains("Markdown written to ")
-                .contains("Inserted 1 new @txt token(s) for quarterly.docx.");
+                .contains("Inserted 1 new @txt token(s) for _'quarterly.docx'_.");
 
         // 2. The Markdown landed where the README says it does, named after the document.
         Path markdown = includes().resolve("quarterly.docx.md");
@@ -91,10 +91,10 @@ class JRockDocxIncludeTest extends JRockGuiFixture {
                 .contains("Image: " + FormattedDocx.LOGO_WIDTH + " x "
                         + FormattedDocx.LOGO_HEIGHT + ",")
                 .contains("Inserted 2 new @img token(s) for the 2 picture(s) in "
-                        + "quarterly.docx.")
+                        + "_'quarterly.docx'_.")
                 // 7. And the EMF - what a pasted chart arrives as - is passed over and
                 //    said to have been, rather than referred to and then unreadable.
-                .contains("Not taken out of quarterly.docx: its emf picture(s).");
+                .contains("Not taken out of _'quarterly.docx'_: its emf picture(s).");
         assertThat(includes().resolve("quarterly.docx.chart.emf"))
                 .describedAs("the EMF, which nothing should have written").doesNotExist();
     }
@@ -112,10 +112,10 @@ class JRockDocxIncludeTest extends JRockGuiFixture {
 
         // No token line to wait for: the refusal is the last thing said about this file.
         chooseInTheIncludeDialog(DOCX_FILTER, notDocx);
-        awaitLogLine("Could not read DOCX renamed.docx", CONVERSION_TIMEOUT_SECONDS);
+        awaitLogLine("Could not read DOCX _'renamed.docx'_", CONVERSION_TIMEOUT_SECONDS);
 
         assertThat(logPane().text()).describedAs("the log pane's text")
-                .contains("Could not read DOCX renamed.docx: no word/document.xml inside it");
+                .contains("Could not read DOCX _'renamed.docx'_: no word/document.xml inside it");
         assertThat(promptArea().text()).describedAs("the prompt").doesNotContain("@txt ");
         assertThat(workingDirectory().resolve("__JRock").resolve("includes")
                 .resolve("renamed.docx.md"))
@@ -133,7 +133,7 @@ class JRockDocxIncludeTest extends JRockGuiFixture {
         chooseInTheIncludeDialog(DOCX_FILTER, false, docx);
         press(JOptionPaneFinder.findOptionPane().withTimeout(DIALOG_TIMEOUT_MS).using(robot)
                 .okButton());
-        awaitLogLine("Not included: " + docx, CONVERSION_TIMEOUT_SECONDS);
+        awaitLogLine("Not included: _'" + docx + "'_", CONVERSION_TIMEOUT_SECONDS);
 
         assertThat(logPane().text()).describedAs("the log pane's text")
                 .contains("\"Include from processed copies in __JRock/includes/\" is off. Turn it on "
