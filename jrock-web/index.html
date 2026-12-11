@@ -2154,6 +2154,28 @@
 
       document.getElementById("filesExport").addEventListener("click", async function () {
         if (filesBusy) return;
+        // What the site holds now, and where the browser itself shows it - so the dump's
+        // size is not a surprise and the store can be checked without this page.
+        var used = "";
+        try {
+          var est = navigator.storage && navigator.storage.estimate
+              ? await navigator.storage.estimate() : null;
+          if (est && isFinite(est.usage)) {
+            used = location.host + " occupies " + human(est.usage) + " in this browser"
+                + (isFinite(est.quota) ? " (of " + human(est.quota) + " allowed)" : "")
+                + ".\n\n";
+          }
+        } catch (e) { /* no estimate: the question is asked without it */ }
+        if (!window.confirm(used + "Export everything this browser stores for "
+                + location.host + " into one .jrockweb file?\n\nTo see the store in the"
+                + " browser itself: Chrome/Edge - F12, Application, Storage and IndexedDB"
+                + " (or Settings, Privacy, Site settings, View permissions and data stored"
+                + " across sites); Firefox - Shift+F9, Indexed DB (or Settings, Privacy,"
+                + " Cookies and Site Data, Manage Data); Safari - Settings, Privacy, Manage"
+                + " Website Data (or Develop, Web Inspector, Storage).")) {
+          filesSay("Nothing exported.");
+          return;
+        }
         filesBusy = true;
         filesSay("Exporting this browser's store ...");
         try {

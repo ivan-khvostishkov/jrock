@@ -496,7 +496,10 @@ as WebAssembly), so nothing runs on a server.
   The dump is raw: every IndexedDB database of the page's origin, each object store with its key
   path and indexes, every record with its key, and `localStorage`, with the binary parts (file
   contents) stored as bytes after a JSON header rather than as base64. It knows nothing of how
-  CheerpJ lays out files, so the same page reads its own records back. **Import dump...** shows
+  CheerpJ lays out files, so the same page reads its own records back. Before exporting, the page
+  asks, saying how much the site occupies in the browser (`navigator.storage.estimate()`) and where
+  the browser itself shows that store: DevTools' Application tab in Chrome and Edge, the Storage
+  Inspector in Firefox, Manage Website Data in Safari. **Import dump...** shows
   what the file holds and asks, then replaces each database in the dump — store by store, in one
   transaction each — and reloads the page, since CheerpJ's picture of `/files` in memory is from
   before the import. Databases the dump does not mention are left alone. Listing the databases
