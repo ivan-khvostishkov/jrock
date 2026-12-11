@@ -6227,8 +6227,8 @@ Build hashes, the same from all three runners — straight out of CI, which is t
 these numbers can honestly come from:
 
 ```
-79e56d765eff8ec854cb66aba2f14df264df85175c95c3c6bd60ad480e16b32d  jrock.jar
-9bb349575f7612a7fa05acc1d0fa26e9  jrock.jar
+b567674838ef1bd55cb34d76e2d378e876b169af170023141a748af9db58248f  jrock.jar
+3eb7754e4f227973924eb0da5a893ee3  jrock.jar
 ```
 
 Or, if you want to modify the source and run it in place (no build step):
