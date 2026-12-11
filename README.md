@@ -5487,11 +5487,12 @@ the items are greyed out. And the same menu opens on a phone, from a long press 
 has for everything the Ctrl shortcuts do, and the page turns it into the right-click Swing is
 waiting for.*
 
-- **Log pane** — *Select the last answer*, Save log copy as..., Print... The first
+- **Log pane** — *Select previous answer*, Save log copy as..., Print... The first
   (**Ctrl+Shift+A**) selects the **body of the most recent answer, whole** — not the teal role
   header above it, not the gray lines under it — which is the selection everything else in this
   menu acts on: ask for a letter to be drafted, select the answer, export it as a document.
-  Pressed again, Ctrl+Shift+A selects the answer before, and so up to the first. It
+  Chosen again — from the menu or by Ctrl+Shift+A — it selects the answer before, and so up to the
+  first. It
   is greyed out until the model has answered. When text is selected in the log, Save and Print
   act on the **selection only**, and the menu says so (*Save selected text as...*, *Print
   selected text...*). A partial export doesn't count as saving the log, so Clear log still

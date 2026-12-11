@@ -519,6 +519,12 @@ abstract class JRockGuiFixture {
         pressMenuItem(label);
     }
 
+    /** As {@link #chooseInThePromptMenu}, for the log pane's context menu. */
+    protected void chooseInTheLogMenu(final String label) {
+        rightClick(logPane().target());
+        pressMenuItem(label);
+    }
+
     /**
      * Invokes an item of the window's own menu - the one behind the {@code __JRock/} label
      * beside the Configure button - by its label.
@@ -568,13 +574,23 @@ abstract class JRockGuiFixture {
      * next lookup can only find one that was opened after it.
      */
     private void pressMenuItem(final String label) {
-        JMenuItem item = robot.finder().find(new GenericTypeMatcher<JMenuItem>(JMenuItem.class) {
+        final JMenuItem item = robot.finder().find(new GenericTypeMatcher<JMenuItem>(JMenuItem.class) {
             @Override
             protected boolean isMatching(JMenuItem candidate) {
                 return label.equals(candidate.getText()) && candidate.isShowing();
             }
         });
-        press(item);
+        // The menu is closed first and the item fired after, as Swing's own release on
+        // an item does (BasicMenuItemUI): an open menu freezes the selection of the text
+        // under it (see freezeSelectionWhileOpen), so an item that selects text - Select
+        // previous answer - only works the way a real click runs it.
+        SwingUtilities.invokeLater(new Runnable() {
+            @Override
+            public void run() {
+                javax.swing.MenuSelectionManager.defaultManager().clearSelectedPath();
+                item.doClick(0);
+            }
+        });
         GuiActionRunner.execute(new GuiTask() {
             @Override
             protected void executeInEDT() {

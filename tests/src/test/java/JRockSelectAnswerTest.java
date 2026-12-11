@@ -119,7 +119,28 @@ class JRockSelectAnswerTest extends JRockGuiFixture {
         assertThat(selectionStart()).isEqualTo(first);
     }
 
-        @Test
+    @Test
+    @DisplayName("the log menu's Select previous answer walks up the answers as the key does")
+    void theMenuItemGoesUpAnAnswerEachTime() throws Exception {
+        awaitReadyCount(1);
+
+        answer(EARLIER);
+        ask("draft a letter about the heating");
+        answer(DRAFT);
+        awaitLogLine("Yours sincerely", LINE_TIMEOUT_SECONDS);
+
+        chooseInTheLogMenu("Select previous answer");
+        awaitSelection();
+        int last = selectionStart();
+        assertThat(selected()).describedAs("chosen once: the last answer").isEqualTo(DRAFT);
+
+        chooseInTheLogMenu("Select previous answer");
+        awaitSelectionStartBelow(last);
+        assertThat(selected()).describedAs("chosen again: the one before it")
+                .isEqualTo(EARLIER);
+    }
+
+    @Test
     @DisplayName("with no answer in the log, it says so instead of doing nothing")
     void saysSoWhenNothingHasBeenAnswered() throws Exception {
         awaitReadyCount(1);

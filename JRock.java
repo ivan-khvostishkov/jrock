@@ -4977,7 +4977,8 @@ public class JRock {
         // menu opens to name what will actually be saved or printed.
         javax.swing.JPopupMenu logMenu = new javax.swing.JPopupMenu();
         // THE SELECTION THE REST OF THIS MENU ACTS ON, made in one item - the last answer,
-        // whole (see selectLastAnswer). First, because it is the step before the others:
+        // whole, and chosen again with an answer selected, the one before it: the same
+        // walk up the log as Ctrl+Shift+A (see selectPreviousAnswer), hence "previous". First, because it is the step before the others:
         // ask for the letter, select the answer, export it as a document. Greyed out
         // until the model has answered, there being nothing else it could mean.
         //
@@ -4986,7 +4987,7 @@ public class JRock {
         // a phone has no Ctrl+A to fall back on and in the log takes in the header line
         // as often as not.
         javax.swing.JMenuItem selectAnswerItem = addEditItem(logMenu,
-                "Select the last answer", output, log::selectLastAnswer);
+                "Select previous answer", output, log::selectPreviousAnswer);
         javax.swing.JMenuItem saveLogItem =
                 addMenuItem(logMenu, "Save log copy as...", () -> saveLogAs(frame, log));
         addMenuItem(logMenu, "Reload log from disk", reloadLog);
@@ -8021,7 +8022,7 @@ public class JRock {
     //
     // It is let go of as the menu CLOSES, and not after the chosen item has run: Swing
     // clears the menu's path before it fires the item, so an item whose whole job is to
-    // move the caret - Select the last answer, Select all, Paste - still does.
+    // move the caret - Select previous answer, Select all, Paste - still does.
     private static void freezeSelectionWhileOpen(javax.swing.text.JTextComponent comp,
                                                  javax.swing.JPopupMenu menu) {
         javax.swing.text.NavigationFilter inner = comp.getNavigationFilter();
