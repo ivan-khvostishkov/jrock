@@ -90,8 +90,18 @@ class JRockPinnedAppendTest extends JRockGuiFixture {
         pressCtrlShift(java.awt.event.KeyEvent.VK_E);
         JOptionPaneFixture ask = JOptionPaneFinder.findOptionPane()
                 .withTimeout(10_000).using(robot);
-        ask.spinner("appendPinnedCount").enterTextAndCommit("1");
-        ask.okButton().click();
+        // Set and pressed on the EDT, not typed and clicked: with no window manager the
+        // robot's keystrokes and clicks can miss a dialog that has not taken the focus
+        // (see JRockGuiFixture#press).
+        final javax.swing.JSpinner count = ask.spinner("appendPinnedCount").target();
+        GuiActionRunner.execute(new GuiQuery<Void>() {
+            @Override
+            protected Void executeInEDT() {
+                count.setValue(1);
+                return null;
+            }
+        });
+        press(ask.okButton().target());
         awaitLogLine("Append pinned: the last 1 request", REPLY_TIMEOUT_SECONDS);
         assertThat(selected(append)).describedAs("the box, pinned: not ticked").isFalse();
         assertThat(icon(append)).describedAs("the box, pinned: the dash drawn on it").isTrue();
