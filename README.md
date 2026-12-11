@@ -556,6 +556,16 @@ leftover ending in `~`. `uploads/` and `downloads/` are CheerpJ's own and stay, 
 to another browser. This is
 how a browser session is read and cleared, there being no file manager on that side of the tab.*
 
+**Deploying it.** The page is static: `index.html`, `jrock.jar` and two icons, all at the top
+level, served from anywhere that serves files. The **Deploy JRock Web** workflow
+(`.github/workflows/deploy-web.yml`) builds that bundle with the same pinned JDK as the
+reproducible build — so the SHA-256 the page shows is the one published here — and, run by hand
+(it never runs on a push), sends it to an AWS Amplify app set up for *Deploy without Git*,
+waits for the job, and checks that the address now serves that jar. It reads the keys from the
+repository's secrets (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_SESSION_TOKEN` for
+temporary keys) and the rest from its variables (`AWS_REGION`, `AMPLIFY_APP_ID`,
+`AMPLIFY_BRANCH_NAME`); untick *deploy* to build and check the bundle only.
+
 ## Mobile support for iOS and Android
 
 Both work today, through [JRock Web](#jrock-web-in-the-browser) §05: the phone's browser runs the same

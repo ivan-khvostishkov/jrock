@@ -1,0 +1,196 @@
+# JRock Web to AWS Amplify, by hand.
+#
+# MANUAL ONLY. Nothing here runs on a push, a tag or a pull request: Actions → "Deploy
+# JRock Web" → Run workflow. Untick "deploy" to build and check the bundle without
+# sending it anywhere.
+#
+# WHAT GOES UP is the flat bundle the page expects: index.html, jrock.jar and the two
+# icons, all at the top level. The jar is built here with the same pinned JDK and the
+# same BuildJar as the Reproducible build workflow, so its SHA-256 is the one the README
+# publishes and the page shows above "Run JRock" - which is what a visitor is told to
+# check it against.
+#
+# CONFIGURATION, at the repository level (Settings → Secrets and variables → Actions):
+#   secrets    AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, and AWS_SESSION_TOKEN when the
+#              keys are temporary ones
+#   variables  AWS_REGION, AMPLIFY_APP_ID, AMPLIFY_BRANCH_NAME
+# The Amplify app is one deployed without Git ("Deploy without Git" in the console),
+# which is what create-deployment / start-deployment below drive.
+name: Deploy JRock Web
+
+on:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy to AWS Amplify (untick to build and check the bundle only)
+        type: boolean
+        default: true
+
+jobs:
+  dist:
+    name: Build the web bundle
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      sha256: ${{ steps.bundle.outputs.sha256 }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+
+      # The exact JDK the Reproducible build pins: the jar's bytes depend on it.
+      - name: Set up OpenJDK 11.0.32+9 (Temurin)
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '11.0.32+9'
+
+      - name: Build reproducible JAR
+        run: |
+          javac -encoding UTF-8 --release 11 -g:source,lines,vars -d out JRock.java
+          java .github/build/BuildJar.java
+
+      - name: Read the version
+        id: version
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^ *private static final String VERSION = "\(.*\)";.*$/\1/p' JRock.java | head -1)"
+          if [ -z "$version" ]; then echo "::error::No VERSION in JRock.java"; exit 1; fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "JRock $version"
+
+      - name: Assemble the bundle
+        id: bundle
+        run: |
+          set -euo pipefail
+          rm -rf dist && mkdir dist
+          cp jrock-web/index.html jrock-web/favicon.ico jrock-web/apple-touch-icon.png dist/
+          cp jrock.jar dist/
+          sha256="$(sha256sum dist/jrock.jar | cut -d' ' -f1)"
+          echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
+          ls -la dist
+          {
+            echo "### JRock Web v${{ steps.version.outputs.version }}"
+            echo
+            echo "jrock.jar SHA-256 \`$sha256\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the bundle
+        uses: actions/upload-artifact@v6
+        with:
+          name: jrock-web-dist-v${{ steps.version.outputs.version }}
+          path: dist/
+          if-no-files-found: error
+
+  deploy:
+    name: Deploy to AWS Amplify
+    needs: dist
+    # Manual only: never on a push, a tag or a pull request.
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy
+    runs-on: ubuntu-latest
+    # One deployment at a time; a second run waits rather than racing it.
+    concurrency:
+      group: amplify-deploy
+      cancel-in-progress: false
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      AWS_DEFAULT_REGION: ${{ vars.AWS_REGION }}
+      AMPLIFY_APP_ID: ${{ vars.AMPLIFY_APP_ID }}
+      AMPLIFY_BRANCH_NAME: ${{ vars.AMPLIFY_BRANCH_NAME }}
+      VERSION: ${{ needs.dist.outputs.version }}
+      SHA256: ${{ needs.dist.outputs.sha256 }}
+
+    steps:
+      - name: Check configuration
+        run: |
+          set -euo pipefail
+          missing=()
+          for name in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_REGION AMPLIFY_APP_ID AMPLIFY_BRANCH_NAME; do
+            if [ -z "${!name}" ]; then missing+=("$name"); fi
+          done
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::error::Not set: ${missing[*]}. Add them under Settings → Secrets and variables → Actions (keys as secrets; region, app id and branch as variables)."
+            exit 1
+          fi
+
+      - name: Download bundle
+        uses: actions/download-artifact@v8
+        with:
+          name: jrock-web-dist-v${{ needs.dist.outputs.version }}
+          path: dist
+
+      - name: Zip bundle
+        run: |
+          set -euo pipefail
+          # Zipped from inside dist/ so index.html and jrock.jar are at the top level:
+          # the page fetches ./jrock.jar beside itself.
+          (cd dist && zip -r -X -9 "../jrock-web-dist-v$VERSION.zip" .)
+          unzip -l "jrock-web-dist-v$VERSION.zip"
+          for f in index.html jrock.jar; do
+            unzip -l "jrock-web-dist-v$VERSION.zip" | grep -qE "[[:space:]]${f//./\\.}\$" || {
+              echo "::error::$f is not at the top level of the zip"
+              exit 1
+            }
+          done
+
+      - name: Deploy
+        run: |
+          set -euo pipefail
+          # Permanent keys come without a session token; an empty one must
+          # not reach the AWS CLI as if it were a token.
+          if [ -z "${AWS_SESSION_TOKEN:-}" ]; then unset AWS_SESSION_TOKEN; fi
+
+          # The same three steps as "Deploy without Git" in the Amplify
+          # console: open a deployment, upload the zip, start it.
+          read -r job_id upload_url < <(aws amplify create-deployment \
+            --app-id "$AMPLIFY_APP_ID" --branch-name "$AMPLIFY_BRANCH_NAME" \
+            --query '[jobId, zipUploadUrl]' --output text)
+          echo "::add-mask::$upload_url"
+          echo "Amplify job $job_id"
+
+          curl --fail-with-body --silent --show-error -X PUT \
+            -H 'Content-Type: application/zip' \
+            --upload-file "jrock-web-dist-v$VERSION.zip" "$upload_url"
+
+          aws amplify start-deployment \
+            --app-id "$AMPLIFY_APP_ID" --branch-name "$AMPLIFY_BRANCH_NAME" \
+            --job-id "$job_id" > /dev/null
+
+          # Wait for the outcome (up to 10 minutes).
+          status=PENDING
+          for _ in $(seq 1 60); do
+            status="$(aws amplify get-job \
+              --app-id "$AMPLIFY_APP_ID" --branch-name "$AMPLIFY_BRANCH_NAME" \
+              --job-id "$job_id" --query 'job.summary.status' --output text)"
+            echo "Status: $status"
+            case "$status" in
+              SUCCEED) break ;;
+              FAILED|CANCELLED) echo "::error::Amplify job $job_id ended $status"; exit 1 ;;
+            esac
+            sleep 10
+          done
+          if [ "$status" != SUCCEED ]; then
+            echo "::error::Amplify job $job_id still $status after 10 minutes"
+            exit 1
+          fi
+
+          domain="$(aws amplify get-app --app-id "$AMPLIFY_APP_ID" --query 'app.defaultDomain' --output text)"
+          prefix="$(aws amplify get-branch --app-id "$AMPLIFY_APP_ID" --branch-name "$AMPLIFY_BRANCH_NAME" \
+            --query 'branch.displayName' --output text)"
+          echo "URL=https://$prefix.$domain" >> "$GITHUB_ENV"
+          echo "Deployed JRock Web v$VERSION to https://$prefix.$domain (Amplify job $job_id)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check the live jar
+        run: |
+          set -euo pipefail
+          # The jar the page runs, fetched the way a visitor's browser fetches it, and
+          # compared with the one this run built. A cache-busting query, so a copy the
+          # CDN kept from the previous release is not what gets measured.
+          live="$(curl --fail --silent --show-error "$URL/jrock.jar?v=$VERSION-$GITHUB_RUN_ID" | sha256sum | cut -d' ' -f1)"
+          if [ "$live" = "$SHA256" ]; then
+            echo "$URL serves jrock.jar $live (v$VERSION)"
+          else
+            echo "::warning::$URL serves jrock.jar $live, expected $SHA256 (v$VERSION; the CDN may still be catching up)"
+          fi
