@@ -1404,6 +1404,17 @@ public class JRock {
     private static final String CONFIG_HISTORY_LIMIT = "history-limit";
     private static volatile int historyLimit = 0;
     private static final String HISTORY_UNLIMITED = "Unlimited";
+
+    // HOW MUCH OF THE LOG THE WINDOW SHOWS - a speed setting, and nothing else. The pane
+    // keeps the last this-many entries on screen and lets the oldest go from the top as
+    // new ones arrive; 0 shows them all. An entry is one gray line or ONE WHOLE MESSAGE,
+    // which is in the log as a reference to its file, so a message is never cut in half
+    // at the top of the pane. Everything else reads the full log, whatever this says: the
+    // log file, the costs added up at startup, what Append sends, Reload, the exports,
+    // the backups. A long log is slow to lay out and slow to scroll, and this is the
+    // cure for that, not a way of forgetting anything.
+    private static final String CONFIG_DISPLAY_LIMIT = "display-limit";
+    static volatile int displayLimit = 0;
     private static volatile boolean clockOn = true;
     // Whether the Append checkbox is ticked: true or false, and absent is false - the
     // checkbox's default.
@@ -1572,6 +1583,7 @@ public class JRock {
             clockOn = !"false".equalsIgnoreCase(settings.get(CONFIG_CLOCK));
             operatorName = trimmed(settings.get(CONFIG_OPERATOR));
             historyLimit = parseHistoryLimit(settings.get(CONFIG_HISTORY_LIMIT), 0);
+            displayLimit = parseHistoryLimit(settings.get(CONFIG_DISPLAY_LIMIT), 0);
             historyOn = "true".equalsIgnoreCase(settings.get(CONFIG_HISTORY));
             if (isCheerpJ()) {
                 promptLocked = "true".equalsIgnoreCase(trimmed(settings.get(CONFIG_PROMPT_LOCKED)));
@@ -1657,6 +1669,9 @@ public class JRock {
         if (isCheerpJ()) appendSetting(text, CONFIG_PROMPT_LOCKED, String.valueOf(promptLocked));
         if (historyLimit > 0) {   // unlimited: left out, which reads back as unlimited
             appendSetting(text, CONFIG_HISTORY_LIMIT, String.valueOf(historyLimit));
+        }
+        if (displayLimit > 0) {   // all of it: left out, the same way
+            appendSetting(text, CONFIG_DISPLAY_LIMIT, String.valueOf(displayLimit));
         }
         appendSetting(text, CONFIG_PDF_MODE, pdfIncludeMode);
         appendSetting(text, CONFIG_PDF_PAGE_LIMIT, String.valueOf(pdfPageLimit));
@@ -2825,7 +2840,7 @@ public class JRock {
                 Entry e = new Entry(false, null, null, line, "");
                 entries.add(e);
                 logCopySaved = false;
-                if (isVisible(e)) renderGray(e.text, follow);
+                if (isVisible(e)) measured(() -> renderGray(e.text, follow));
                 persistMainLog();
             });
         }
@@ -2867,7 +2882,7 @@ public class JRock {
                 // Write the message body to its own append-only file in logs/.
                 writeMessageFile(role, stamp, text);
                 rememberMessageFile(role, stamp);
-                renderDialog(e);        // dialog is always visible
+                measured(() -> renderDialog(e));        // dialog is always visible
                 persistMainLog();
             });
         }
@@ -2879,7 +2894,7 @@ public class JRock {
                 Entry e = new Entry(false, null, null, namedHeaders(text), "");
                 entries.add(e);
                 logCopySaved = false;
-                if (isVisible(e)) renderGray(e.text);
+                if (isVisible(e)) measured(() -> renderGray(e.text));
                 persistMainLog();
             });
         }
@@ -2946,6 +2961,7 @@ public class JRock {
             SwingUtilities.invokeLater(() -> {
                 entries.clear();
                 pane.setText("");
+                onScreen.clear();
                 logCopySaved = true;   // nothing left to save
                 atomicWriteQuietly(savedTo(), "");  // overwrite main log with empty
             });
@@ -3287,6 +3303,8 @@ public class JRock {
                     logCopySaved = true;   // just loaded from disk; no unsaved changes
                     java.util.List<String[]> timeline = timeline(loaded);
                     pane.setText("");
+                    onScreen.clear();
+                    restoreFloor = firstShown();   // older ones are not drawn at all
                     following = false;   // nobody is reading it yet; see following
                     renderBackwards(entries.size(), () -> whenDone.accept(timeline));
                 }
@@ -3322,15 +3340,19 @@ public class JRock {
          * holds too: its ends are document positions, which move with the insert.
          */
         private void renderBackwards(int end, Runnable whenDone) {
-            int start = Math.max(0, end - RESTORE_CHUNK);
+            int start = Math.max(restoreFloor, end - RESTORE_CHUNK);
             // The runs of this chunk, in order: a gray run collected into one string as
             // flushGray's callers do, a dialog entry as its four.
             java.util.List<Object[]> runs = new ArrayList<>();
             StringBuilder gray = new StringBuilder();
+            // What each entry of the chunk puts on screen, in order (see onScreen).
+            java.util.List<Integer> lengths = new ArrayList<>();
             for (int i = start; i < end; i++) {
                 Entry e = entries.get(i);
                 if (!isVisible(e)) continue;
                 if (e.dialog) {
+                    lengths.add(("[" + e.role + "]" + e.headerSuffix + "\n").length() + 1
+                            + (e.text + "\n").length() + (view != VIEW_ALL ? 1 : 0));
                     if (gray.length() > 0) {
                         runs.add(new Object[] { gray.toString(), java.awt.Color.GRAY });
                         gray.setLength(0);
@@ -3340,7 +3362,9 @@ public class JRock {
                     runs.add(new Object[] { e.text + "\n", java.awt.Color.BLACK });
                     if (view != VIEW_ALL) runs.add(new Object[] { "\n", java.awt.Color.BLACK });
                 } else {
-                    gray.append(addWrapPoints(e.text)).append('\n');
+                    String line = addWrapPoints(e.text);
+                    gray.append(line).append('\n');
+                    lengths.add(line.length() + 1);
                 }
             }
             if (gray.length() > 0) runs.add(new Object[] { gray.toString(), java.awt.Color.GRAY });
@@ -3375,7 +3399,8 @@ public class JRock {
                 y = Math.max(0, Math.min(y, size.height - port.getExtentSize().height));
                 port.setViewPosition(new java.awt.Point(0, y));
             }
-            if (start == 0) {
+            for (int k = lengths.size() - 1; k >= 0; k--) onScreen.addFirst(lengths.get(k));
+            if (start <= restoreFloor) {
                 following = true;
                 if (pane.getSelectionStart() == pane.getSelectionEnd()) {
                     pane.setCaretPosition(doc.getLength());
@@ -3445,11 +3470,65 @@ public class JRock {
 
         private void rebuild() {
             pane.setText("");
-            for (Entry e : entries) {
+            onScreen.clear();
+            for (int i = firstShown(); i < entries.size(); i++) {
+                Entry e = entries.get(i);
                 if (!isVisible(e)) continue;
-                if (e.dialog) renderDialog(e); else renderGray(e.text);
+                measured(() -> { if (e.dialog) renderDialog(e); else renderGray(e.text); });
             }
         }
+
+        // ---- The display limit (see displayLimit) ---------------------------------
+        // How many characters each entry on screen put there, oldest first: what is cut
+        // from the top, whole, when there are more of them than the limit.
+        private final java.util.ArrayDeque<Integer> onScreen = new java.util.ArrayDeque<>();
+        // The first entry a restore draws; the ones before it stay in the log only.
+        private int restoreFloor = 0;
+
+        // Renders one entry at the end and counts what it put there. EDT.
+        private void measured(Runnable render) {
+            int before = pane.getDocument().getLength();
+            render.run();
+            onScreen.addLast(pane.getDocument().getLength() - before);
+            trimToLimit();
+        }
+
+        // Lets the oldest entries go from the top until no more than the limit are left,
+        // keeping a selection on what it was selecting. EDT.
+        private void trimToLimit() {
+            int limit = displayLimit;
+            if (limit <= 0 || onScreen.size() <= limit) return;
+            int cut = 0;
+            while (onScreen.size() > limit) cut += onScreen.pollFirst();
+            javax.swing.text.Document doc = pane.getDocument();
+            int from = pane.getSelectionStart(), to = pane.getSelectionEnd();
+            try {
+                doc.remove(0, Math.min(cut, doc.getLength()));
+            } catch (BadLocationException ignored) {
+                // 0..length is always valid; ignore defensively.
+            }
+            if (from != to) pane.select(Math.max(0, from - cut), Math.max(0, to - cut));
+        }
+
+        // The first entry the window shows: the one that leaves the last displayLimit
+        // visible entries on screen, or the first of all with no limit.
+        private int firstShown() {
+            int limit = displayLimit;
+            if (limit <= 0) return 0;
+            int seen = 0;
+            for (int i = entries.size() - 1; i >= 0; i--) {
+                if (isVisible(entries.get(i)) && ++seen == limit) return i;
+            }
+            return 0;
+        }
+
+        // Redraws the pane to the current display limit, after Configure changed it.
+        void applyDisplayLimit() {
+            SwingUtilities.invokeLater(this::rebuild);
+        }
+
+        // How many entries the window shows now (for the tests and the automations).
+        int entriesOnScreen() { return onScreen.size(); }
 
         // Renders the branded header, a blank line, and the (possibly multi-line) body.
         // In the normal view the blank line AFTER a message comes from a separate gray ""
@@ -3729,10 +3808,8 @@ public class JRock {
             shown.clock.setSelected(clockOn);
             if (appendPinned >= 0 && !workingDir.equals(appendPinnedDir)) {
                 appendPinned = -1;   // another folder's log: the count meant that one's
-                shown.extend.setIcon(null);
-                shown.extend.setToolTipText(APPEND_TIP);
             }
-            shown.extend.setSelected(historyOn && appendPinned < 0);
+            showAppendState(shown.extend);   // the folder's Append limit is on the label
         }
 
         // The session report begins here; the working directory is its first line.
@@ -4183,7 +4260,8 @@ public class JRock {
         // every message is kept in the log and in __JRock/messages/ either way, which a
         // name like "History" made sound otherwise. Kept per folder, as history$ in the
         // config, the name it had before.
-        javax.swing.JCheckBox extendMode = new javax.swing.JCheckBox("Append", historyOn);
+        javax.swing.JCheckBox extendMode = new javax.swing.JCheckBox(appendLabel(), historyOn);
+        extendMode.setName("append");
         extendMode.setToolTipText(APPEND_TIP);
         extendMode.addActionListener(e -> {
             // Shift+click: pin it, asking how far back (see appendPinned). The click has
@@ -4458,12 +4536,17 @@ public class JRock {
             // the event wants to know: it is set per folder, changed in Configure, and
             // the cost line further down is only meaningful next to it.
             String calling = "Calling [" + MODEL_ID + "] at " + pathOf(endpoint());
+            // What the Append box's number came to for THIS send: the label shows the
+            // setting, and how many earlier requests there are to send is the log's, as
+            // it stands now - reloaded or edited outside JRock, it may be fewer.
+            int carried = requestCount(history);
             log.gray(pinned >= 0
-                    ? calling + " (Append pinned: " + pinned + " earlier request"
-                      + (pinned == 1 ? "" : "s") + ", " + history.size() + " prior turns) ..."
+                    ? calling + " (Append " + pinned + "+: " + carried + " earlier request"
+                      + (carried == 1 ? "" : "s") + ", " + history.size() + " prior turns) ..."
                     : extend
-                    ? calling + " (extend: " + history.size() + " prior turns"
-                      + (historyLimit > 0 ? ", Append limit " + historyLimit : "") + ") ..."
+                    ? calling + " (Append " + (historyLimit > 0 ? String.valueOf(historyLimit)
+                            : "\u221e") + ": " + carried + " earlier request"
+                      + (carried == 1 ? "" : "s") + ", " + history.size() + " prior turns) ..."
                     : calling + " ...");
             // The line is not quite silent while the answer is on its way (see crackleOn).
             crackleOn();
@@ -5093,8 +5176,12 @@ public class JRock {
         // so a dialog opened by either applies the same way.
         java.util.function.Consumer<String> openConfigure = tab -> {
             Path dirBefore = workingDir;
+            int shownBefore = displayLimit;
             if (showConfigureDialog(frame, tab)) {
                 boolean movedDir = !workingDir.equals(dirBefore);
+                // A new display limit redraws the pane to it; a new folder is read in
+                // afresh anyway, to the limit that folder has.
+                if (!movedDir && displayLimit != shownBefore) log.applyDisplayLimit();
                 // The title and the icon name the folder, so they move with it too.
                 if (movedDir) applyWindowIdentity(frame);
                 initSession(log, input, movedDir ? adoptPromptOfWorkingDir(input) : null);
@@ -7182,9 +7269,7 @@ public class JRock {
         appendPinnedDir = workingDir;
         historyOn = false;   // the box is the dash, not the tick
         saveConfigQuietly();
-        live.extend.setSelected(false);
-        live.extend.setIcon(dashIcon());
-        live.extend.setToolTipText(pinnedTip(n));
+        showAppendState(live.extend);
         log.gray("Append pinned: the last " + n + " request" + (n == 1 ? "" : "s")
                 + " with their answers, standalone ones too, go with the next message, and "
                 + "each answer adds one. Click Append to leave it.");
@@ -7197,11 +7282,7 @@ public class JRock {
         historyOn = false;
         saveConfigQuietly();
         Ui live = ui;
-        if (live != null) {
-            live.extend.setSelected(false);
-            live.extend.setIcon(null);
-            live.extend.setToolTipText(APPEND_TIP);
-        }
+        if (live != null) showAppendState(live.extend);
         log.gray("Append pinned: off - each message stands alone again.");
         log.gray("");
     }
@@ -7213,7 +7294,35 @@ public class JRock {
         if (pinned < 0 || appendPinned != pinned) return;
         appendPinned = pinned + 1;
         Ui live = ui;
-        if (live != null) live.extend.setToolTipText(pinnedTip(appendPinned));
+        if (live != null) showAppendState(live.extend);
+    }
+
+    // The Append box's label says how much goes along: "Append (4)" for the Append limit
+    // in Configure, "Append (\u221e)" for no limit - numbers that stay put - and
+    // "Append (2+)" in the pinned Append, whose count goes up by one with every answer.
+    // The plain count is the SETTING; how many requests a send really carries is worked
+    // out from the log when it goes (a log reloaded or changed outside JRock may hold
+    // more or fewer), and the "Calling" line in the log says what it came to. The pinned
+    // count is this session's own and is what goes.
+    static String appendLabel() {
+        if (appendPinned >= 0) return "Append (" + appendPinned + "+)";
+        return "Append (" + (historyLimit > 0 ? String.valueOf(historyLimit) : "\u221e") + ")";
+    }
+
+    // The box drawn as the state is: ticked, empty, or the dash of the pinned Append,
+    // with the label and tooltip to match. EDT.
+    static void showAppendState(javax.swing.JCheckBox box) {
+        if (box == null) return;
+        box.setText(appendLabel());
+        if (appendPinned >= 0) {
+            box.setSelected(false);
+            box.setIcon(dashIcon());
+            box.setToolTipText(pinnedTip(appendPinned));
+        } else {
+            box.setIcon(null);
+            box.setSelected(historyOn);
+            box.setToolTipText(APPEND_TIP);
+        }
     }
 
     private static String pinnedTip(int n) {
@@ -7252,10 +7361,8 @@ public class JRock {
         Ui live = ui;
         onEdt(() -> {
             appendPinned = -1;   // and out of the pinned Append, if it was in it
-            live.extend.setIcon(null);
-            live.extend.setToolTipText(APPEND_TIP);
             historyOn = on;
-            live.extend.setSelected(on);
+            showAppendState(live.extend);
             saveConfigQuietly();
         });
         return null;
@@ -8761,6 +8868,21 @@ public class JRock {
         javax.swing.JPanel historyRow = new javax.swing.JPanel(new BorderLayout(12, 0));
         historyRow.add(historyF, BorderLayout.WEST);
 
+        // How much of the log the window shows (see displayLimit): editable like the
+        // Append limit, the list only offering round numbers.
+        javax.swing.JComboBox<String> displayF = new javax.swing.JComboBox<>(new String[] {
+                HISTORY_UNLIMITED, "500", "1000", "2000", "5000", "10000", "20000" });
+        displayF.setEditable(true);
+        displayF.setName("displayLimit");
+        displayF.setSelectedItem(displayLimit > 0 ? String.valueOf(displayLimit) : HISTORY_UNLIMITED);
+        displayF.setFont(displayF.getFont().deriveFont(java.awt.Font.PLAIN));
+        displayF.setToolTipText("How many lines of the log the window keeps showing - a "
+                + "message counts as one line, so none is cut in half. Only for speed: the "
+                + "costs, Append and the log file still have everything.");
+        javax.swing.JPanel displayRow = new javax.swing.JPanel(new BorderLayout(12, 0));
+        displayRow.add(displayF, BorderLayout.WEST);
+        displayRow.add(new javax.swing.JLabel("lines shown"), BorderLayout.CENTER);
+
         // Four tabs, so no one of them is a wall of rows: General for what every send
         // depends on, Files for the settings that only matter to one kind of file, Audio
         // for the speaker and the microphone - a tab that is left out where neither can
@@ -8787,6 +8909,7 @@ public class JRock {
         addRow(general, c, row++, "Your name:", operatorF);
         addRow(general, c, row++, "", autoBackupF);
         addRow(general, c, row++, "Append limit:", historyRow);
+        addRow(general, c, row++, "Log display limit:", displayRow);
         addRow(general, c, row++, "", cacheF);
         // The three that are about includes, last and together, under one label in the
         // left column - the same place "Append limit:" names what its row is about. A
@@ -9037,6 +9160,11 @@ public class JRock {
         // The Append limit: a value that is no number keeps the one there was.
         Object limit = historyF.getEditor().getItem();
         historyLimit = parseHistoryLimit(limit == null ? "" : limit.toString(), historyLimit);
+        // The display limit, the same way; the pane is redrawn to it once the dialog has
+        // been applied (see applyDisplayLimit).
+        Object shownLimit = displayF.getEditor().getItem();
+        displayLimit = parseHistoryLimit(shownLimit == null ? "" : shownLimit.toString(),
+                displayLimit);
 
         // Image resolution: picked from the list, so always valid.
         Object dpi = dpiF.getSelectedItem();

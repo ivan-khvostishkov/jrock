@@ -608,7 +608,11 @@ abstract class JRockGuiFixture {
                 new GenericTypeMatcher<JCheckBox>(JCheckBox.class) {
                     @Override
                     protected boolean isMatching(JCheckBox candidate) {
-                        return label.equals(candidate.getText());
+                        // A box that shows a count after its name - "Append (4)" -
+                        // is found by the name.
+                        String text = candidate.getText();
+                        return label.equals(text)
+                                || (text != null && text.startsWith(label + " ("));
                     }
                 });
     }

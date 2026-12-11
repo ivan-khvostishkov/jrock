@@ -80,6 +80,7 @@ class JRockPinnedAppendTest extends JRockGuiFixture {
         field("promptCacheOn").set(null, false);
         JCheckBox append = checkBox("Append");
         assertThat(selected(append)).describedAs("Append, as a fresh folder has it").isFalse();
+        assertThat(text(append)).describedAs("the label: no Append limit set").isEqualTo("Append (\u221e)");
 
         // Two standalone exchanges: no Append, so no date in their headers.
         sendAndAwait("Question-one", 1);
@@ -105,13 +106,15 @@ class JRockPinnedAppendTest extends JRockGuiFixture {
         awaitLogLine("Append pinned: the last 1 request", REPLY_TIMEOUT_SECONDS);
         assertThat(selected(append)).describedAs("the box, pinned: not ticked").isFalse();
         assertThat(icon(append)).describedAs("the box, pinned: the dash drawn on it").isTrue();
+        assertThat(text(append)).describedAs("the label, pinned at 1").isEqualTo("Append (1+)");
 
         // The standalone Question-two goes along, Question-one does not.
         sendAndAwait("Question-three", 3);
         assertThat(requests.get(2)).contains("Question-two").contains("Answer-2")
                 .doesNotContain("Question-one");
-        assertThat(logPane().text()).contains("(Append pinned: 1 earlier request, 2 prior turns)");
+        assertThat(logPane().text()).contains("(Append 1+: 1 earlier request, 2 prior turns)");
         assertThat(field("appendPinned").get(null)).isEqualTo(2);
+        assertThat(text(append)).describedAs("the label, one answer later").isEqualTo("Append (2+)");
 
         // And the pin grows: two and three now, still not one.
         sendAndAwait("Question-four", 4);
@@ -123,6 +126,7 @@ class JRockPinnedAppendTest extends JRockGuiFixture {
         clickOn(append);
         awaitLogLine("Append pinned: off", REPLY_TIMEOUT_SECONDS);
         assertThat(field("appendPinned").get(null)).isEqualTo(-1);
+        assertThat(text(append)).describedAs("the label, out of the pin").isEqualTo("Append (\u221e)");
         assertThat(selected(append)).isFalse();
         assertThat(icon(append)).isFalse();
         sendAndAwait("Question-five", 5);
@@ -135,6 +139,15 @@ class JRockPinnedAppendTest extends JRockGuiFixture {
         assertThat(requests.get(5)).contains("Question-three").contains("Question-four")
                 .doesNotContain("Question-one").doesNotContain("Question-two")
                 .doesNotContain("Question-five");
+    }
+
+    private static String text(final JCheckBox box) {
+        return GuiActionRunner.execute(new GuiQuery<String>() {
+            @Override
+            protected String executeInEDT() {
+                return box.getText();
+            }
+        });
     }
 
     private void sendAndAwait(String prompt, int answer) {

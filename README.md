@@ -839,8 +839,17 @@ bill, and a guess is not one.
 
   ```
   Append pinned: the last 1 request with their answers, standalone ones too, go with the next message, and each answer adds one. Click Append to leave it.
-  Calling [xai.grok-4.3] at /v1/chat/completions (Append pinned: 1 earlier request, 2 prior turns) ...
+  Calling [xai.grok-4.3] at /v1/chat/completions (Append 1+: 1 earlier request, 2 prior turns) ...
   ```
+
+  **The label says which Append it is.** Ticked or not, the box reads **Append (4)** — the Append
+  limit from Configure — or **Append (∞)** when there is none: numbers that stay put. Pinned, it
+  reads **Append (2+)**, the `+` saying the number grows: after the next answer it is
+  **Append (3+)**. The pinned number is this session's own and is exactly what goes, whatever
+  happens to the log; the plain one is a limit, and how many requests a send really carries is
+  worked out from the log as it stands when the send goes — a log reloaded or edited outside
+  JRock can hold fewer — so the `Calling` line says what it came to:
+  `(Append 4: 3 earlier requests, 6 prior turns)`.
 
   **A click on the box, or Ctrl+E, leaves it**, to the empty box; Shift+click or Ctrl+Shift+E
   again changes the number. It is not kept in the config — it is a choice about this log, and
@@ -1251,6 +1260,8 @@ from inside the running application, and different for every way of launching it
   `history$` (`true`/`false`) is the [**Append**](#conversation-log) §08 checkbox; absent is `false`.
   `history-limit$` is the [**Append limit**](#configure-dialog-top-left-button) §28, a number of
   requests; absent is unlimited, and it is written only once there is a limit.
+  `display-limit$` is the **Log display limit**, a number of log lines the window shows (a
+  message counting as one); absent is all of them.
   `request-extra$` is [**extra fields for the request body**](#extra-request-fields-request-extra),
   the one setting with no row in the Configure dialog.
 
@@ -4665,7 +4676,7 @@ the one they are looking for.
 
 | Tab | Holds | Kept in |
 |---|---|---|
-| **General** | working directory, prompts directory, API key, endpoint, model, your name, Append limit, Clock, Append, the prompt cache, the autobackup | `bedrock-key.txt`, and `jrock-config.txt` for the rest |
+| **General** | working directory, prompts directory, API key, endpoint, model, your name, Append limit, Log display limit, Clock, Append, the prompt cache, the autobackup | `bedrock-key.txt`, and `jrock-config.txt` for the rest |
 | **Files** | in: Images DPI, how a PDF is included, how an RTF is, processed copies, Markdown references, whether a missing include stops a send — out: whether an exported DOCX or RTF opens | `jrock-config.txt` |
 | **Audio** | the speaker, the voices, the crackle, the microphone, transcribe, [Mic always on](#mic-always-on) §30 | `jrock-config.txt` — **absent in the browser**, which has neither to choose |
 | **Window** | where the window is and how big ([Ctrl+M](#the-window-its-size-place-title-and-icon) §28) | `window$` |
@@ -4740,7 +4751,16 @@ session report again, so what changed is visible in the log rather than taken on
   at a request, never between one and its answer. Pick from the list or type any number; a
   value that is no number keeps the limit there was. An `#include` already sent in a request
   the limit leaves out is sent again, since the model does not see that request. Kept in
-  `__JRock/jrock-config.txt`, per folder, like the model it usually depends on.
+  `__JRock/jrock-config.txt`, per folder, like the model it usually depends on. The Append box
+  shows it in its label: **Append (4)**, or **Append (∞)** with no limit.
+- **Log display limit** — how many lines of the log the **window** keeps showing; the oldest go
+  from the top as new ones arrive. **A message counts as one line** — it is one entry in the
+  log, a reference to its file — so none is ever cut in half. It is a **speed** setting only: a
+  log of tens of thousands of lines is slow to lay out and to scroll, and this keeps the pane
+  small. Nothing else changes — the log file keeps every line, the costs at startup add up the
+  whole log, Append may send messages the window no longer shows, and Reload, the exports and
+  the backups read everything. **Unlimited** (the default) shows it all. Kept per folder as
+  `display-limit$`.
 - **Local prompt cache** — on by default: a prompt identical to one answered before is
   answered from that answer, and Bedrock is not called (see
   [**Local prompt cache**](#local-prompt-cache) §08).

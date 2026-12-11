@@ -334,7 +334,8 @@ public final class Screenshots {
 
     private static JCheckBox checkBox(Container root, String label) {
         for (java.awt.Component child : root.getComponents()) {
-            if (child instanceof JCheckBox && label.equals(((JCheckBox) child).getText())) {
+            String text = child instanceof JCheckBox ? ((JCheckBox) child).getText() : null;
+            if (text != null && (label.equals(text) || text.startsWith(label + " ("))) {
                 return (JCheckBox) child;
             }
             if (child instanceof Container) {

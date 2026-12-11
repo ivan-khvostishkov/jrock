@@ -156,7 +156,7 @@ class JRockAutomationDocTest extends JRockGuiFixture {
                         javax.swing.JCheckBox.class) {
                     @Override
                     protected boolean isMatching(javax.swing.JCheckBox box) {
-                        return "Append".equals(box.getText());
+                        return "append".equals(box.getName());
                     }
                 }).target();
         // Ticked first, as an operator chatting in this folder would have left it.
