@@ -6047,8 +6047,8 @@ Nine pages, in this order:
    remove: it is named in the log and left alone, and nothing else waits for it. The whole
    command line of every entry written goes into the log.
 9. **Installed** — two ticks and one button: **Run JRock and its agents at login**, and **Run
-   JRock and its agents now, as this installer finishes**. The button says what the ticks
-   mean — **Finish & run >** when *now* is ticked, **Finish >** when it is not — and it is
+   JRock and its agents now, as this installer finishes**. The button is **Finish >**
+   either way — the ticks say what finishing does, so the button keeps its name — and it is
    the only way off the page, because the **Close** button is hidden here.
 
    **Because starting it now is a question, not the way out.** *"Install it, I will reboot

@@ -401,9 +401,9 @@ public final class InstallJRock {
         final String title;
         final java.util.function.Consumer<javax.swing.JPanel> build;
         final java.util.function.Supplier<String> onNext;
-        // ASKED AT EVERY REDRAW rather than stored once, because a tick can change what
-        // the button is going to do: the last page reads "Finish & run >" or "Finish >"
-        // depending on whether JRock is being started now.
+        // ASKED AT EVERY REDRAW rather than stored once. The last page reads "Finish >"
+        // whatever its ticks say: what Finish does is the ticks' to say, and a button
+        // whose name changed with them read awkwardly.
         java.util.function.Supplier<String> nextLabel = () -> "Next >";
 
         Step(String title, java.util.function.Consumer<javax.swing.JPanel> build,
@@ -1274,7 +1274,8 @@ public final class InstallJRock {
         // the login tick instead of applying it, so an unticked autostart entry that the
         // page said would be removed stayed on the machine and started JRock again at the
         // next login. The tick is applied by the button, so the button has to be the way
-        // out whether or not anything is started: it reads "Finish & run >" or "Finish >".
+        // out whether or not anything is started. It reads "Finish >" either way: the
+        // ticks above it say what finishing does, and the button keeps its name.
         steps.add(new Step("Installed", panel -> {
             panel.add(text("JRock is installed."));
             panel.add(value("Folder:   " + home));
@@ -1360,8 +1361,7 @@ public final class InstallJRock {
             window.dispose();
             return null;
         }));
-        steps.get(steps.size() - 1).nextLabel =
-                () -> runNow ? "Finish & run >" : "Finish >";
+        steps.get(steps.size() - 1).nextLabel = () -> "Finish >";
     }
 
     // ---- Copying ---------------------------------------------------------------
