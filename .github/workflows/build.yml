@@ -92,6 +92,11 @@ jobs:
             cat jrock.jar.sha256
             cat jrock.jar.md5
             echo '```'
+            echo
+            echo "#### jrock.jar.txt - the JDK that built it, and who signed that JDK"
+            echo '```'
+            cat jrock.jar.txt
+            echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload build artifacts
@@ -106,6 +111,7 @@ jobs:
             jrock.jar
             jrock.jar.sha256
             jrock.jar.md5
+            jrock.jar.txt
             InstallJRock.java
             jrock-src.zip
             samples/

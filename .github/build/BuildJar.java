@@ -11,7 +11,16 @@
 //
 // The result is byte-for-byte identical from the same source on any machine/OS,
 // given the same JDK build (which the CI pins). Also emits SHA-256 and MD5
-// checksum files and a source ZIP.
+// checksum files, jrock.jar.txt, and a source ZIP.
+//
+// jrock.jar.txt is the jar's provenance: the jar's checksums, the JDK that built it -
+// vendor, exact version, its own "release" file - the fingerprints of its java, javac
+// and lib/modules, and who signed those binaries, as this operating system sees it.
+// THE CHAIN OF TRUST IS THE JDK. Somebody reproducing the jar downloads that same JDK,
+// checks its signature themselves (on Windows: java.exe → Properties → Digital
+// Signatures, which also says whether Windows trusts the certificate), unpacks
+// jrock-src.zip - which carries JRock.java, this file and jrock.jar.txt - and runs the
+// two commands the txt gives. The same SHA-256 coming out is the proof.
 //
 // Prerequisite: the classes are already compiled into the "out" directory
 // (the workflow runs `javac -encoding UTF-8 -d out JRock.java` first).
@@ -36,6 +45,12 @@ public class BuildJar {
     private static final String SRC        = "JRock.java";
     private static final String SRC_ZIP    = "jrock-src.zip";
     private static final String MAIN_CLASS = "JRock";
+    private static final String PROVENANCE = JAR + ".txt";
+    // This file, packed into the source zip so the zip rebuilds itself: where it sits in
+    // the repository, or beside JRock.java when run from an unpacked source zip.
+    private static final String[] SELF = { ".github/build/BuildJar.java", "BuildJar.java" };
+    private static final String COMPILE =
+            "javac -encoding UTF-8 --release 11 -g:source,lines,vars -d out JRock.java";
 
     // Shipped alongside the source: the sample prompts, the agents that loop on them
     // and the flows that run once. They are part of what JRock is for rather than part
@@ -104,6 +119,15 @@ public class BuildJar {
         System.out.println("SHA-256: " + sha);
         System.out.println("MD5:     " + md5);
 
+        // Which JDK made it, and who signed that JDK: on stdout for the build log, and
+        // in jrock.jar.txt for the source zip and the artifact.
+        String provenance = provenance(jarBytes.length, sha, md5);
+        Files.write(Paths.get(PROVENANCE),
+                provenance.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        System.out.println();
+        System.out.print(provenance);
+        System.out.println();
+
         // The samples, as forward-slash names under samples/ and sorted for the same
         // reason the classes are: the zip
         // has to be reproducible too, and a directory listing's order is the file
@@ -147,17 +171,207 @@ public class BuildJar {
             System.out.println("No " + SAMPLES_DIR + "/ directory - none packed");
         }
 
-        // Zip the source file too, with the samples beside it.
+        // Zip the source file too, with what rebuilds it - this file and the jar's
+        // provenance - and the samples beside it.
+        Path self = null;
+        for (String candidate : SELF) {
+            if (Files.isRegularFile(Paths.get(candidate))) { self = Paths.get(candidate); break; }
+        }
+        final Path selfFile = self;
         buildZip(Paths.get(SRC_ZIP), () -> {
             List<Object[]> zipEntries = new ArrayList<>();
             zipEntries.add(new Object[] { SRC, Files.readAllBytes(Paths.get(SRC)) });
+            if (selfFile != null) {
+                zipEntries.add(new Object[] { "BuildJar.java", Files.readAllBytes(selfFile) });
+            }
+            zipEntries.add(new Object[] { PROVENANCE, Files.readAllBytes(Paths.get(PROVENANCE)) });
             for (String[] e : samples) {
                 zipEntries.add(new Object[] { e[0], Files.readAllBytes(Paths.get(e[1])) });
             }
             return zipEntries;
         });
-        System.out.println("Wrote " + SRC_ZIP + " (" + SRC + " + " + samples.size()
-                + " sample(s))");
+        System.out.println("Wrote " + SRC_ZIP + " (" + SRC + ", BuildJar.java, " + PROVENANCE
+                + " + " + samples.size() + " sample(s))");
+    }
+
+    // ---- Provenance: jrock.jar.txt ---------------------------------------------------
+
+    private static String provenance(long jarSize, String sha, String md5) {
+        String nl = "\n";
+        Path home = Paths.get(System.getProperty("java.home"));
+        boolean windows = System.getProperty("os.name", "").toLowerCase(Locale.ROOT)
+                .startsWith("windows");
+        boolean mac = System.getProperty("os.name", "").toLowerCase(Locale.ROOT)
+                .startsWith("mac");
+        String exe = windows ? ".exe" : "";
+        Path javaBin = home.resolve("bin").resolve("java" + exe);
+        Path javacBin = home.resolve("bin").resolve("javac" + exe);
+        Path modules = home.resolve("lib").resolve("modules");
+        String runtime = System.getProperty("java.runtime.version", "");
+        String vendorVersion = System.getProperty("java.vendor.version", "");
+
+        StringBuilder t = new StringBuilder();
+        t.append("JRock ").append(jrockVersion()).append(" - ").append(JAR).append(nl);
+        t.append("Size:    ").append(jarSize).append(" bytes").append(nl);
+        t.append("SHA-256: ").append(sha).append(nl);
+        t.append("MD5:     ").append(md5).append(nl);
+        t.append(nl);
+        t.append("Built with").append(nl);
+        t.append("  Vendor:          ").append(System.getProperty("java.vendor", "")).append(nl);
+        if (!vendorVersion.isEmpty()) {
+            t.append("  Vendor version:  ").append(vendorVersion).append(nl);
+        }
+        t.append("  Runtime version: ").append(runtime).append(nl);
+        t.append("  VM:              ").append(System.getProperty("java.vm.name", ""))
+                .append(" ").append(System.getProperty("java.vm.version", "")).append(nl);
+        t.append("  On:              ").append(System.getProperty("os.name", "")).append(" ")
+                .append(System.getProperty("os.arch", "")).append(nl);
+        String download = downloadPage(vendorVersion, runtime);
+        if (download != null) t.append("  Download:        ").append(download).append(nl);
+        t.append(nl);
+
+        // The JDK's own description of itself, as its builder wrote it: IMPLEMENTOR,
+        // JAVA_RUNTIME_VERSION and SOURCE (the commits it was built from).
+        Path release = home.resolve("release");
+        if (Files.isRegularFile(release)) {
+            t.append("The JDK's release file").append(nl);
+            try {
+                for (String line : Files.readAllLines(release, java.nio.charset.StandardCharsets.UTF_8)) {
+                    if (!line.isBlank()) t.append("  ").append(line).append(nl);
+                }
+            } catch (IOException ex) {
+                t.append("  (unreadable: ").append(ex.getMessage()).append(")").append(nl);
+            }
+            t.append(nl);
+        }
+
+        // Fingerprints of what did the work: the launcher, the compiler's launcher, and
+        // lib/modules, where the compiler and the class library themselves live. Per
+        // operating system - each platform's JDK is its own download - so compare them
+        // with the copy downloaded for the same platform.
+        t.append("Fingerprints (SHA-256)").append(nl);
+        for (Path p : new Path[] { javaBin, javacBin, modules, release }) {
+            t.append("  ").append(sha256Of(p)).append("  ").append(home.relativize(p).toString()
+                    .replace('\\', '/')).append(nl);
+        }
+        t.append(nl);
+
+        // Who signed the binaries, as this operating system checks it.
+        t.append("Signature").append(nl);
+        if (windows) {
+            for (Path p : new Path[] { javaBin, javacBin }) {
+                t.append("  ").append(p.getFileName()).append(nl);
+                t.append(indent(run(10, "powershell", "-NoProfile", "-NonInteractive", "-Command",
+                        "$s = Get-AuthenticodeSignature -LiteralPath '" + p.toString().replace("'", "''") + "'; "
+                        + "'Status:     ' + $s.Status; "
+                        + "'Message:    ' + $s.StatusMessage; "
+                        + "'Signer:     ' + $s.SignerCertificate.Subject; "
+                        + "'Issuer:     ' + $s.SignerCertificate.Issuer; "
+                        + "'Thumbprint: ' + $s.SignerCertificate.Thumbprint + ' (SHA-1)'; "
+                        + "'Valid:      ' + $s.SignerCertificate.NotBefore.ToString('yyyy-MM-dd') + ' to ' + $s.SignerCertificate.NotAfter.ToString('yyyy-MM-dd'); "
+                        + "'Timestamp:  ' + $s.TimeStamperCertificate.Subject"), "    "));
+            }
+            t.append("  Status Valid means Windows trusts the certificate. Check it yourself:").append(nl);
+            t.append("  right-click java.exe -> Properties -> Digital Signatures -> Details, or").append(nl);
+            t.append("  Get-AuthenticodeSignature <path to java.exe> in PowerShell.").append(nl);
+        } else if (mac) {
+            for (Path p : new Path[] { javaBin, javacBin }) {
+                t.append("  ").append(p.getFileName()).append(nl);
+                t.append(indent(filter(run(10, "codesign", "-dvv", p.toString()),
+                        "Identifier=", "Authority=", "TeamIdentifier=", "Timestamp="), "    "));
+                t.append(indent(run(10, "codesign", "--verify", "--strict", "-v", p.toString()), "    "));
+            }
+            t.append("  Check it yourself: codesign -dvv <path to bin/java>, and").append(nl);
+            t.append("  codesign --verify --strict -v <path to bin/java>.").append(nl);
+        } else {
+            t.append("  Linux binaries carry no signature of their own. The JDK's download is").append(nl);
+            t.append("  signed instead: check the archive against the .sig (GPG) and .sha256.txt").append(nl);
+            t.append("  published beside it on the download page above.").append(nl);
+        }
+        t.append(nl);
+
+        t.append("To build the same jar").append(nl);
+        t.append("  1. Download the JDK named above, for your platform, and check its").append(nl);
+        t.append("     signature as shown above - the JDK is what this build trusts.").append(nl);
+        t.append("  2. Unpack jrock-src.zip and, in that folder, with that JDK's bin/ first").append(nl);
+        t.append("     on the PATH:").append(nl);
+        t.append("       ").append(COMPILE).append(nl);
+        t.append("       java BuildJar.java").append(nl);
+        t.append("  3. The SHA-256 and MD5 it prints must be the two above.").append(nl);
+        return t.toString();
+    }
+
+    // JRock's VERSION, read out of the source being packed.
+    private static String jrockVersion() {
+        try {
+            java.util.regex.Matcher m = java.util.regex.Pattern
+                    .compile("String VERSION = \"([^\"]+)\"")
+                    .matcher(new String(Files.readAllBytes(Paths.get(SRC)),
+                            java.nio.charset.StandardCharsets.UTF_8));
+            if (m.find()) return m.group(1);
+        } catch (IOException ignored) {
+            // no version, then
+        }
+        return "(version unknown)";
+    }
+
+    // The page a Temurin build is downloaded from, by its exact version: Adoptium's
+    // GitHub release for it, with every platform's archive, its .sha256.txt and its .sig.
+    private static String downloadPage(String vendorVersion, String runtime) {
+        if (!vendorVersion.startsWith("Temurin") || runtime.isEmpty()) return null;
+        String v = runtime.replaceAll("-LTS$", "");
+        int feature = Runtime.version().feature();
+        return "https://github.com/adoptium/temurin" + feature + "-binaries/releases/tag/jdk-"
+                + v.replace("+", "%2B");
+    }
+
+    private static String sha256Of(Path file) {
+        if (!Files.isRegularFile(file)) return "(not there)                                                     ";
+        try (java.io.InputStream in = Files.newInputStream(file)) {
+            MessageDigest d = MessageDigest.getInstance("SHA-256");
+            byte[] buf = new byte[1 << 16];
+            for (int n; (n = in.read(buf)) > 0; ) d.update(buf, 0, n);
+            return hex(d.digest());
+        } catch (Exception ex) {
+            return "(unreadable: " + ex.getMessage() + ")";
+        }
+    }
+
+    // A command's output, stdout and stderr together, or why there is none. Never fails
+    // the build: provenance is reported, not required.
+    private static String run(int seconds, String... command) {
+        try {
+            Process p = new ProcessBuilder(command).redirectErrorStream(true).start();
+            p.getOutputStream().close();
+            byte[] out = p.getInputStream().readAllBytes();
+            if (!p.waitFor(seconds, java.util.concurrent.TimeUnit.SECONDS)) {
+                p.destroyForcibly();
+                return "(" + command[0] + " did not finish)\n";
+            }
+            String text = new String(out, java.nio.charset.StandardCharsets.UTF_8)
+                    .replace("\r", "");
+            return text.endsWith("\n") || text.isEmpty() ? text : text + "\n";
+        } catch (Exception ex) {
+            return "(" + command[0] + " not available: " + ex.getMessage() + ")\n";
+        }
+    }
+
+    private static String filter(String text, String... prefixes) {
+        StringBuilder kept = new StringBuilder();
+        for (String line : text.split("\n")) {
+            for (String p : prefixes) {
+                if (line.startsWith(p)) { kept.append(line).append("\n"); break; }
+            }
+        }
+        return kept.length() > 0 ? kept.toString() : text;
+    }
+
+    private static String indent(String text, String by) {
+        StringBuilder out = new StringBuilder();
+        for (String line : text.split("\n")) {
+            if (!line.isEmpty()) out.append(by).append(line).append("\n");
+        }
+        return out.toString();
     }
 
     // Functional supplier of the entries (name -> bytes) to write, in order.

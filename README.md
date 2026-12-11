@@ -6188,13 +6188,40 @@ For robustness the build runs on **three operating systems** and publishes three
 | the proof | three runners, three artifacts, **one** SHA-256 |
 
 Each archive contains the **same bit-perfect `jrock.jar`** plus its checksum files
-(`jrock.jar.sha256`, `jrock.jar.md5`), the
+(`jrock.jar.sha256`, `jrock.jar.md5`), its provenance (`jrock.jar.txt`), the
 [installer](#the-installer-installerinstalljrockjava) §34 (`InstallJRock.java`), the zipped
-source (`jrock-src.zip`, which holds `JRock.java` and every sample) and `samples/` loose
+source (`jrock-src.zip`, which holds `JRock.java`, `BuildJar.java`, `jrock.jar.txt` and every
+sample) and `samples/` loose
 beside it, so the prompts, the agents and the flows can all be read without unpacking
 anything. `java InstallJRock.java` is what puts the jar and each sample in a folder
 where it runs; by hand, `-cp` has to name the jar wherever you keep it. Because the
 build is reproducible, the `jrock.jar` inside all three archives is identical.
+
+**The chain of trust is the JDK.** `jrock.jar.txt` says which JDK built the jar and how to
+get that one again: the vendor and exact version (`Temurin-11.0.32+9`), the download page for
+it, the JDK's own `release` file (with the commits it was built from), the SHA-256 of its
+`bin/java`, `bin/javac` and `lib/modules`, and **who signed those binaries** as the build
+machine's operating system checked it — on Windows the Authenticode signer, issuer, thumbprint
+and whether Windows trusts it, on macOS `codesign`'s authority and team, and on Linux, whose
+binaries carry no signature, a pointer to the GPG-signed download instead. `BuildJar.java`
+prints the same text when it runs. To reproduce the jar yourself:
+
+1. Download that JDK for your platform and check its signature — on Windows, right-click
+   `java.exe` → **Properties** → **Digital Signatures** shows the signer and whether Windows
+   trusts its certificate (or `Get-AuthenticodeSignature` in PowerShell); on macOS,
+   `codesign -dvv`; on Linux, the archive's `.sig`.
+2. Unpack `jrock-src.zip` and, in that folder, with that JDK's `bin/` first on the `PATH`:
+
+   ```sh
+   javac -encoding UTF-8 --release 11 -g:source,lines,vars -d out JRock.java
+   java BuildJar.java
+   ```
+
+3. The SHA-256 and MD5 it prints must be the ones in `jrock.jar.txt` and below.
+
+The fingerprints and the signature section are per platform — each platform's JDK is a download
+of its own — so `jrock.jar.txt`, and with it `jrock-src.zip`, differs between the three
+archives; the jar does not.
 
 To verify and run JRock from a build artifact, unzip it, then:
 
