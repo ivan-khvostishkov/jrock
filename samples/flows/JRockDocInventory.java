@@ -12,7 +12,7 @@
 // THAT CHOOSER AND THE JROCK WINDOW OPENS ANYWAY, with nothing run and no automation on
 // it: this entry is also the quickest way to a JRock in the folder you clicked, for a
 // setting, the log, or a cleanup. The
-// three prompts it needs it finds BESIDE ITSELF, in whichever folder this file is in,
+// four prompts it needs it finds BESIDE ITSELF, in whichever folder this file is in,
 // which is why the installer copies a flow and its prompts into one folder and never
 // splits them.
 //
@@ -54,8 +54,11 @@
 //      afterwards; an image is a one-page document and goes in as itself.
 //   2. jrock-prompt-doc-to-ascii.txt    + that DOCX, as Markdown -> the document as
 //      plain text, saved as <document name>.txt beside it.
-//   3. jrock-prompt-doc-inventory.txt   + that text file          -> one file name.
-//   4. Every file of that document renamed to it, if you say so - and to whatever you
+//   3. jrock-prompt-doc-crm.txt         + the document and its text -> the counterparty's
+//      CRM fields, signatures, stamps, redactions, pages and sheets, one VAR_CAPS value
+//      line each, into <document name>-info.txt beside it.
+//   4. jrock-prompt-doc-inventory.txt   + the text and that info file -> one file name.
+//   5. Every file of that document renamed to it, if you say so - and to whatever you
 //      type over it in the question, the suggestion being a suggestion: the other formats
 //      of the same name, the InDesign layout beside them, and the ones that carry a suffix
 //      - "3703093896-en.docx", "3703093896-SA.txt", a translation or an appendix - which
@@ -86,10 +89,11 @@ import java.nio.file.Paths;
 
 public final class JRockDocInventory {
 
-    // The three prompts, expected beside this file.
+    // The four prompts, expected beside this file.
     private static final String PROMPT_MARKDOWN = "jrock-prompt-doc-to-markdown.txt";
     private static final String PROMPT_ASCII = "jrock-prompt-doc-to-ascii.txt";
     private static final String PROMPT_NAME = "jrock-prompt-doc-inventory.txt";
+    private static final String PROMPT_CRM = "jrock-prompt-doc-crm.txt";
 
     // The kinds of file this automation files, and the only ones: a scan (a PDF, or a
     // picture of a single page), the word-processor documents one becomes, a
@@ -248,6 +252,7 @@ public final class JRockDocInventory {
         Path markdownPrompt = mustExist(here.resolve(PROMPT_MARKDOWN));
         Path ascii = mustExist(here.resolve(PROMPT_ASCII));
         Path inventory = mustExist(here.resolve(PROMPT_NAME));
+        Path crmPrompt = mustExist(here.resolve(PROMPT_CRM));
 
         asking = !told.auto;
 
@@ -279,6 +284,13 @@ public final class JRockDocInventory {
             return null;
         }
         if (!Files.isRegularFile(chosen)) throw new Stop("not a file:\n\n    " + chosen);
+        // The info file is this flow's own note about a document, not a document: filing
+        // it would name a list of facts as if it were a letter.
+        if (isInfoFile(chosen)) {
+            throw new Stop(chosen.getFileName() + " is the info file this flow writes "
+                    + "beside a document.\n\nChoose the document itself - its PDF, "
+                    + "image, DOCX or TXT.");
+        }
 
         // Two passes of a two-sided batch: one document in two files, merged into one
         // PDF before anything is read, named after the front pass. JRock does the
@@ -431,11 +443,54 @@ public final class JRockDocInventory {
             System.out.println("Wrote " + textFile);
         }
 
-        // ---- Pass three: a name for it --------------------------------------
-        System.out.println("Pass 3: " + PROMPT_NAME);
+        // ---- The CRM fields, into <name>-info.txt ----------------------------
+        // What the document says about the other side - account, opportunity, contact,
+        // addresses - and what can only be SEEN on its pages: signatures, stamps,
+        // redactions, blank backs that make a duplex scan half as many sheets. So the
+        // original goes in too when it is a PDF or an image, as the folder includes one,
+        // and the text beside it.
+        //
+        // WRITTEN BEFORE THE NAME IS ASKED FOR, under the name the document has now:
+        // "<name>-info.txt" is one of the set by its suffix (see siblingsOf), so the
+        // rename takes it along with the rest, and the name pass reads it - the fields
+        // are what a good file name is made of.
+        //
+        // Not a reason to stop: a run that could not get these still names and files the
+        // document, which is what it is for.
+        Path info = dir.resolve(stem(chosen) + INFO_SUFFIX + ".txt");
+        boolean crmWritten = false;
+        System.out.println("Pass 3: " + PROMPT_CRM);
+        try {
+            check(JRock.automationLoadPrompt(crmPrompt));
+            dropPlaceholders();
+            if (!chosen.equals(textFile) && passOf(chosen) == PASS_MARKDOWN) {
+                check(JRock.automationInclude(chosen));
+            }
+            check(JRock.automationInclude(textFile));
+            String fields = crmFields(reply(JRock.automationSend(REPLY_TIMEOUT_MS)));
+            if (fields.isEmpty()) {
+                System.out.println("No CRM fields in the answer; " + info.getFileName()
+                        + " not written.");
+            } else {
+                String block = "ORIGINAL_NAME " + stem(chosen) + "\n"
+                        + "INVENTORIED_ON " + now() + "\n" + fields;
+                appendTo(info, block);
+                crmWritten = true;
+                written.add(info);
+                System.out.println("Wrote " + info);
+            }
+        } catch (Stop | IOException ex) {
+            System.out.println("No CRM fields: " + ex.getMessage());
+        }
+
+        // ---- Pass four: a name for it ---------------------------------------
+        // The text and the fields just written, which say who the counterparty is in so
+        // many words.
+        System.out.println("Pass 4: " + PROMPT_NAME);
         check(JRock.automationLoadPrompt(inventory));
         dropPlaceholders();
         check(JRock.automationInclude(textFile));
+        if (crmWritten) check(JRock.automationInclude(info));
         String answer = reply(JRock.automationSend(REPLY_TIMEOUT_MS));
         String base = baseName(answer);
         if (base.isEmpty()) {
@@ -525,22 +580,36 @@ public final class JRockDocInventory {
         // this document takes it along like a translation, and then this block is
         // appended to it rather than starting a second file - the whole history of the
         // document's names in one place, oldest first.
-        Path info = renamed.get(0).resolveSibling(name + INFO_SUFFIX + ".txt");
+        //
+        // When the CRM pass wrote this run's block, the rename goes on the end of THAT
+        // block - the file has been renamed with the rest - and without a second
+        // ORIGINAL_NAME line, the block having started with one.
+        Path infoNow = renamed.get(0).resolveSibling(name + INFO_SUFFIX + ".txt");
+        for (int i = 0; i < files.size() && i < renamed.size(); i++) {
+            if (files.get(i).equals(info)) infoNow = renamed.get(i);
+        }
+        final Path infoFile = infoNow;
+        final boolean continuing = crmWritten && Files.exists(infoFile);
         String infoNote;
         try {
             String block = infoLines(filedAs, name, base, files, renamed);
-            retrying("write", info, () -> {
-                boolean more = Files.exists(info);
-                Files.write(info, ((more ? "\n" : "") + block).getBytes(StandardCharsets.UTF_8),
-                        java.nio.file.StandardOpenOption.CREATE,
-                        java.nio.file.StandardOpenOption.APPEND);
-                return info;
+            if (continuing) block = block.substring(block.indexOf('\n') + 1);
+            final String text = block;
+            retrying("write", infoFile, () -> {
+                if (continuing) {
+                    Files.write(infoFile, text.getBytes(StandardCharsets.UTF_8),
+                            java.nio.file.StandardOpenOption.APPEND);
+                } else {
+                    appendTo(infoFile, text);
+                }
+                return infoFile;
             });
-            infoNote = "names kept in " + info.getFileName();
-            System.out.println("Wrote " + info);
+            infoNote = "names" + (crmWritten ? " and CRM fields" : "") + " kept in "
+                    + infoFile.getFileName();
+            System.out.println("Wrote " + infoFile);
         } catch (IOException ex) {
             // The rename stands: a missing note about it is no reason to undo it.
-            infoNote = "could not write " + info.getFileName() + " (" + reasonOf(ex) + ")";
+            infoNote = "could not write " + infoFile.getFileName() + " (" + reasonOf(ex) + ")";
             System.out.println(infoNote);
         }
 
@@ -1394,13 +1463,12 @@ public final class JRockDocInventory {
         out.append("ORIGINAL_NAME ").append(original).append('\n');
         out.append("NEW_NAME ").append(name).append('\n');
         if (!suggested.equals(name)) out.append("SUGGESTED_NAME ").append(suggested).append('\n');
-        out.append("RENAMED_ON ").append(java.time.OffsetDateTime.now()
-                .truncatedTo(java.time.temporal.ChronoUnit.SECONDS)).append('\n');
+        out.append("RENAMED_ON ").append(now()).append('\n');
         java.util.Set<String> extensions = new java.util.LinkedHashSet<>();
         for (Path file : before) {
             String n = file.getFileName().toString();
             int dot = n.lastIndexOf('.');
-            if (dot > 0 && !isInfoFile(file)) {
+            if (dot > 0 && !n.toLowerCase(java.util.Locale.ROOT).endsWith(INFO_SUFFIX + ".txt")) {
                 extensions.add(n.substring(dot + 1).toLowerCase(java.util.Locale.ROOT));
             }
         }
@@ -1410,6 +1478,56 @@ public final class JRockDocInventory {
                     .append(after.get(i).getFileName()).append('\n');
         }
         return out.toString();
+    }
+
+    // The CRM fields the model answered with, as the lines <name>-info.txt keeps: each
+    // field named in jrock-prompt-doc-crm.txt that the answer has, in the prompt's order,
+    // "NAME value" or the name alone for one it could not determine. Anything else in
+    // the answer - a heading, a remark, a field nobody asked for - is left out, and a
+    // value is held to one line. Empty when the answer has none of them.
+    static final java.util.List<String> CRM_FIELDS = java.util.List.of(
+            "CRM_ACCOUNT", "CRM_OPPORTUNITY", "CONTACT_NAME", "CONTACT_TITLE",
+            "CONTACT_EMAIL", "CONTACT_PHONE", "CONTACT_FAX", "ADDRESS_BILLING",
+            "ADDRESS_SHIPPING", "ADDRESS_MAILING", "ADDRESS_CORRESPONDENCE",
+            "HAS_THEIR_WET_SIGNATURE", "HAS_THEIR_DIGITAL_SIGNATURE", "HAS_THEIR_STAMP",
+            "HAS_MY_SIGNATURE", "HAS_MY_STAMP", "IS_REDACTED", "PAGE_COUNT", "SHEET_COUNT",
+            "LANGUAGES", "ANOMALIES");
+
+    static String crmFields(String answer) {
+        java.util.Map<String, String> found = new java.util.LinkedHashMap<>();
+        java.util.regex.Pattern line = java.util.regex.Pattern.compile(
+                "^[\\s>*_`-]*([A-Z][A-Z0-9_]*)[*_`]*\\s*:?(?:[ \\t]+(.*))?$");
+        for (String raw : answer.split("\\r?\\n")) {
+            java.util.regex.Matcher m = line.matcher(raw.trim());
+            if (!m.matches() || !CRM_FIELDS.contains(m.group(1))) continue;
+            String value = m.group(2) == null ? "" : m.group(2).trim();
+            found.putIfAbsent(m.group(1), value.replaceAll("\\s+", " "));
+        }
+        StringBuilder out = new StringBuilder();
+        if (found.isEmpty()) return "";
+        for (String field : CRM_FIELDS) {
+            String value = found.get(field);
+            if (value == null) continue;
+            out.append(field).append(value.isEmpty() ? "" : " " + value).append('\n');
+        }
+        return out.toString();
+    }
+
+    // The time a line of <name>-info.txt is stamped with: local, to the second, with
+    // its offset, e.g. 2026-12-11T14:03:22+01:00.
+    private static String now() {
+        return java.time.OffsetDateTime.now()
+                .truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString();
+    }
+
+    // Adds a block to <name>-info.txt: the file made with it, or a blank line and the
+    // block at the end of one already there - a document inventoried before keeps what
+    // it was found to be then, oldest first.
+    private static void appendTo(Path file, String block) throws IOException {
+        boolean more = Files.exists(file) && Files.size(file) > 0;
+        Files.write(file, ((more ? "\n" : "") + block).getBytes(StandardCharsets.UTF_8),
+                java.nio.file.StandardOpenOption.CREATE,
+                java.nio.file.StandardOpenOption.APPEND);
     }
 
     // Whether a file is one of these: named "...-info.txt", starting "ORIGINAL_NAME ".

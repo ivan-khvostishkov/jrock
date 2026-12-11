@@ -1,0 +1,33 @@
+I am doing inventory of my documents and filing what each one says about the other side - the counterparty - into my CRM. "Me" is the person or company whose archive this is: the recipient of a letter I received, or the sender of a copy I kept. The counterparty is the other side.
+
+Read the document below - its page images, where they are attached, and its plain text - and answer with these lines, in this order, one line each, each line a field name in capitals, one space, and the value. Nothing else: no explanation, no headings, no bullets, no quotes, no code fences. A field you cannot determine from the document: write the name alone, with nothing after it. DETERMINE RATHER THAN GUESS - an empty field is one I fill in; an invented one is a fact I will believe.
+
+CRM_ACCOUNT the counterparty's organisation, by its common name (a person's full name when the counterparty is a private person)
+CRM_OPPORTUNITY the opportunity this document is part of or could lead to - where it could bring a return later - in a few words, e.g. "Warehouse lease renewal 2027"; empty if it is plainly none
+CONTACT_NAME the counterparty's person who wrote or signed: First Last, First Middle Last, or First Patronymic Last as the document gives it; when it does not give it in full, the initials as written (F. Last), or the last name alone
+CONTACT_TITLE that person's role or title as the document gives it, e.g. Chief Financial Officer
+CONTACT_EMAIL
+CONTACT_PHONE in international format, e.g. +49 89 1234567
+CONTACT_FAX in international format
+ADDRESS_BILLING the counterparty's addresses, normalised on one line: street and number, postal code and city, country - e.g. Marienplatz 8, 80331 Muenchen, Germany
+ADDRESS_SHIPPING
+ADDRESS_MAILING
+ADDRESS_CORRESPONDENCE
+HAS_THEIR_WET_SIGNATURE yes, no or unknown - a handwritten signature of the counterparty, in ink, on the page
+HAS_THEIR_DIGITAL_SIGNATURE yes, no or unknown - an electronic certificate, a qualified electronic signature, a signature panel or a note that the document is signed electronically
+HAS_THEIR_STAMP yes, no or unknown - the counterparty's company stamp or seal
+HAS_MY_SIGNATURE yes, no or unknown - my own signature
+HAS_MY_STAMP yes, no or unknown - my own stamp
+IS_REDACTED yes, no or unknown - redactions burnt into the document: black or white boxes over text, blacked-out lines, pixelated areas; say where after the yes, e.g. "yes, page 2, the account number"
+PAGE_COUNT the number of pages
+SHEET_COUNT the number of physical sheets, best guess: a duplex scan has an even page count and empty or near-empty back pages, and then the sheets are about half the pages
+LANGUAGES the languages the document is written in, as ISO 639-1 codes, the main one first, e.g. de en
+ANOMALIES anything I should know that none of the above covers, on one line: pages missing or out of order, a date that does not fit, a signature line left empty, a number that does not add up, a part you could not read. Empty if there is none
+
+Several values for one field go on its one line, separated by "; ". Use only the document as the source.
+
+The document goes below.
+
+
+@img
+@txt

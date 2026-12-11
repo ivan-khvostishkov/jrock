@@ -2296,6 +2296,11 @@ your own:
   `![...](<file name>)` copied to where that picture sits on the page, so
   [**Export selected Markdown with images as DOCX...**](#markdown-export-rtf-and-docx) §29 turns the
   answer into a Word document with the logos, photos and stamps in place.
+- **`jrock-prompt-doc-crm.txt`** — read a document, its pages and its text, and answer with what
+  it says about the **counterparty** for a CRM — account, opportunity, contact, addresses — and
+  what is seen on its pages: signatures and stamps on either side, redactions, pages and sheets,
+  languages, anomalies. One `VAR_CAPS value` line per field, empty where the document does not
+  say ([the fields](#the-first-flow-doc-inventory-jrockdocinventoryjava) §17).
 - **`jrock-prompt-doc-inventory.txt`** — read a document and answer with **nothing but a file
   name**, following one convention:
   `<date>-<counterparty>-<what it is>-<document number>`, e.g.
@@ -2419,17 +2424,27 @@ sequenceDiagram
         J-->>F: the .txt, beside the other two
     end
 
+    rect rgb(243, 229, 245)
+        Note over F,M: Pass 3 - the CRM fields
+        F->>J: automationLoadPrompt(jrock-prompt-doc-crm.txt)
+        F->>J: automationInclude(the PDF or image, and the .txt)
+        J->>M: send
+        M-->>J: CRM_ACCOUNT ..., CONTACT_NAME ..., IS_REDACTED ... - one line each
+        J-->>F: written to document-info.txt, beside the others
+    end
+
     rect rgb(255, 243, 224)
-        Note over F,M: Pass 3 - what to call it
+        Note over F,M: Pass 4 - what to call it
         F->>J: automationLoadPrompt(jrock-prompt-doc-inventory.txt)
-        F->>J: automationInclude(the .txt)
+        F->>J: automationInclude(the .txt and the -info.txt)
         J->>M: send
         M-->>J: one file name
     end
 
     F->>Op: rename them all to that?
     Op->>F: yes
-    F->>F: the scan, the _recognized one, the DOCX and the text - suffixes kept
+    F->>F: the scan, the _recognized one, the DOCX, the text and the info - suffixes kept
+    F->>F: the rename added to the -info.txt
     F->>J: automationEnd(what it did)
 ```
 
@@ -2442,7 +2457,7 @@ process and leaving you to find JRock yourself. (Under `--auto` it does not: who
 process to end, and a window held open by a flow with nothing to file is a flow that never
 answers.) Every flow does this, the six translators included.
 
-It reads three prompts out of its own directory and runs them as a chain, each pass reading what
+It reads four prompts out of its own directory and runs them as a chain, each pass reading what
 the one before it wrote beside the document, under the document's own name:
 
 1. **Markdown, then a DOCX.** A PDF is converted to HTML by xpdf's `pdftohtml`, into
@@ -2456,26 +2471,64 @@ the one before it wrote beside the document, under the document's own name:
    all.
 2. **Plain text.** That DOCX goes in [as Markdown](#rtf-and-docx-conversion-no-external-tool) §14
    with `jrock-prompt-doc-to-ascii.txt`, and the answer is saved as **`document.txt`**.
-3. **A name.** The text goes in with `jrock-prompt-doc-inventory.txt`, and you are offered to
+3. **The CRM fields.** The text — and the PDF or the image too, as the folder includes one,
+   because a signature, a stamp or a blacked-out line is seen on the page, not read in the
+   text — goes in with `jrock-prompt-doc-crm.txt`. What comes back is written **beside the
+   document, as `document-info.txt`, before it is named**, one `VAR_CAPS value` line each:
+
+   | Field | What it holds |
+   |---|---|
+   | `CRM_ACCOUNT` | the counterparty's organisation (or the person) |
+   | `CRM_OPPORTUNITY` | what this could lead to — where it may bring a return later |
+   | `CONTACT_NAME`, `CONTACT_TITLE` | who wrote or signed it — First Last, First Middle Last or First Patronymic Last, else `F. Last` or the last name — and their role |
+   | `CONTACT_EMAIL`, `CONTACT_PHONE`, `CONTACT_FAX` | international format for the numbers |
+   | `ADDRESS_BILLING`, `ADDRESS_SHIPPING`, `ADDRESS_MAILING`, `ADDRESS_CORRESPONDENCE` | normalised, one line each: street and number, postal code and city, country |
+   | `HAS_THEIR_WET_SIGNATURE`, `HAS_THEIR_DIGITAL_SIGNATURE`, `HAS_THEIR_STAMP` | `yes`, `no` or `unknown` — ink, an electronic certificate, the company stamp |
+   | `HAS_MY_SIGNATURE`, `HAS_MY_STAMP` | the same, for your side |
+   | `IS_REDACTED` | redactions burnt into the page — black boxes, blacked-out lines — and where |
+   | `PAGE_COUNT`, `SHEET_COUNT` | pages, and physical sheets: a duplex scan's empty backs make it about half |
+   | `LANGUAGES` | ISO 639-1 codes, the main one first |
+   | `ANOMALIES` | whatever none of the above covers: pages missing, a date that does not fit, a part that could not be read |
+
+   A field the document does not answer is written as its name alone — the model is told to
+   leave it empty rather than guess, an empty field being one you fill in and an invented one a
+   fact you would believe. Only these fields are kept, in this order, whatever else the answer
+   holds. A pass that fails leaves no info file, and the document is still named and filed.
+4. **A name.** The text **and that info file** go in with `jrock-prompt-doc-inventory.txt` —
+   the counterparty and the subject are already spelled out there — and you are offered to
    rename the files to the name that comes back — **in a field with that name already in it**,
    so Enter files them under it and one word of typing files them under something better.
-   **Beside them goes `<new name>-info.txt`**, saying what they were called before — the name
-   the scanner or the sender knew the document by — one `VAR_CAPS value` line each:
+   **The info file is one of the files renamed**, by its `-info` suffix, and the rename is
+   added to its end — what the files were called before, the name the scanner or the sender
+   knew the document by:
 
    ```
    ORIGINAL_NAME Scan0167
+   INVENTORIED_ON 2026-12-11T14:03:10+01:00
+   CRM_ACCOUNT DHL Paket GmbH
+   CRM_OPPORTUNITY Parcel damage claim
+   CONTACT_NAME M. Schmidt
+   CONTACT_TITLE Customer Service
+   CONTACT_FAX
+   HAS_THEIR_WET_SIGNATURE yes
+   IS_REDACTED no
+   PAGE_COUNT 4
+   SHEET_COUNT 2
+   LANGUAGES de en
    NEW_NAME 2026-06-14-DHL-Parcel
    SUGGESTED_NAME 2026-06-14-DHL-Letter
    RENAMED_ON 2026-12-11T14:03:22+01:00
    EXTENSIONS pdf txt docx
    RENAMED_FILE Scan0167.pdf -> 2026-06-14-DHL-Parcel.pdf
    RENAMED_FILE Scan0167.txt -> 2026-06-14-DHL-Parcel.txt
+   RENAMED_FILE Scan0167-info.txt -> 2026-06-14-DHL-Parcel-info.txt
    RENAMED_FILE Scan0167-en.docx -> 2026-06-14-DHL-Parcel-en.docx
    ```
 
-   `SUGGESTED_NAME` is there only when you typed over the model's name. The file is one of the
-   set, by its `-info` suffix: renaming the document again takes it along and **appends** the
-   new rename to it, so it holds every name the document has had, oldest first. The
+   `SUGGESTED_NAME` is there only when you typed over the model's name. Inventorying the
+   document again **appends** a new block, starting with its own `ORIGINAL_NAME`, so the file
+   holds every name the document has had and what it was found to be each time, oldest first.
+   The info file is never taken for a document: the flow refuses it as one, and the
    [paper docs agent](#a-seventh-agent-paper-docs-in-and-out-jrockpaperdocsjava) leaves it out of what arrived.
 
 Then a "Finished" dialog, and the window is yours.
