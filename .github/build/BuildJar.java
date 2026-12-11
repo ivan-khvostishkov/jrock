@@ -22,8 +22,10 @@
 // jrock-src.zip - which carries JRock.java, this file and jrock.jar.txt - and runs the
 // two commands the txt gives. The same SHA-256 coming out is the proof.
 //
-// Prerequisite: the classes are already compiled into the "out" directory
-// (the workflow runs `javac -encoding UTF-8 -d out JRock.java` first).
+// The classes come from the "out" directory. The workflow compiles them there first
+// (COMPILE below); when "out" is missing or holds no classes - someone running just
+// `java BuildJar.java` in an unpacked source zip - this compiles JRock.java into it
+// itself, with exactly the same javac options, so the jar comes out the same.
 
 import java.io.IOException;
 import java.nio.file.*;
@@ -72,10 +74,12 @@ public class BuildJar {
 
     public static void main(String[] args) throws Exception {
         Path outDir = Paths.get(OUT_DIR);
-        if (!Files.isDirectory(outDir)) {
-            System.err.println("Expected compiled classes in '" + OUT_DIR
-                    + "'. Run: javac -encoding UTF-8 -d " + OUT_DIR + " " + SRC);
-            System.exit(1);
+        // No classes yet: compile them, as COMPILE does. The options are what make the
+        // class files - and so the jar - the same as CI's: --release 11 and the -g set
+        // decide what javac writes, so a plain "javac -d out" would build a jar with a
+        // different checksum. And an empty "out" is not a jar with nothing in it.
+        if (!Files.exists(outDir.resolve(MAIN_CLASS + ".class"))) {
+            compile(outDir);
         }
 
         // Collect .class files as forward-slash relative paths, sorted.
@@ -298,11 +302,37 @@ public class BuildJar {
         t.append("  1. Download the JDK named above, for your platform, and check its").append(nl);
         t.append("     signature as shown above - the JDK is what this build trusts.").append(nl);
         t.append("  2. Unpack jrock-src.zip and, in that folder, with that JDK's bin/ first").append(nl);
-        t.append("     on the PATH:").append(nl);
-        t.append("       ").append(COMPILE).append(nl);
+        t.append("     on the PATH, run:").append(nl);
         t.append("       java BuildJar.java").append(nl);
+        t.append("     It compiles JRock.java into out/ first, as").append(nl);
+        t.append("       ").append(COMPILE).append(nl);
+        t.append("     does (run that yourself if you prefer; the result is the same).").append(nl);
         t.append("  3. The SHA-256 and MD5 it prints must be the two above.").append(nl);
         return t.toString();
+    }
+
+    // Compiles JRock.java into out with the javac of the JDK running this file - the
+    // same compiler the javac command is, given the same options (COMPILE).
+    private static void compile(Path outDir) throws IOException {
+        if (!Files.isRegularFile(Paths.get(SRC))) {
+            System.err.println("No " + SRC + " here to build from. Run this in the folder that"
+                    + " holds it (the repository, or an unpacked " + SRC_ZIP + ").");
+            System.exit(1);
+        }
+        javax.tools.JavaCompiler javac = javax.tools.ToolProvider.getSystemJavaCompiler();
+        if (javac == null) {
+            System.err.println("This Java has no compiler (a JRE, not a JDK). Run with a JDK,"
+                    + " or compile first: " + COMPILE);
+            System.exit(1);
+        }
+        String[] args = COMPILE.substring("javac ".length()).split(" ");
+        System.out.println("No classes in '" + OUT_DIR + "' - compiling: " + COMPILE);
+        Files.createDirectories(outDir);
+        int code = javac.run(null, null, null, args);
+        if (code != 0 || !Files.exists(outDir.resolve(MAIN_CLASS + ".class"))) {
+            System.err.println("Compiling " + SRC + " failed (javac exit code " + code + ").");
+            System.exit(1);
+        }
     }
 
     // JRock's VERSION, read out of the source being packed.

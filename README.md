@@ -6230,9 +6230,14 @@ prints the same text when it runs. To reproduce the jar yourself:
 2. Unpack `jrock-src.zip` and, in that folder, with that JDK's `bin/` first on the `PATH`:
 
    ```sh
-   javac -encoding UTF-8 --release 11 -g:source,lines,vars -d out JRock.java
    java BuildJar.java
    ```
+
+   With no `out/` folder, or an empty one, it first compiles `JRock.java` into `out/` itself,
+   with the same options as `javac -encoding UTF-8 --release 11 -g:source,lines,vars -d out
+   JRock.java` — and those options matter: a plain `javac -d out JRock.java` writes different
+   class files, and so a jar with a different checksum. Running that full `javac` line yourself
+   first gives the same jar.
 
 3. The SHA-256 and MD5 it prints must be the ones in `jrock.jar.txt` and below.
 
