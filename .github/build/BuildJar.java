@@ -262,14 +262,18 @@ public class BuildJar {
             for (Path p : new Path[] { javaBin, javacBin }) {
                 t.append("  ").append(p.getFileName()).append(nl);
                 t.append(indent(run(10, "powershell", "-NoProfile", "-NonInteractive", "-Command",
-                        "$s = Get-AuthenticodeSignature -LiteralPath '" + p.toString().replace("'", "''") + "'; "
+                        "try { $s = Get-AuthenticodeSignature -ErrorAction Stop -LiteralPath '"
+                        + p.toString().replace("'", "''") + "' } "
+                        + "catch { '(no signature check: ' + $_.Exception.Message + ')'; exit } "
+                        + "$c = $s.SignerCertificate; "
                         + "'Status:     ' + $s.Status; "
                         + "'Message:    ' + $s.StatusMessage; "
-                        + "'Signer:     ' + $s.SignerCertificate.Subject; "
-                        + "'Issuer:     ' + $s.SignerCertificate.Issuer; "
-                        + "'Thumbprint: ' + $s.SignerCertificate.Thumbprint + ' (SHA-1)'; "
-                        + "'Valid:      ' + $s.SignerCertificate.NotBefore.ToString('yyyy-MM-dd') + ' to ' + $s.SignerCertificate.NotAfter.ToString('yyyy-MM-dd'); "
-                        + "'Timestamp:  ' + $s.TimeStamperCertificate.Subject"), "    "));
+                        + "if ($c) { "
+                        + "'Signer:     ' + $c.Subject; "
+                        + "'Issuer:     ' + $c.Issuer; "
+                        + "'Thumbprint: ' + $c.Thumbprint + ' (SHA-1)'; "
+                        + "'Valid:      ' + $c.NotBefore.ToString('yyyy-MM-dd') + ' to ' + $c.NotAfter.ToString('yyyy-MM-dd') }; "
+                        + "if ($s.TimeStamperCertificate) { 'Timestamp:  ' + $s.TimeStamperCertificate.Subject }"), "    "));
             }
             t.append("  Status Valid means Windows trusts the certificate. Check it yourself:").append(nl);
             t.append("  right-click java.exe -> Properties -> Digital Signatures -> Details, or").append(nl);
@@ -341,7 +345,14 @@ public class BuildJar {
     // the build: provenance is reported, not required.
     private static String run(int seconds, String... command) {
         try {
-            Process p = new ProcessBuilder(command).redirectErrorStream(true).start();
+            ProcessBuilder b = new ProcessBuilder(command).redirectErrorStream(true);
+            // Windows PowerShell 5.1 started from PowerShell 7 (as on GitHub's runners)
+            // inherits 7's module path and then cannot load its own Security module, so
+            // Get-AuthenticodeSignature is missing. Without the variable it uses its own.
+            if (command[0].equals("powershell")) {
+                b.environment().keySet().removeIf(k -> k.equalsIgnoreCase("PSModulePath"));
+            }
+            Process p = b.start();
             p.getOutputStream().close();
             byte[] out = p.getInputStream().readAllBytes();
             if (!p.waitFor(seconds, java.util.concurrent.TimeUnit.SECONDS)) {
