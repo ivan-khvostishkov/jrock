@@ -2620,13 +2620,21 @@ public class JRock {
                     "@(img|txt|audio) ([0-9a-f]{" + HASH_LEN + "})(?![0-9a-f])");
 
     // The include's own log line, read back: "Included @img <hash> from <path>", as
-    // written by includeOne. The log is the only record of where an included file was
+    // written by includeOne - and, when the include was given a Markdown reference,
+    // " with Markdown reference" after it, plus " to <name>" when the name the
+    // reference uses is not the file's own (a folder's file, a fetched address). The log is the only record of where an included file was
     // - INCLUDES itself is not persisted - so every session start recovers the
     // mapping by reading the transcript it kept (see reloadIncludes). The two must
     // stay in step; the line is written in exactly one place for that reason.
+    // How the include line says the include came with a Markdown reference. The
+    // reference itself is in the prompt, where it belongs: written out in full here it
+    // was a second copy of every reference, a line of alt text per page of a PDF.
+    static final String REF_LOG_SUFFIX = " with Markdown reference";
     private static final java.util.regex.Pattern INCLUDE_LOG_LINE =
             java.util.regex.Pattern.compile(
-                    "Included @(img|txt|audio) ([0-9a-f]{" + HASH_LEN + "}) from (.+)");
+                    "Included @(img|txt|audio) ([0-9a-f]{" + HASH_LEN + "}) from (.+?)"
+                    + "(" + java.util.regex.Pattern.quote(REF_LOG_SUFFIX)
+                    + "(?: to (.+))?)?");
 
     // How an include line names its file: a file inside this folder's __JRock/ - a
     // processed copy under includes/, a fetched page under urls/, a picture a reply
@@ -4562,7 +4570,7 @@ public class JRock {
                 @Override
                 protected String[] doInBackground() {
                     try {
-                        return callModel(prompt, history, clock, log);
+                        return callModel(prompt, history, clock, log, true);
                     } catch (Throwable ex) {
                         // Catch Throwable, not just Exception: a JVM without a real
                         // socket layer (CheerpJ in the browser, with no page-side
@@ -14586,11 +14594,27 @@ public class JRock {
             REF_TARGETS.put(refTarget, hash);
         }
 
-        // The one place these lines are written: INCLUDE_LOG_LINE reads the first back
-        // and REF_LOG_PREFIX the second when the includes are reloaded from the log, so
-        // their wording is part of the format (see reloadIncludes).
-        log.gray("Included @" + kind + " " + hash + " from " + shown(file));
-        if (refLine != null) log.gray(REF_LOG_PREFIX + refLine);
+        // The one place this line is written: INCLUDE_LOG_LINE reads it back when the
+        // includes are reloaded from the log, so its wording is part of the format (see
+        // reloadIncludes).
+        // The reference is said, not copied: the line names the include and says it has
+        // one, and gives the name the reference uses when that is not the file's own -
+        // which is what a reload needs to find the picture for a "![...](name)" again.
+        String refNote = "";
+        if (refLine != null) {
+            String name = refTarget;
+            if (name == null) {
+                java.util.regex.Matcher t = REF_TARGET_IN_LINE.matcher(refLine);
+                if (t.find()) name = unbracketed(t.group(1));
+            }
+            refNote = REF_LOG_SUFFIX;
+            if (name != null && !name.isEmpty()
+                    && !name.equals(file.getFileName().toString())) {
+                refNote += " to " + (name.matches("(?i)https?://.*") ? shownUrl(name)
+                        : shownText(name));
+            }
+        }
+        log.gray("Included @" + kind + " " + hash + " from " + shown(file) + refNote);
         log.gray(about);
 
         // The dialog's filter cannot offer anything but wav and mp3, but
@@ -14611,8 +14635,9 @@ public class JRock {
         return new Included(token, (refLine == null ? "" : refLine + "\n") + token);
     }
 
-    // How the reference line is introduced in the log - and found there again when the
-    // includes are reloaded (see reloadIncludes), so its wording is part of the format.
+    // How the reference line was introduced in the log up to 6.0.0, which wrote the
+    // reference out in full on a line of its own. Still read, so an older log reloads
+    // its references (see reloadIncludes); no longer written.
     private static final String REF_LOG_PREFIX = "With a Markdown reference above it: ";
 
     // The target of the reference in such a line: what is between the last "](" and the
@@ -15258,6 +15283,14 @@ public class JRock {
                     Path from = includePathOfLog(m.group(3));
                     if (from != null) remembered.put(m.group(2), from);
                     lastIncluded = m.group(2);
+                    // With a reference: the name it uses - given after " to ", or else
+                    // the file's own - stands for this include (see refTargetHash).
+                    if (m.group(4) != null) {
+                        String name = m.group(5) != null ? unshown(m.group(5).trim())
+                                : from != null && from.getFileName() != null
+                                ? from.getFileName().toString() : null;
+                        if (name != null && !name.isEmpty()) REF_TARGETS.put(name, lastIncluded);
+                    }
                 } else if (lastIncluded != null && text.trim().startsWith(REF_LOG_PREFIX)) {
                     // The reference the include just above was given: what its name
                     // stands for, which is how a "![...](photo.png)" in an answer finds
@@ -22503,6 +22536,15 @@ public class JRock {
     // Only a successful reply is treated as dialog; failures are logged in gray.
     private static String[] callModel(String prompt, java.util.List<String[]> history,
                                       boolean clock, LogView log) throws Exception {
+        return callModel(prompt, history, clock, log, false);
+    }
+
+    // showRequest: log the raw request the moment it is built, under the Calling line,
+    // so what was sent can be read while the answer is awaited - the window's sends do;
+    // --cli, which prints no dump at all, does not.
+    private static String[] callModel(String prompt, java.util.List<String[]> history,
+                                      boolean clock, LogView log, boolean showRequest)
+            throws Exception {
         HttpTransport http = http();
         String apiKey = resolveApiKey();
         boolean haveKey = apiKey != null && !apiKey.isBlank();
@@ -22572,6 +22614,11 @@ public class JRock {
         // Masked copy of the request for display - built independently from the
         // same history + prompt parts.
         String maskedRequestBody = maskRequest(history, parts, clockNow);
+        // WHILE WAITING, WHAT WAS SENT. The request goes into the log now, under the
+        // Calling line, rather than with the response once it is back: a reasoning model
+        // can take minutes, and the minutes are when somebody wants to check what it
+        // was asked. The response, or the error, and the stats follow it when they come.
+        if (showRequest && log != null) log.grayDump(rawRequest(maskedRequestBody));
 
         List<String[]> headers = new ArrayList<>();
         headers.add(new String[] { "Content-Type", "application/json" });
@@ -22599,7 +22646,7 @@ public class JRock {
                 // whole, bar any blob the service echoed back at us (see maskLongBlobs).
                 // The round trip is worth having here too: a refusal that came back at
                 // once and one that took the whole timeout are different problems.
-                rawDump(maskedRequestBody, maskLongBlobs(resp.body))
+                rawResponse(maskLongBlobs(resp.body))
                         + "\n\n--- stats ---" + rttLine(rtt)
             };
         }
@@ -22640,7 +22687,7 @@ public class JRock {
         // (it's already shown above). The request was masked during assembly.
         String maskedResponse = maskResponse(resp.body, rawReply);
 
-        String details = rawDump(maskedRequestBody, maskedResponse)
+        String details = rawResponse(maskedResponse)
                 + "\n\n--- stats ---"
                 + rttLine(rtt)
                 + "\nInput text symbols:  " + inputSymbols
@@ -22658,14 +22705,19 @@ public class JRock {
     private static final String RAW_REQUEST_HEADER = "--- raw request ---";
     private static final String RAW_RESPONSE_HEADER = "--- raw response ---";
 
-    // The raw request/response dump logged after a call, for either outcome. How much
-    // of the response body is masked is the caller's choice: the reply too on success
-    // (it is already shown above), blobs alone on failure, where the body is the whole
-    // of what there is to report. The caller then appends its stats block: everything on
-    // success, the round trip alone on failure, there being no reply to count.
-    private static String rawDump(String maskedRequestBody, String responseBody) {
-        return RAW_REQUEST_HEADER + "\nPOST " + pathOf(endpoint()) + "\n" + maskedRequestBody
-                + "\n\n" + RAW_RESPONSE_HEADER + "\n" + responseBody;
+    // The raw request, logged under the Calling line as soon as it is built (see
+    // callModel), so it can be read while the answer is on its way.
+    private static String rawRequest(String maskedRequestBody) {
+        return RAW_REQUEST_HEADER + "\nPOST " + pathOf(endpoint()) + "\n" + maskedRequestBody;
+    }
+
+    // The raw response logged after a call, for either outcome. How much of the body is
+    // masked is the caller's choice: the reply too on success (it is already shown
+    // above), blobs alone on failure, where the body is the whole of what there is to
+    // report. The caller then appends its stats block: everything on success, the round
+    // trip alone on failure, there being no reply to count.
+    private static String rawResponse(String responseBody) {
+        return RAW_RESPONSE_HEADER + "\n" + responseBody;
     }
 
     private static String tokenStr(long v) {

@@ -43,13 +43,15 @@ class JRockImageRefIncludeTest extends JRockGuiFixture {
 
         Path png = png("IMG_4002.png");
         chooseInTheIncludeDialog(ALL_FILTER, false, png);
-        awaitLogLine("With a Markdown reference above it: ", INCLUDE_TIMEOUT_SECONDS);
+        awaitLogLine("Included @img ", INCLUDE_TIMEOUT_SECONDS);
 
         // 120 x 80 pixels at 150 dpi: 2.032 cm x 1.355 cm, to the millimetre.
         String about = "Image: 120 x 80, 2.0 cm x 1.4 cm @ 150 DPI, ";
         assertThat(logPane().text()).describedAs("the log pane's text")
-                .contains("Included @img ")
-                .contains("With a Markdown reference above it: ![" + about)
+                // Said on the include's own line, not written out again: the
+                // reference itself is in the prompt.
+                .containsPattern("Included @img [0-9a-f]+ from _'[^\\n]*IMG_4002\\.png'_ with Markdown reference\\n")
+                .doesNotContain("![" + about)
                 .contains(about);
 
         // The prompt holds the reference on the line above the token, in that order: the
@@ -69,7 +71,7 @@ class JRockImageRefIncludeTest extends JRockGuiFixture {
         Path txt = workingDirectory().resolve("my notes.txt");
         Files.write(txt, "hello".getBytes(StandardCharsets.UTF_8));
         chooseInTheIncludeDialog(ALL_FILTER, false, txt);
-        awaitLogLine("With a Markdown reference above it: ", INCLUDE_TIMEOUT_SECONDS);
+        awaitLogLine("Included @txt ", INCLUDE_TIMEOUT_SECONDS);
 
         // A name with a space in it goes in angle brackets, or the link would end there.
         String hash = hashOf(promptArea().text(), "txt");
@@ -89,7 +91,7 @@ class JRockImageRefIncludeTest extends JRockGuiFixture {
         assertThat(promptArea().text()).describedAs("the prompt")
                 .startsWith("@img ").doesNotContain("![");
         assertThat(logPane().text()).describedAs("the log pane's text")
-                .doesNotContain("With a Markdown reference");
+                .doesNotContain("with Markdown reference");
     }
 
     /** The hash JRock gave the include, read back out of the token it inserted. */

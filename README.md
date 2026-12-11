@@ -483,8 +483,9 @@ as WebAssembly), so nothing runs on a server.
   own storage controls are all or nothing: clear the site's data and the key, the settings and the
   whole transcript go with it. So the page lists `/files` itself: one folder at a time with its
   entries' sizes, a folder's name being the way into it, **Delete** beside each entry — a folder
-  with everything in it — and one button that sweeps **every name ending in `~`** out of the whole
-  tree below where you are standing, after showing you the list and asking. It works through
+  with everything in it — and one button, at the right of the path line, that sweeps **every
+  name ending in `~`** out of the whole tree below the folder that line names, after showing you
+  the list and asking. It works through
   CheerpJ's [library mode](https://cheerpj.com/docs/guides/library-mode), calling the same
   `java.io.File` JRock itself uses, so a listing there is the listing the app sees. `uploads/` and
   `downloads/` are CheerpJ's own: you can look in them, and neither folder is deleted from here.
@@ -960,6 +961,9 @@ bill, and a guess is not one.
   the only thing in JRock that writes to the log without being asked, and its lines now appear
   without moving the view; a backup you asked for from the menu still scrolls to its own result,
   which is how you know it happened.
+- **The raw request is logged the moment it is sent**, right under the *Calling* line, so what
+  went out can be read while the answer is still on its way — a reasoning model can take
+  minutes. The answer (or the error), the raw response and the stats follow when it comes back.
 - The **raw request and raw response** are shown for debugging, but prompt/reply/attachment
   content is **masked** (shown by hash/placeholder) so the transcript isn't a noisy duplicate
   and included files stay referenced only by hash. The response `id` is elided after its
@@ -1674,8 +1678,7 @@ own:
 
 ```
 Saved the png the reply carried (175,969 bytes): _'__JRock/includes/20261010-202058-403.png'_
-Included @img 078adf22bb5d from _'__JRock/includes/20261010-202058-403.png'_
-With a Markdown reference above it: ![Image: 1004 x 669, 17.0 cm x 11.3 cm @ 150 DPI, 671,676 pixels, 175,969 bytes](20261010-202058-403.png)
+Included @img 078adf22bb5d from _'__JRock/includes/20261010-202058-403.png'_ with Markdown reference
 Image: 1004 x 669, 17.0 cm x 11.3 cm @ 150 DPI, 671,676 pixels, 175,969 bytes
 ```
 
@@ -1865,9 +1868,11 @@ history it is:
 | a message (yours or the model's) referring to a hash | that hash is wanted, at the path remembered for it **at that point**, so a later include cannot rewrite what an earlier message meant |
 
 Both spellings of a reference count: the `@img`/`@txt`/`@audio` token, and the
-`![...](<name>)` a [Markdown reference](#multimodal-includes-ctrli) leaves — the log's
-`With a Markdown reference above it:` line says which include that name stands for, and is read
-back with it — an answer carrying one needs
+`![...](<name>)` a [Markdown reference](#multimodal-includes-ctrli) leaves — the include line
+ends `with Markdown reference` when it was given one, and `with Markdown reference to _'<name>'_`
+when the name the reference uses is not the file's own (a folder's file, a fetched address), and
+that is how a name is read back to the include it stands for (a log from before 6.0.0, with the
+reference written out on a `With a Markdown reference above it:` line, is read too) — an answer carrying one needs
 the file to export as a DOCX with the picture in it. The current prompt is read last, being the
 newest thing there is, and after a restart its recovered tokens are usually the whole reason for
 doing this. The session report gets one line for it, and none when nothing refers to an include:

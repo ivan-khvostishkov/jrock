@@ -118,10 +118,23 @@ class JRockReplyPayloadTest extends JRockGuiFixture {
         assertThat(theLog()).describedAs("the log pane's text")
                 .containsPattern("Round trip \\(RTT\\): [0-9,]+ ms");
 
+        // The raw request is logged under the Calling line when it is sent - so it can
+        // be read while the answer is awaited - and the raw response after the answer.
+        String log = theLog();
+        int calling = log.lastIndexOf("Calling [");
+        int request = log.indexOf("--- raw request", calling);
+        int response = log.indexOf("--- raw response", calling);
+        assertThat(request).describedAs("the raw request, after the Calling line")
+                .isGreaterThan(calling);
+        assertThat(response).describedAs("the raw response, after the raw request")
+                .isGreaterThan(request);
+        assertThat(log.substring(calling, request).trim().split("\n"))
+                .describedAs("lines between Calling and the raw request").hasSize(1);
+
         assertThat(theLog()).describedAs("the log pane's text")
                 // The include's own lines, which a restart reads the mapping back from.
-                .contains("Included @img " + hash + " from _'__JRock/includes/" + saved.getFileName() + "'_")
-                .contains("With a Markdown reference above it: ![Image: ")
+                .contains("Included @img " + hash + " from _'__JRock/includes/" + saved.getFileName()
+                        + "'_ with Markdown reference\n")
                 // "content":null is no text, not the name of the next field along.
                 .doesNotContain("extra_content\n")
                 // And the base64 it arrived in is not in the transcript.

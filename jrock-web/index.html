@@ -130,10 +130,15 @@
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       word-break: break-all;
     }
-    #filesPanel .path {
-      padding: 6px 10px; color: var(--muted); flex: 0 0 auto;
-      border-bottom: 1px solid var(--border);
+    /* The path, with the sweep of the folder it names at the right of the same line:
+       it acts on this folder, so it sits beside its name rather than down with the
+       dump buttons, which act on everything. */
+    #filesPanel .pathrow {
+      display: flex; align-items: center; gap: 8px; flex: 0 0 auto;
+      padding: 4px 10px; border-bottom: 1px solid var(--border);
     }
+    #filesPanel .path { flex: 1 1 auto; min-width: 0; color: var(--muted); }
+    #filesPanel .pathrow button { flex: 0 0 auto; }
     #filesPanel .list { flex: 1 1 auto; overflow-y: auto; min-height: 90px; }
     #filesPanel .row {
       display: flex; align-items: center; gap: 8px;
@@ -204,13 +209,14 @@
 
     /* Bottom bar: shows descriptive help on load, then the running log. */
     footer {
-      font-size: 11px; color: var(--muted);
-      padding: 6px 16px; background: var(--panel);
+      font-size: 13px; line-height: 1.5; color: var(--muted);
+      padding: 8px 16px; background: var(--panel);
       border-top: 1px solid var(--border); flex: 0 0 auto;
     }
     /* Only the running log wraps/scrolls and uses a monospace font. */
     footer.log {
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
       color: var(--text); white-space: pre-wrap; max-height: 96px; overflow-y: auto;
     }
     code { background: #eef1f2; padding: 1px 5px; border-radius: 4px; }
@@ -246,10 +252,12 @@
       <label class="check" for="hideChrome">
         <input id="hideChrome" type="checkbox" checked /> Hide header and footer after launch
       </label>
+      <!-- Four lines, the address on one of its own: run into the sentence around it,
+           it broke in the middle ("htt" / "ps://..."), and it is the thing to copy. -->
       <p class="hint">
-        Bring them back from the <b>__JRock/</b> menu beside <b>Configure</b>.
-        Bookmark a folder to start in it:
-        <a class="address" id="homeLink" href="?home">?home</a>.
+        Bring them back from the <b>__JRock/</b> menu beside <b>Configure</b>.<br />
+        Bookmark a folder to start in it:<br />
+        <a class="address" id="homeLink" href="?home">?home</a><br />
         <b>Files...</b> browses, cleans up, exports and imports what this browser stores.
       </p>
       <p class="hint">
@@ -266,10 +274,12 @@
         <button id="filesRefresh" class="secondary">Refresh</button>
         <button id="filesClose" class="secondary">Close</button>
       </div>
-      <div class="path" id="filesPath">/files</div>
+      <div class="pathrow">
+        <div class="path" id="filesPath">/files</div>
+        <button id="filesSweep" class="danger">Delete every name ending in ~</button>
+      </div>
       <div class="list" id="filesList"></div>
       <div class="foot">
-        <button id="filesSweep" class="danger">Delete every name ending in ~</button>
         <button id="filesExport" title="Download everything this browser stores for this page, as it is">Export dump</button>
         <button id="filesImport" class="secondary" title="Replace this browser's store with a dump exported earlier, then reload">Import dump...</button>
         <input id="filesImportFile" type="file" accept=".jrockweb" hidden />
@@ -301,7 +311,7 @@
       the device's own here. Save puts the text back into JRock.</div>
   </div>
 
-  <footer id="bottom">Unmodified JRock bytecode running on CheerpJ (WebAssembly). No JRock server: Bedrock calls go out through this page's own <code>fetch()</code>. Need a key? Make a short-term one in the <a href="https://console.aws.amazon.com/bedrock-mantle/api-keys" target="_blank" rel="noopener">AWS console</a>.</footer>
+  <footer id="bottom">Unmodified JRock bytecode - the same <code>jrock.jar</code> as the desktop release - running on CheerpJ, which runs Java as WebAssembly inside this tab. There is no JRock server: Bedrock calls go out through this page's own <code>fetch()</code> straight to AWS, and nothing goes anywhere else. Need a key? Make a short-term one in the <a href="https://console.aws.amazon.com/bedrock-mantle/api-keys" target="_blank" rel="noopener">AWS console</a>: it expires by itself, so a tab left open somewhere does not keep a working key.</footer>
 
   <!-- THE WEB DUMP: the whole of this page's browser storage in one file, and back.
        JRock's own backups are of the log; this is everything CheerpJ keeps for the
