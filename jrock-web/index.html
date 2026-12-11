@@ -192,6 +192,10 @@
       #promptEditor { height: 100dvh; }
     }
     button.danger { background: #b3261e; color: #fff; }
+    /* downloads/'s Empty: a cleanup of CheerpJ's drop box, not a deletion of anything
+       JRock reads, so it is amber rather than the red of Delete - side by side the two
+       looked like the same act. */
+    button.warn { background: #b26a00; color: #fff; }
 
     /* Bottom bar: shows descriptive help on load, then the running log. */
     footer {
@@ -252,8 +256,9 @@
       <p class="hint">
         <b>Files...</b> opens what this browser has stored under <code>/files</code> - every
         folder JRock has written in, with a <b>Delete</b> beside each entry and one button
-        that sweeps every name ending in <code>~</code> out of the whole tree. Only before
-        JRock starts: nothing should be deleted under a running session.
+        that sweeps every name ending in <code>~</code> out of the whole tree. Its
+        <b>Export dump</b> and <b>Import dump...</b> move the whole store to another browser.
+        Only before JRock starts: nothing should be deleted under a running session.
       </p>
     </div>
 
@@ -270,10 +275,16 @@
       <div class="list" id="filesList"></div>
       <div class="foot">
         <button id="filesSweep" class="danger">Delete every name ending in ~</button>
+        <button id="filesExport" title="Download everything this browser stores for this page, as it is">Export dump</button>
+        <button id="filesImport" class="secondary" title="Replace this browser's store with a dump exported earlier, then reload">Import dump...</button>
+        <input id="filesImportFile" type="file" accept=".jrockweb" hidden />
         <span class="meta" id="filesStatus"></span>
         <span class="note">Deleting a folder deletes everything in it. <code>uploads/</code>
         and <code>downloads/</code> are CheerpJ's own and stay; <code>downloads/</code> keeps
-        what JRock saved there across reloads, and its Empty button clears it out.</span>
+        what JRock saved there across reloads, and its Empty button clears it out.
+        <b>Export dump</b> saves the whole of this browser's store - every file, as it is -
+        into one <code>.jrockweb</code> file; <b>Import dump...</b> puts such a file into
+        another browser in place of what is there, and reloads.</span>
       </div>
     </div>
   </div>
@@ -296,6 +307,291 @@
   </div>
 
   <footer id="bottom">Runs unmodified JRock Java bytecode via CheerpJ (WebAssembly + JS). Bedrock calls go out through this page's own HTTP <code>fetch()</code>, with the API key JRock holds: put it into JRock's Configure dialog. A short-term key can be generated in the <a href="https://console.aws.amazon.com/bedrock-mantle/api-keys" target="_blank" rel="noopener">AWS console</a>. Use a Java window's title-bar upload button to load a local file into /files/uploads/; anything JRock saves under /files/downloads/ is downloaded to your machine.</footer>
+
+  <!-- THE WEB DUMP: the whole of this page's browser storage in one file, and back.
+       JRock's own backups are of the log; this is everything CheerpJ keeps for the
+       page - /files with the key, the settings, every project folder, downloads/ - as
+       the browser holds it, so another browser (or this one after its site data was
+       cleared) can be made the same. It is RAW on purpose: every IndexedDB database the
+       origin has, every object store with its key path and indexes, every record with
+       its key, plus localStorage. Nothing in it knows how CheerpJ lays files out, so
+       nothing in it breaks when CheerpJ changes that - the same page with the same
+       CheerpJ reads its own records back.
+
+       The file: a line "JRockWebDump 1", a line with the byte length of a JSON header,
+       the header, then the binary parts back to back. The header holds the structure;
+       every ArrayBuffer, typed array and Blob in a record is a {"$jr":"bin"} pointing at
+       its part, so a store of megabytes of file chunks is not a string of base64.
+       Kept outside the page's main script so it can be tested on its own. -->
+  <script>
+    window.JRockWebDump = (function () {
+      "use strict";
+      var MAGIC = "JRockWebDump 1";
+      var TYPED = ["Int8Array", "Uint8Array", "Uint8ClampedArray", "Int16Array",
+                   "Uint16Array", "Int32Array", "Uint32Array", "Float32Array",
+                   "Float64Array", "BigInt64Array", "BigUint64Array", "DataView"];
+
+      function req(r) {
+        return new Promise(function (resolve, reject) {
+          r.onsuccess = function () { resolve(r.result); };
+          r.onerror = function () { reject(r.error); };
+        });
+      }
+
+      // A structured-clone value as JSON, the binary parts set aside.
+      function encode(v, parts) {
+        if (v === undefined) return { $jr: "undef" };
+        if (v === null || typeof v === "boolean" || typeof v === "string") return v;
+        if (typeof v === "number") {
+          return isFinite(v) && !(v === 0 && 1 / v < 0) ? v : { $jr: "num", v: String(v === 0 ? "-0" : v) };
+        }
+        if (typeof v === "bigint") return { $jr: "bigint", v: v.toString() };
+        if (v instanceof Date) return { $jr: "date", v: v.getTime() };
+        if (v instanceof ArrayBuffer) {
+          parts.push(new Uint8Array(v.slice(0)));
+          return { $jr: "bin", i: parts.length - 1, t: "ArrayBuffer" };
+        }
+        if (ArrayBuffer.isView(v)) {
+          parts.push(new Uint8Array(v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength)));
+          return { $jr: "bin", i: parts.length - 1, t: v.constructor.name };
+        }
+        if (typeof Blob !== "undefined" && v instanceof Blob) {
+          parts.push(v);
+          return { $jr: "bin", i: parts.length - 1, t: "Blob", mime: v.type,
+                   name: (typeof File !== "undefined" && v instanceof File) ? v.name : undefined };
+        }
+        if (Array.isArray(v)) return v.map(function (x) { return encode(x, parts); });
+        if (v instanceof Map) {
+          var m = [];
+          v.forEach(function (val, key) { m.push([encode(key, parts), encode(val, parts)]); });
+          return { $jr: "map", v: m };
+        }
+        if (v instanceof Set) {
+          var s = [];
+          v.forEach(function (val) { s.push(encode(val, parts)); });
+          return { $jr: "set", v: s };
+        }
+        var o = {};
+        Object.keys(v).forEach(function (k) { o[k] = encode(v[k], parts); });
+        // An object of the store's own that happens to have a "$jr" key is wrapped, so
+        // decoding never mistakes it for one of these markers.
+        return Object.prototype.hasOwnProperty.call(v, "$jr") ? { $jr: "obj", v: o } : o;
+      }
+
+      function decode(v, parts) {
+        if (v === null || typeof v !== "object") return v;
+        if (Array.isArray(v)) return v.map(function (x) { return decode(x, parts); });
+        if (Object.prototype.hasOwnProperty.call(v, "$jr")) {
+          switch (v.$jr) {
+            case "undef": return undefined;
+            case "num": return v.v === "-0" ? -0 : Number(v.v);
+            case "bigint": return BigInt(v.v);
+            case "date": return new Date(v.v);
+            case "map": return new Map(v.v.map(function (e) {
+              return [decode(e[0], parts), decode(e[1], parts)]; }));
+            case "set": return new Set(v.v.map(function (e) { return decode(e, parts); }));
+            case "obj": return plain(v.v, parts);
+            case "bin": {
+              var bytes = parts[v.i];                 // a fresh copy, never shared
+              if (v.t === "ArrayBuffer") return bytes.buffer;
+              if (v.t === "Blob") {
+                return v.name !== undefined && typeof File !== "undefined"
+                    ? new File([bytes], v.name, { type: v.mime || "" })
+                    : new Blob([bytes], { type: v.mime || "" });
+              }
+              if (TYPED.indexOf(v.t) < 0) throw new Error("unknown binary type " + v.t);
+              return new window[v.t](bytes.buffer);
+            }
+          }
+          throw new Error("unknown marker " + v.$jr);
+        }
+        return plain(v, parts);
+      }
+
+      function plain(v, parts) {
+        var o = {};
+        Object.keys(v).forEach(function (k) { o[k] = decode(v[k], parts); });
+        return o;
+      }
+
+      async function databaseNames() {
+        if (!indexedDB.databases) {
+          throw new Error("this browser cannot list its IndexedDB databases"
+              + " (indexedDB.databases); use a current Chrome, Edge, Safari or Firefox");
+        }
+        return (await indexedDB.databases()).map(function (d) { return d.name; });
+      }
+
+      function open(name, version, upgrade) {
+        return new Promise(function (resolve, reject) {
+          var r = version === undefined ? indexedDB.open(name) : indexedDB.open(name, version);
+          r.onupgradeneeded = function (e) { if (upgrade) upgrade(r.result, e); };
+          r.onsuccess = function () { resolve(r.result); };
+          r.onerror = function () { reject(r.error); };
+          r.onblocked = function () {
+            reject(new Error("the database " + name + " is held open elsewhere: close the"
+                + " page's other tabs, reload this one and import before anything else"));
+          };
+        });
+      }
+
+      // Every record of every store, through a cursor so the keys come with them.
+      async function dumpDatabase(name, parts, progress) {
+        var db = await open(name);
+        try {
+          var out = { name: name, version: db.version, stores: [] };
+          var storeNames = Array.prototype.slice.call(db.objectStoreNames);
+          for (var i = 0; i < storeNames.length; i++) {
+            var tx = db.transaction(storeNames[i], "readonly");
+            var store = tx.objectStore(storeNames[i]);
+            var s = { name: store.name, keyPath: store.keyPath,
+                      autoIncrement: store.autoIncrement, indexes: [], records: [] };
+            Array.prototype.slice.call(store.indexNames).forEach(function (n) {
+              var ix = store.index(n);
+              s.indexes.push({ name: ix.name, keyPath: ix.keyPath, unique: ix.unique,
+                               multiEntry: ix.multiEntry });
+            });
+            await new Promise(function (resolve, reject) {
+              var c = store.openCursor();
+              c.onsuccess = function () {
+                var cur = c.result;
+                if (!cur) { resolve(); return; }
+                s.records.push([encode(cur.primaryKey, parts), encode(cur.value, parts)]);
+                cur["continue"]();
+              };
+              c.onerror = function () { reject(c.error); };
+            });
+            if (progress) progress(name + "/" + s.name + ": " + s.records.length + " records");
+            out.stores.push(s);
+          }
+          return out;
+        } finally {
+          db.close();
+        }
+      }
+
+      // The whole store as one Blob, ready to download.
+      async function exportBlob(progress) {
+        var parts = [];
+        var head = { format: MAGIC, created: new Date().toISOString(),
+                     origin: location.origin, page: location.pathname,
+                     userAgent: navigator.userAgent, databases: [], localStorage: {} };
+        var names = await databaseNames();
+        for (var i = 0; i < names.length; i++) {
+          head.databases.push(await dumpDatabase(names[i], parts, progress));
+        }
+        try {
+          for (var k = 0; k < localStorage.length; k++) {
+            var key = localStorage.key(k);
+            head.localStorage[key] = localStorage.getItem(key);
+          }
+        } catch (e) { /* storage refused: there is nothing of it to keep */ }
+        head.parts = parts.map(function (p) { return p.size !== undefined ? p.size : p.byteLength; });
+        var json = new TextEncoder().encode(JSON.stringify(head));
+        return new Blob([MAGIC + "\n" + json.length + "\n", json].concat(parts),
+                        { type: "application/octet-stream" });
+      }
+
+      function readHead(buffer) {
+        var bytes = new Uint8Array(buffer);
+        var text = new TextDecoder();
+        var nl1 = bytes.indexOf(10);
+        if (nl1 < 0 || text.decode(bytes.subarray(0, nl1)) !== MAGIC) {
+          throw new Error("not a JRock web dump (it does not start with \"" + MAGIC + "\")");
+        }
+        var nl2 = bytes.indexOf(10, nl1 + 1);
+        var length = Number(text.decode(bytes.subarray(nl1 + 1, nl2)));
+        if (nl2 < 0 || !(length > 0)) throw new Error("the dump's header is damaged");
+        var at = nl2 + 1;
+        var head = JSON.parse(text.decode(bytes.subarray(at, at + length)));
+        at += length;
+        var parts = [];
+        for (var i = 0; i < head.parts.length; i++) {
+          if (at + head.parts[i] > bytes.length) throw new Error("the dump is cut short");
+          parts.push(bytes.slice(at, at + head.parts[i]));   // slice copies
+          at += head.parts[i];
+        }
+        return { head: head, parts: parts };
+      }
+
+      // What a dump holds, for the question asked before anything is replaced.
+      function describe(buffer) {
+        var head = readHead(buffer).head;
+        var records = 0;
+        head.databases.forEach(function (d) {
+          d.stores.forEach(function (s) { records += s.records.length; });
+        });
+        return { created: head.created, origin: head.origin, databases: head.databases.length,
+                 records: records, bytes: buffer.byteLength };
+      }
+
+      // Each database in the dump is made what it was: stores it lacks are created (with
+      // a version bump if need be), every store in the dump is cleared and refilled in
+      // one transaction, so a failure leaves that database as it stood. Databases the
+      // dump does not mention are left alone, and so is everything else in localStorage.
+      async function importBuffer(buffer, progress) {
+        var dump = readHead(buffer);
+        var head = dump.head, parts = dump.parts;
+        for (var i = 0; i < head.databases.length; i++) {
+          var d = head.databases[i];
+          var db = await open(d.name);
+          var missing = d.stores.some(function (s) { return !db.objectStoreNames.contains(s.name); });
+          if (missing || db.version < d.version) {
+            var version = Math.max(d.version, db.version + (missing ? 1 : 0));
+            db.close();
+            db = await open(d.name, version, function (up, e) {
+              var tx = e.target.transaction;
+              d.stores.forEach(function (s) {
+                var store = up.objectStoreNames.contains(s.name)
+                    ? tx.objectStore(s.name)
+                    : up.createObjectStore(s.name, { keyPath: s.keyPath,
+                                                     autoIncrement: s.autoIncrement });
+                s.indexes.forEach(function (ix) {
+                  if (!store.indexNames.contains(ix.name)) {
+                    store.createIndex(ix.name, ix.keyPath,
+                                      { unique: ix.unique, multiEntry: ix.multiEntry });
+                  }
+                });
+              });
+            });
+          }
+          try {
+            var names = d.stores.map(function (s) { return s.name; });
+            if (names.length) {
+              var tx = db.transaction(names, "readwrite");
+              var done = new Promise(function (resolve, reject) {
+                tx.oncomplete = resolve;
+                tx.onerror = function () { reject(tx.error); };
+                tx.onabort = function () { reject(tx.error || new Error("import aborted")); };
+              });
+              d.stores.forEach(function (s) {
+                var store = tx.objectStore(s.name);
+                store.clear();
+                s.records.forEach(function (r) {
+                  var value = decode(r[1], parts);
+                  if (store.keyPath === null) store.put(value, decode(r[0], parts));
+                  else store.put(value);
+                });
+              });
+              await done;
+            }
+            if (progress) progress(d.name + ": restored");
+          } finally {
+            db.close();
+          }
+        }
+        try {
+          Object.keys(head.localStorage || {}).forEach(function (k) {
+            localStorage.setItem(k, head.localStorage[k]);
+          });
+        } catch (e) { /* storage refused: the databases are what matters */ }
+        return describe(buffer);
+      }
+
+      return { exportBlob: exportBlob, importBuffer: importBuffer, describe: describe,
+               MAGIC: MAGIC };
+    })();
+  </script>
 
   <script>
     (function () {
@@ -1673,7 +1969,7 @@
         var action;
         if (entry.path === EMPTYABLE) {
           action = document.createElement("button");
-          action.className = "danger";
+          action.className = "warn";
           action.textContent = "Empty";
           action.disabled = entry.items === 0;
           action.addEventListener("click", function () { filesEmpty(entry); });
@@ -1843,6 +2139,73 @@
       });
 
       filesSweepBtn.addEventListener("click", filesSweep);
+
+      // Export and import of the whole store (see the JRockWebDump script). Here, in
+      // the before-JRock-starts panel, for the same reason as Delete: an import replaces
+      // what a running session would be reading and writing.
+      var filesImportFile = document.getElementById("filesImportFile");
+
+      function stamp() {
+        var d = new Date();
+        function two(n) { return (n < 10 ? "0" : "") + n; }
+        return d.getFullYear() + two(d.getMonth() + 1) + two(d.getDate()) + "-"
+            + two(d.getHours()) + two(d.getMinutes()) + two(d.getSeconds());
+      }
+
+      document.getElementById("filesExport").addEventListener("click", async function () {
+        if (filesBusy) return;
+        filesBusy = true;
+        filesSay("Exporting this browser's store ...");
+        try {
+          var blob = await window.JRockWebDump.exportBlob(filesSay);
+          var a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = "jrock-web-dump-" + stamp() + ".jrockweb";
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+          filesSay("Exported " + human(blob.size) + " as " + a.download + ".");
+        } catch (e) {
+          filesSay("Could not export: " + e);
+        } finally {
+          filesBusy = false;
+        }
+      });
+
+      document.getElementById("filesImport").addEventListener("click", function () {
+        if (filesBusy) return;
+        filesImportFile.value = "";
+        filesImportFile.click();
+      });
+
+      filesImportFile.addEventListener("change", async function () {
+        var file = filesImportFile.files && filesImportFile.files[0];
+        if (!file || filesBusy) return;
+        filesBusy = true;
+        try {
+          var buffer = await file.arrayBuffer();
+          var what = window.JRockWebDump.describe(buffer);
+          if (!window.confirm("Import " + file.name + " (" + human(what.bytes) + ", "
+                  + what.records + " records, exported " + what.created + " from "
+                  + what.origin + ")?\n\nEverything this browser stores for the page is"
+                  + " replaced by what is in the dump - /files, the key, the settings and"
+                  + " every log - and the page reloads.")) {
+            filesSay("Nothing imported.");
+            return;
+          }
+          filesSay("Importing " + file.name + " ...");
+          await window.JRockWebDump.importBuffer(buffer, filesSay);
+          filesSay("Imported; reloading ...");
+          // CheerpJ has its own picture of /files in memory, from before the import:
+          // only a fresh page reads the imported one.
+          location.reload();
+        } catch (e) {
+          filesSay("Could not import: " + e);
+        } finally {
+          filesBusy = false;
+        }
+      });
 
       // --- Run: init CheerpJ (with the HTTP bridge), then run the jar. ---
       // From the button, or on its own once the jar is loaded when the address names

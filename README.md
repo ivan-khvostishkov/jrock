@@ -488,7 +488,19 @@ as WebAssembly), so nothing runs on a server.
   `java.io.File` JRock itself uses, so a listing there is the listing the app sees. `uploads/` and
   `downloads/` are CheerpJ's own: you can look in them, and neither folder is deleted from here.
   `downloads/` keeps everything JRock ever saved there across reloads, unlike `uploads/`, so its
-  row has an **Empty** button that deletes what is inside it and leaves the folder.
+  row has an **Empty** button — amber, not the red of **Delete**, because it clears CheerpJ's
+  drop box rather than anything JRock reads — that deletes what is inside it and leaves the folder.
+- **Export dump and Import dump... move the whole store to another browser.** JRock's own
+  backups are of the log; this is everything the browser keeps for the page — `/files` with the
+  key, the settings, every project folder and `downloads/` — in one `.jrockweb` file, as it is.
+  The dump is raw: every IndexedDB database of the page's origin, each object store with its key
+  path and indexes, every record with its key, and `localStorage`, with the binary parts (file
+  contents) stored as bytes after a JSON header rather than as base64. It knows nothing of how
+  CheerpJ lays out files, so the same page reads its own records back. **Import dump...** shows
+  what the file holds and asks, then replaces each database in the dump — store by store, in one
+  transaction each — and reloads the page, since CheerpJ's picture of `/files` in memory is from
+  before the import. Databases the dump does not mention are left alone. Listing the databases
+  needs `indexedDB.databases()`, which current Chrome, Edge, Safari and Firefox have.
   The button is **only there before JRock starts** — deleting the log, the prompt or the key out
   from under a running session would be a crash report rather than a cleanup.
 - **Right-click is a long tap.** On touch devices, press and hold to open the context menus.
@@ -529,7 +541,8 @@ storage inside the browser. No key is set yet, so the model list is skipped and 
 *The page's `/files` browser, open on `/files/__JRock`: the log, the prompt, the settings and an
 as-yet-empty `bedrock-key.txt`, each with its own **Delete**, and one button for every editor
 leftover ending in `~`. `uploads/` and `downloads/` are CheerpJ's own and stay, with **Empty** on
-`downloads/` to clear it out. This is
+`downloads/` to clear it out, and **Export dump** / **Import dump...** to carry the whole store
+to another browser. This is
 how a browser session is read and cleared, there being no file manager on that side of the tab.*
 
 ## Mobile support for iOS and Android
