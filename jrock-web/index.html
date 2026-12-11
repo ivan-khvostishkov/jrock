@@ -327,6 +327,21 @@
     window.JRockWebDump = (function () {
       "use strict";
       var MAGIC = "JRockWebDump 1";
+      // Where Import parks a dump across the reload that applies it (see applyPending).
+      // The page's own database, never part of a dump.
+      var PENDING = "jrock-web-dump-pending";
+
+      // The CheerpJ this page runs, from the loader's address (".../4.3/loader.js"). It
+      // goes into every dump because the records are CheerpJ's own: another version may
+      // lay them out differently, and Import asks before mixing the two.
+      function cheerpjVersion() {
+        var tags = document.getElementsByTagName("script");
+        for (var i = 0; i < tags.length; i++) {
+          var m = /leaningtech\.com\/([^\/]+)\/loader\.js/.exec(tags[i].src || "");
+          if (m) return m[1];
+        }
+        return "unknown";
+      }
       var TYPED = ["Int8Array", "Uint8Array", "Uint8ClampedArray", "Int16Array",
                    "Uint16Array", "Int32Array", "Uint32Array", "Float32Array",
                    "Float64Array", "BigInt64Array", "BigUint64Array", "DataView"];
@@ -419,7 +434,8 @@
           throw new Error("this browser cannot list its IndexedDB databases"
               + " (indexedDB.databases); use a current Chrome, Edge, Safari or Firefox");
         }
-        return (await indexedDB.databases()).map(function (d) { return d.name; });
+        return (await indexedDB.databases()).map(function (d) { return d.name; })
+            .filter(function (n) { return n !== PENDING; });
       }
 
       function open(name, version, upgrade) {
@@ -430,7 +446,7 @@
           r.onerror = function () { reject(r.error); };
           r.onblocked = function () {
             reject(new Error("the database " + name + " is held open elsewhere: close the"
-                + " page's other tabs, reload this one and import before anything else"));
+                + " page's other tabs and import again"));
           };
         });
       }
@@ -474,6 +490,7 @@
       async function exportBlob(progress) {
         var parts = [];
         var head = { format: MAGIC, created: new Date().toISOString(),
+                     cheerpj: cheerpjVersion(),
                      origin: location.origin, page: location.pathname,
                      userAgent: navigator.userAgent, databases: [], localStorage: {} };
         var names = await databaseNames();
@@ -521,7 +538,8 @@
         head.databases.forEach(function (d) {
           d.stores.forEach(function (s) { records += s.records.length; });
         });
-        return { created: head.created, origin: head.origin, databases: head.databases.length,
+        return { created: head.created, origin: head.origin, cheerpj: head.cheerpj || "unknown",
+                 databases: head.databases.length,
                  records: records, bytes: buffer.byteLength };
       }
 
@@ -588,7 +606,55 @@
         return describe(buffer);
       }
 
+      // IMPORT HAPPENS ON A FRESH PAGE, BEFORE CHEERPJ IS LOADED. The Files panel lists
+      // /files through CheerpJ, and a loaded CheerpJ holds its database open and keeps
+      // its own picture of the files in memory: writing under it could be blocked (a
+      // database whose layout must change cannot be upgraded while open) or undone. So
+      // Import only parks the file in a database of the page's own and reloads, and the
+      // reloaded page applies it here, first thing - runtimeReady waits for this before
+      // it starts CheerpJ. Everything is browser IndexedDB, nothing goes through Java.
+      async function stash(buffer) {
+        var db = await open(PENDING, 1, function (up) { up.createObjectStore("dump"); });
+        try {
+          var tx = db.transaction("dump", "readwrite");
+          tx.objectStore("dump").put(buffer, "dump");
+          await new Promise(function (resolve, reject) {
+            tx.oncomplete = resolve;
+            tx.onerror = tx.onabort = function () { reject(tx.error); };
+          });
+        } finally {
+          db.close();
+        }
+      }
+
+      async function applyPending() {
+        if (!indexedDB.databases) return null;
+        var names = (await indexedDB.databases()).map(function (d) { return d.name; });
+        if (names.indexOf(PENDING) < 0) return null;
+        var buffer = null;
+        var db = await open(PENDING, 1, function (up) { up.createObjectStore("dump"); });
+        try {
+          buffer = await req(db.transaction("dump").objectStore("dump").get("dump"));
+        } finally {
+          db.close();
+        }
+        try {
+          if (!buffer) return null;
+          var what = await importBuffer(buffer);
+          return "Imported the dump of " + what.created + " (" + what.records
+              + " records, CheerpJ " + what.cheerpj + ") into this browser.";
+        } catch (e) {
+          return "Could not import the dump: " + e;
+        } finally {
+          // Once, whatever happened: a dump that fails is not retried on every load.
+          await req(indexedDB.deleteDatabase(PENDING)).catch(function () {});
+        }
+      }
+
+      var ready = applyPending().catch(function (e) { return "Could not import the dump: " + e; });
+
       return { exportBlob: exportBlob, importBuffer: importBuffer, describe: describe,
+               stash: stash, ready: ready, cheerpjVersion: cheerpjVersion,
                MAGIC: MAGIC };
     })();
   </script>
@@ -863,6 +929,9 @@
         bottom.textContent += (bottom.textContent ? "\n" : "") + msg;
         bottom.scrollTop = bottom.scrollHeight;
       }
+
+      // What an import parked before the last reload came to (see JRockWebDump).
+      window.JRockWebDump.ready.then(function (message) { if (message) log(message); });
 
       function hex(buf) {
         var b = new Uint8Array(buf), s = "";
@@ -1768,10 +1837,13 @@
           log("Initialising CheerpJ (Java 11) with the browser HTTP bridge ...");
           // No javaProperties: there is nothing for the page to pass in. JRock reads
           // its own settings from /files/__JRock/, which this browser keeps.
-          runtimePromise = cheerpjInit({
-            version: 11,
-            status: "splash",
-            natives: NATIVES
+          // A dump imported just before this load is applied first (see JRockWebDump).
+          runtimePromise = window.JRockWebDump.ready.then(function () {
+            return cheerpjInit({
+              version: 11,
+              status: "splash",
+              natives: NATIVES
+            });
           });
         }
         return runtimePromise;
@@ -2208,19 +2280,29 @@
         try {
           var buffer = await file.arrayBuffer();
           var what = window.JRockWebDump.describe(buffer);
+          var here = window.JRockWebDump.cheerpjVersion();
+          // The records are CheerpJ's own, so a dump from another CheerpJ may be laid out
+          // differently: said plainly, and the choice left to whoever is importing.
+          var versions = what.cheerpj === here ? ""
+              : "\n\nCAUTION: the dump was made with CheerpJ " + what.cheerpj + " and this"
+                + " page runs CheerpJ " + here + ". Its files may be stored differently, and"
+                + " JRock may not find them, or find them damaged. Import anyway only if"
+                + " you have the dump to fall back on.";
           if (!window.confirm("Import " + file.name + " (" + human(what.bytes) + ", "
                   + what.records + " records, exported " + what.created + " from "
-                  + what.origin + ")?\n\nEverything this browser stores for the page is"
-                  + " replaced by what is in the dump - /files, the key, the settings and"
-                  + " every log - and the page reloads.")) {
+                  + what.origin + " with CheerpJ " + what.cheerpj + ")?\n\nEverything this"
+                  + " browser stores for the page is replaced by what is in the dump -"
+                  + " /files, the key, the settings and every log. The page reloads and"
+                  + " applies it before CheerpJ starts." + versions)) {
             filesSay("Nothing imported.");
             return;
           }
-          filesSay("Importing " + file.name + " ...");
-          await window.JRockWebDump.importBuffer(buffer, filesSay);
-          filesSay("Imported; reloading ...");
-          // CheerpJ has its own picture of /files in memory, from before the import:
-          // only a fresh page reads the imported one.
+          filesSay("Saving " + file.name + " for the reload ...");
+          await window.JRockWebDump.stash(buffer);
+          filesSay("Reloading to import ...");
+          // Applied by the fresh page before CheerpJ opens its store (see applyPending):
+          // the CheerpJ the Files panel loaded holds that store open, and its picture of
+          // /files in memory is from before the import.
           location.reload();
         } catch (e) {
           filesSay("Could not import: " + e);
