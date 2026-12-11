@@ -514,6 +514,36 @@ public final class JRockDocInventory {
         }
         System.out.println("Renamed to " + named(renamed));
 
+        // ---- What the files were called: <name>-info.txt -------------------
+        // The one thing a rename throws away is the name it replaced - and that is the
+        // name the scanner, the sender or the old folder knew the document by, the one a
+        // reference in an email or a ledger still uses. So it is written down beside the
+        // document, with when and what, one VAR_CAPS value line each, for a person to read
+        // and a script to grep (see infoLines).
+        //
+        // Named with the "-info" suffix, so it belongs to the set: the next rename of
+        // this document takes it along like a translation, and then this block is
+        // appended to it rather than starting a second file - the whole history of the
+        // document's names in one place, oldest first.
+        Path info = renamed.get(0).resolveSibling(name + INFO_SUFFIX + ".txt");
+        String infoNote;
+        try {
+            String block = infoLines(filedAs, name, base, files, renamed);
+            retrying("write", info, () -> {
+                boolean more = Files.exists(info);
+                Files.write(info, ((more ? "\n" : "") + block).getBytes(StandardCharsets.UTF_8),
+                        java.nio.file.StandardOpenOption.CREATE,
+                        java.nio.file.StandardOpenOption.APPEND);
+                return info;
+            });
+            infoNote = "names kept in " + info.getFileName();
+            System.out.println("Wrote " + info);
+        } catch (IOException ex) {
+            // The rename stands: a missing note about it is no reason to undo it.
+            infoNote = "could not write " + info.getFileName() + " (" + reasonOf(ex) + ")";
+            System.out.println(infoNote);
+        }
+
         // ---- The two passes the document was merged from -------------------
         // Deleted last, and only once everything before it has gone right.
         //
@@ -584,8 +614,9 @@ public final class JRockDocInventory {
         // week later when the folder looks nothing like the answer.
         String suggestionPart = name.equals(base) ? ""
                 : "; the suggested name was " + base;
-        return new Result("renamed to " + named(renamed) + suggestionPart + scansPart,
-                "Renamed to\n\n" + listed(renamed) + "\nin " + dir + "." + scansLine);
+        return new Result("renamed to " + named(renamed) + suggestionPart + "; " + infoNote
+                + scansPart, "Renamed to\n\n" + listed(renamed) + "\nin " + dir + ".\n"
+                + capitalised(infoNote) + "." + scansLine);
     }
 
     // ---- The command line --------------------------------------------------
@@ -1339,6 +1370,58 @@ public final class JRockDocInventory {
             target = dir.resolve(stem + "-" + n + ext);
         }
         return target;
+    }
+
+    // The suffix of the file that says what a document was called before it was renamed:
+    // "<name>-info.txt", beside it. The paper docs agent knows it by this and by its
+    // first line, and does not list it as a document of its own.
+    static final String INFO_SUFFIX = "-info";
+
+    // One rename, as the lines <name>-info.txt holds - VAR_CAPS, a space, the value:
+    //
+    //   ORIGINAL_NAME  Scan0167                 the name the document had, no extension
+    //   NEW_NAME       2026-06-14-DHL-...       the name it has now
+    //   SUGGESTED_NAME ...                      the model's, only when it was typed over
+    //   RENAMED_ON     2026-12-11T14:03:22+01:00
+    //   EXTENSIONS     pdf txt docx             of the files renamed, each once
+    //   RENAMED_FILE   Scan0167.pdf -> 2026-06-14-DHL-....pdf   one line per file
+    //
+    // ORIGINAL_NAME first: it is the line this file is for, and what tells the paper
+    // docs agent it is one of these and not a document that happens to end in -info.
+    static String infoLines(String original, String name, String suggested,
+                            java.util.List<Path> before, java.util.List<Path> after) {
+        StringBuilder out = new StringBuilder();
+        out.append("ORIGINAL_NAME ").append(original).append('\n');
+        out.append("NEW_NAME ").append(name).append('\n');
+        if (!suggested.equals(name)) out.append("SUGGESTED_NAME ").append(suggested).append('\n');
+        out.append("RENAMED_ON ").append(java.time.OffsetDateTime.now()
+                .truncatedTo(java.time.temporal.ChronoUnit.SECONDS)).append('\n');
+        java.util.Set<String> extensions = new java.util.LinkedHashSet<>();
+        for (Path file : before) {
+            String n = file.getFileName().toString();
+            int dot = n.lastIndexOf('.');
+            if (dot > 0 && !isInfoFile(file)) {
+                extensions.add(n.substring(dot + 1).toLowerCase(java.util.Locale.ROOT));
+            }
+        }
+        out.append("EXTENSIONS ").append(String.join(" ", extensions)).append('\n');
+        for (int i = 0; i < before.size() && i < after.size(); i++) {
+            out.append("RENAMED_FILE ").append(before.get(i).getFileName()).append(" -> ")
+                    .append(after.get(i).getFileName()).append('\n');
+        }
+        return out.toString();
+    }
+
+    // Whether a file is one of these: named "...-info.txt", starting "ORIGINAL_NAME ".
+    static boolean isInfoFile(Path file) {
+        String n = file.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
+        if (!n.endsWith(INFO_SUFFIX + ".txt")) return false;
+        try (java.io.BufferedReader in = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+            String first = in.readLine();
+            return first != null && first.startsWith("ORIGINAL_NAME ");
+        } catch (IOException | RuntimeException ex) {
+            return false;
+        }
     }
 
     // Renames a file to base, keeping its extension AND its suffix, and returns where it

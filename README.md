@@ -2459,6 +2459,24 @@ the one before it wrote beside the document, under the document's own name:
 3. **A name.** The text goes in with `jrock-prompt-doc-inventory.txt`, and you are offered to
    rename the files to the name that comes back — **in a field with that name already in it**,
    so Enter files them under it and one word of typing files them under something better.
+   **Beside them goes `<new name>-info.txt`**, saying what they were called before — the name
+   the scanner or the sender knew the document by — one `VAR_CAPS value` line each:
+
+   ```
+   ORIGINAL_NAME Scan0167
+   NEW_NAME 2026-06-14-DHL-Parcel
+   SUGGESTED_NAME 2026-06-14-DHL-Letter
+   RENAMED_ON 2026-12-11T14:03:22+01:00
+   EXTENSIONS pdf txt docx
+   RENAMED_FILE Scan0167.pdf -> 2026-06-14-DHL-Parcel.pdf
+   RENAMED_FILE Scan0167.txt -> 2026-06-14-DHL-Parcel.txt
+   RENAMED_FILE Scan0167-en.docx -> 2026-06-14-DHL-Parcel-en.docx
+   ```
+
+   `SUGGESTED_NAME` is there only when you typed over the model's name. The file is one of the
+   set, by its `-info` suffix: renaming the document again takes it along and **appends** the
+   new rename to it, so it holds every name the document has had, oldest first. The
+   [paper docs agent](#a-seventh-agent-paper-docs-in-and-out-jrockpaperdocsjava) leaves it out of what arrived.
 
 Then a "Finished" dialog, and the window is yours.
 

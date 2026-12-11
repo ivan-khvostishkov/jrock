@@ -397,9 +397,24 @@ public final class JRockPaperDocs {
         return scans;
     }
 
+    // Whether a file's first line starts with prefix; false for one that will not read.
+    private static boolean startsWith(Path file, String prefix) {
+        try (java.io.BufferedReader in = Files.newBufferedReader(file,
+                java.nio.charset.StandardCharsets.UTF_8)) {
+            String first = in.readLine();
+            return first != null && first.startsWith(prefix);
+        } catch (IOException | RuntimeException ex) {
+            return false;
+        }
+    }
+
     private static boolean isDocument(Path file) {
         String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
         if (name.startsWith(".") || name.startsWith("~$")) return false;
+        // The doc inventory's own note of what a document was called before it was
+        // renamed (<name>-info.txt, its first line ORIGINAL_NAME ...): part of that
+        // document, not a document that arrived.
+        if (name.endsWith("-info.txt") && startsWith(file, "ORIGINAL_NAME ")) return false;
         for (String not : NOT_DOCUMENTS) {
             if (name.equals(not)) return false;
         }
