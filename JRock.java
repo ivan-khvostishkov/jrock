@@ -221,9 +221,10 @@ public class JRock {
     private static final int WINDOW_MIN_H = WINDOW_MIN_CELLS_H * CELL_H;
 
     // The size it OPENS at, which is not the same question: room for a conversation.
-    // On the same grid - 33 x 30 cells = 1056 x 810, which is where 1050 x 800 lands when
-    // it is put on it.
-    private static final int WINDOW_CELLS_W = 33;
+    // On the same grid - 30 x 30 cells = 960 x 810. 960 is half of a 1920 screen, so two
+    // JRock windows open side by side without either being cut, the way Win+Left and
+    // Win+Right put them.
+    private static final int WINDOW_CELLS_W = 30;
     private static final int WINDOW_CELLS_H = 30;
     private static final int WINDOW_W = WINDOW_CELLS_W * CELL_W;
     private static final int WINDOW_H = WINDOW_CELLS_H * CELL_H;
@@ -4076,6 +4077,7 @@ public class JRock {
             System.exit(3);
             return;
         }
+        installLook();
         JFrame frame = new JFrame();
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         applyWindowIdentity(frame);
@@ -9574,13 +9576,417 @@ public class JRock {
         return label;
     }
 
+    // ---- The look: flat Metal, one monospaced face ---------------------------------
+    //
+    // WHY METAL. It is the one look Swing ships on every platform that can be re-themed
+    // all the way down - the system looks (Windows, GTK, Aqua) draw with the platform's
+    // own painter and ignore most of what is put in UIManager. So JRock looks the same on
+    // Windows, Linux and a Mac, and the same as its screenshots.
+    //
+    // WHY FLAT AND MONOSPACED. JRock is keyboard-first and dense, a form in the style of a
+    // terminal or a mainframe screen: one monospaced face at 11 for everything (a size
+    // smaller than Swing's 12, because a monospaced face is about a sixth wider and the
+    // columns of figures matter more than the extra pixel), bold only for what is clicked
+    // or heads something - buttons, menus, titles, table headers, titled borders - and
+    // 1px lines where Metal draws gradients, bevels and bumps.
+    //
+    // The title bars are the operating system's, never Swing's (the frames are not
+    // "look and feel decorated"): Windows only snaps a native window with Win+Left and
+    // Win+Right, and two JRock windows side by side on a 1920 screen is a way to work.
+    static final String[] MONO_FACES = { "Consolas", "DejaVu Sans Mono", "Liberation Mono",
+            "Menlo", "Monaco", "Lucida Console", "Courier New" };
+    static final int FONT_SIZE = 11;
+    static final int SUB_FONT_SIZE = 10;
+    // The lines: a dark one round what can be pressed, a lighter rule round what holds
+    // text or scrolls.
+    static final java.awt.Color LINE_DARK = new java.awt.Color(0x3C, 0x3C, 0x3C);
+    static final java.awt.Color LINE_RULE = new java.awt.Color(0x8C, 0x8C, 0x8C);
+    static final java.awt.Color BRAND_DARK = new java.awt.Color(0x0A, 0x5F, 0x60);
+    static final java.awt.Color BRAND_PALE = new java.awt.Color(0xCF, 0xE8, 0xE8);
+    static final java.awt.Color CONTROL_BG = new java.awt.Color(0xEE, 0xEE, 0xEE);
+    static final java.awt.Color THUMB = new java.awt.Color(0xB4, 0xB4, 0xB4);
+    static final java.awt.Color THUMB_HOT = new java.awt.Color(0x8C, 0x8C, 0x8C);
+
+    private static String monoFamily;
+
+    /** The first of MONO_FACES installed here, else Java's own Monospaced. */
+    static String monoFamily() {
+        if (monoFamily != null) return monoFamily;
+        String found = java.awt.Font.MONOSPACED;
+        try {
+            java.util.Set<String> have = new java.util.HashSet<>(java.util.Arrays.asList(
+                    java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
+                            .getAvailableFontFamilyNames()));
+            for (String face : MONO_FACES) {
+                if (have.contains(face)) { found = face; break; }
+            }
+        } catch (Throwable ignored) {
+            // No fonts to list (a headless start): the logical one.
+        }
+        return monoFamily = found;
+    }
+
+    static javax.swing.plaf.FontUIResource monoFont(int style, int size) {
+        return new javax.swing.plaf.FontUIResource(monoFamily(), style, size);
+    }
+
+    /** Metal with these colours and fonts, and nothing in it that is not flat. */
+    static final class FlatTheme extends javax.swing.plaf.metal.DefaultMetalTheme {
+        private final javax.swing.plaf.FontUIResource plain = monoFont(java.awt.Font.PLAIN, FONT_SIZE);
+        private final javax.swing.plaf.FontUIResource bold = monoFont(java.awt.Font.BOLD, FONT_SIZE);
+        private final javax.swing.plaf.FontUIResource sub = monoFont(java.awt.Font.PLAIN, SUB_FONT_SIZE);
+        private static javax.swing.plaf.ColorUIResource c(java.awt.Color c) {
+            return new javax.swing.plaf.ColorUIResource(c);
+        }
+        @Override public String getName() { return "JRock"; }
+        @Override protected javax.swing.plaf.ColorUIResource getPrimary1() { return c(BRAND_DARK); }
+        @Override protected javax.swing.plaf.ColorUIResource getPrimary2() { return c(BRAND); }
+        @Override protected javax.swing.plaf.ColorUIResource getPrimary3() { return c(BRAND_PALE); }
+        @Override protected javax.swing.plaf.ColorUIResource getSecondary1() { return c(LINE_RULE); }
+        @Override protected javax.swing.plaf.ColorUIResource getSecondary2() { return c(new java.awt.Color(0xC8, 0xC8, 0xC8)); }
+        @Override protected javax.swing.plaf.ColorUIResource getSecondary3() { return c(CONTROL_BG); }
+        @Override public javax.swing.plaf.ColorUIResource getMenuSelectedForeground() { return c(java.awt.Color.WHITE); }
+        @Override public javax.swing.plaf.FontUIResource getControlTextFont() { return bold; }
+        @Override public javax.swing.plaf.FontUIResource getMenuTextFont() { return bold; }
+        @Override public javax.swing.plaf.FontUIResource getWindowTitleFont() { return bold; }
+        @Override public javax.swing.plaf.FontUIResource getSystemTextFont() { return plain; }
+        @Override public javax.swing.plaf.FontUIResource getUserTextFont() { return plain; }
+        @Override public javax.swing.plaf.FontUIResource getSubTextFont() { return sub; }
+
+        @Override public void addCustomEntriesToTable(javax.swing.UIDefaults t) {
+            super.addCustomEntriesToTable(t);
+            javax.swing.plaf.FontUIResource plainF = plain, boldF = bold;
+            // Flat: no gradient anywhere Metal would paint one.
+            for (String g : new String[] { "Button", "ToggleButton", "ScrollBar", "Slider",
+                    "CheckBox", "RadioButton", "CheckBoxMenuItem", "RadioButtonMenuItem",
+                    "MenuBar", "Menu", "MenuItem", "InternalFrame.activeTitle",
+                    "InternalFrame.inactiveTitle" }) {
+                t.put(g.contains(".") ? g + "Gradient" : g + ".gradient", null);
+            }
+            javax.swing.border.Border dark = javax.swing.BorderFactory.createLineBorder(LINE_DARK);
+            javax.swing.border.Border rule = javax.swing.BorderFactory.createLineBorder(LINE_RULE);
+            javax.swing.border.Border button = new javax.swing.plaf.BorderUIResource(
+                    javax.swing.BorderFactory.createCompoundBorder(dark,
+                            javax.swing.BorderFactory.createEmptyBorder(3, 10, 3, 10)));
+            javax.swing.border.Border field = new javax.swing.plaf.BorderUIResource(
+                    javax.swing.BorderFactory.createCompoundBorder(rule,
+                            javax.swing.BorderFactory.createEmptyBorder(1, 3, 1, 3)));
+            javax.swing.border.Border ruleUi = new javax.swing.plaf.BorderUIResource(rule);
+            t.put("Button.border", button);
+            t.put("ToggleButton.border", button);
+            t.put("Button.margin", new javax.swing.plaf.InsetsUIResource(0, 0, 0, 0));
+            t.put("ToggleButton.margin", new javax.swing.plaf.InsetsUIResource(0, 0, 0, 0));
+            t.put("Button.rollover", Boolean.FALSE);
+            t.put("TextField.border", field);
+            t.put("PasswordField.border", field);
+            t.put("FormattedTextField.border", field);
+            t.put("Spinner.border", ruleUi);
+            t.put("Spinner.arrowButtonBorder", new javax.swing.plaf.BorderUIResource(
+                    javax.swing.BorderFactory.createEmptyBorder()));
+            t.put("ScrollPane.border", ruleUi);
+            t.put("ComboBox.border", ruleUi);
+            t.put("ComboBoxUI", FlatComboBoxUI.class.getName());
+            // Basic's divider is a plain strip; Metal's is covered in bumps.
+            t.put("SplitPaneUI", "javax.swing.plaf.basic.BasicSplitPaneUI");
+            t.put("SplitPane.border", new javax.swing.plaf.BorderUIResource(
+                    javax.swing.BorderFactory.createEmptyBorder()));
+            t.put("SplitPaneDivider.border", new javax.swing.plaf.BorderUIResource(
+                    javax.swing.BorderFactory.createEmptyBorder()));
+            t.put("PopupMenu.border", new javax.swing.plaf.BorderUIResource(dark));
+            t.put("MenuBar.border", new javax.swing.plaf.BorderUIResource(
+                    javax.swing.BorderFactory.createMatteBorder(0, 0, 1, 0, LINE_RULE)));
+            t.put("MenuItem.border", new javax.swing.plaf.BorderUIResource(
+                    javax.swing.BorderFactory.createEmptyBorder(2, 2, 2, 2)));
+            t.put("Menu.border", new javax.swing.plaf.BorderUIResource(
+                    javax.swing.BorderFactory.createEmptyBorder(2, 2, 2, 2)));
+            t.put("ToolTip.border", new javax.swing.plaf.BorderUIResource(
+                    javax.swing.BorderFactory.createCompoundBorder(dark,
+                            javax.swing.BorderFactory.createEmptyBorder(1, 3, 1, 3))));
+            t.put("ToolTip.background", new javax.swing.plaf.ColorUIResource(0xFF, 0xFF, 0xF0));
+            t.put("ToolTip.foreground", new javax.swing.plaf.ColorUIResource(java.awt.Color.BLACK));
+            t.put("ToolTip.font", plainF);
+            t.put("TitledBorder.border", ruleUi);
+            t.put("TitledBorder.font", boldF);
+            t.put("TitledBorder.titleColor", new javax.swing.plaf.ColorUIResource(java.awt.Color.BLACK));
+            t.put("Label.font", plainF);
+            t.put("Label.foreground", new javax.swing.plaf.ColorUIResource(java.awt.Color.BLACK));
+            t.put("CheckBox.font", plainF);
+            t.put("RadioButton.font", plainF);
+            t.put("CheckBox.icon", new FlatToggleIcon(false));
+            t.put("RadioButton.icon", new FlatToggleIcon(true));
+            t.put("CheckBoxMenuItem.checkIcon", new FlatToggleIcon(false));
+            t.put("RadioButtonMenuItem.checkIcon", new FlatToggleIcon(true));
+            t.put("List.font", plainF);
+            t.put("Table.font", plainF);
+            t.put("Tree.font", plainF);
+            t.put("TabbedPane.font", boldF);
+            t.put("TabbedPane.contentBorderInsets", new javax.swing.plaf.InsetsUIResource(1, 1, 1, 1));
+            t.put("TabbedPane.tabAreaBackground", new javax.swing.plaf.ColorUIResource(CONTROL_BG));
+            t.put("TabbedPane.selected", new javax.swing.plaf.ColorUIResource(java.awt.Color.WHITE));
+            t.put("Table.showGrid", Boolean.TRUE);
+            t.put("Table.gridColor", new javax.swing.plaf.ColorUIResource(LINE_RULE));
+            t.put("TableHeader.font", boldF);
+            t.put("TableHeader.background", new javax.swing.plaf.ColorUIResource(BRAND_DARK));
+            t.put("TableHeader.foreground", new javax.swing.plaf.ColorUIResource(java.awt.Color.WHITE));
+            t.put("TableHeader.cellBorder", new javax.swing.plaf.BorderUIResource(
+                    javax.swing.BorderFactory.createCompoundBorder(
+                            javax.swing.BorderFactory.createMatteBorder(0, 0, 1, 1, LINE_RULE),
+                            javax.swing.BorderFactory.createEmptyBorder(2, 4, 2, 4))));
+            t.put("ScrollBar.width", 14);
+            t.put("ScrollBarUI", FlatScrollBarUI.class.getName());
+            t.put("OptionPane.buttonFont", boldF);
+            t.put("OptionPane.messageFont", plainF);
+        }
+    }
+
+    /**
+     * Installs the look. Once, before the first window: Metal with FlatTheme. Nothing
+     * that goes wrong here stops JRock - it starts in Swing's own look instead.
+     */
+    static void installLook() {
+        try {
+            javax.swing.plaf.metal.MetalLookAndFeel.setCurrentTheme(new FlatTheme());
+            javax.swing.UIManager.setLookAndFeel(new javax.swing.plaf.metal.MetalLookAndFeel());
+            javax.swing.UIManager.put("ClassLoader", JRock.class.getClassLoader());
+            // The title bars stay the operating system's (see above).
+            JFrame.setDefaultLookAndFeelDecorated(false);
+            javax.swing.JDialog.setDefaultLookAndFeelDecorated(false);
+        } catch (Exception e) {
+            System.err.println("JRock: look not installed: " + e);
+        }
+        installDialogFit();
+    }
+
+    // DIALOGS NEVER OPEN LARGER THAN, OR OUTSIDE, THEIR PARENT. With two JRock windows
+    // side by side, a dialog that opened across the middle of the screen would cover the
+    // other one, and nobody could tell which of the two it belonged to. So every dialog
+    // that opens over a JRock window is cut to that window's size and moved inside it -
+    // and the row of buttons a JOptionPane puts at the bottom wraps onto another line
+    // instead of being cut off, since a dialog this narrow may not have room for all of
+    // them on one.
+    private static boolean dialogFitInstalled;
+
+    static void installDialogFit() {
+        if (dialogFitInstalled) return;
+        dialogFitInstalled = true;
+        java.awt.Toolkit.getDefaultToolkit().addAWTEventListener(e -> {
+            if (!(e.getSource() instanceof java.awt.Dialog)) return;
+            int id = e.getID();
+            if (id != java.awt.event.WindowEvent.WINDOW_OPENED
+                    && id != java.awt.event.ComponentEvent.COMPONENT_SHOWN) return;
+            fitInsideParent((java.awt.Dialog) e.getSource());
+        }, java.awt.AWTEvent.WINDOW_EVENT_MASK | java.awt.AWTEvent.COMPONENT_EVENT_MASK);
+    }
+
+    static void fitInsideParent(java.awt.Dialog dialog) {
+        java.awt.Window parent = dialog.getOwner();
+        if (parent == null || !parent.isShowing() || !dialog.isShowing()) return;
+        if (parent.getWidth() < 50 || parent.getHeight() < 50) return;  // a hidden owner
+        wrapButtonRows(dialog);
+        java.awt.Rectangle p = parent.getBounds();
+        java.awt.Rectangle d = dialog.getBounds();
+        int w = Math.min(d.width, p.width);
+        if (w != d.width) {
+            dialog.setSize(w, d.height);
+            dialog.validate();
+            // Narrower, the wrapped rows may want more height than it had.
+            d.height = Math.max(d.height, dialog.getPreferredSize().height);
+        }
+        int h = Math.min(d.height, p.height);
+        int x = Math.max(p.x, Math.min(d.x, p.x + p.width - w));
+        int y = Math.max(p.y, Math.min(d.y, p.y + p.height - h));
+        if (x != d.x || y != d.y || w != d.width || h != d.height) {
+            dialog.setBounds(x, y, w, h);
+            dialog.validate();
+        }
+    }
+
+    // The button row of a JOptionPane - the panel Swing names "OptionPane.buttonArea" -
+    // laid out by WrapLayout instead, right-aligned as before.
+    private static void wrapButtonRows(java.awt.Container c) {
+        for (java.awt.Component child : c.getComponents()) {
+            if (child instanceof javax.swing.JPanel
+                    && "OptionPane.buttonArea".equals(child.getName())
+                    && !(((javax.swing.JPanel) child).getLayout() instanceof WrapLayout)) {
+                ((javax.swing.JPanel) child).setLayout(
+                        new WrapLayout(java.awt.FlowLayout.RIGHT, 6, 2));
+            } else if (child instanceof java.awt.Container) {
+                wrapButtonRows((java.awt.Container) child);
+            }
+        }
+    }
+
+    /**
+     * A FlowLayout that wraps and says so: its preferred size is the height of all the
+     * rows it needs at the width it is given, where FlowLayout's is always one row, so
+     * whatever holds it grows a line instead of cutting the last buttons off.
+     */
+    static final class WrapLayout extends java.awt.FlowLayout {
+        private static final long serialVersionUID = 1L;
+        WrapLayout(int align, int hgap, int vgap) { super(align, hgap, vgap); }
+
+        @Override public java.awt.Dimension preferredLayoutSize(java.awt.Container target) {
+            return size(target, true);
+        }
+        @Override public java.awt.Dimension minimumLayoutSize(java.awt.Container target) {
+            java.awt.Dimension min = size(target, false);
+            min.width -= getHgap() + 1;
+            return min;
+        }
+
+        private java.awt.Dimension size(java.awt.Container target, boolean preferred) {
+            synchronized (target.getTreeLock()) {
+                int targetWidth = target.getSize().width;
+                java.awt.Container sized = target;
+                while (sized.getSize().width == 0 && sized.getParent() != null) {
+                    sized = sized.getParent();
+                }
+                targetWidth = sized.getSize().width;
+                if (targetWidth == 0) targetWidth = Integer.MAX_VALUE;
+                java.awt.Insets in = target.getInsets();
+                int room = targetWidth - (in.left + in.right + getHgap() * 2);
+                java.awt.Dimension all = new java.awt.Dimension(0, 0);
+                int rowW = 0, rowH = 0;
+                for (java.awt.Component m : target.getComponents()) {
+                    if (!m.isVisible()) continue;
+                    java.awt.Dimension d = preferred ? m.getPreferredSize() : m.getMinimumSize();
+                    if (rowW + d.width > room && rowW > 0) {
+                        all.width = Math.max(all.width, rowW);
+                        all.height += rowH + getVgap();
+                        rowW = 0;
+                        rowH = 0;
+                    }
+                    if (rowW > 0) rowW += getHgap();
+                    rowW += d.width;
+                    rowH = Math.max(rowH, d.height);
+                }
+                all.width = Math.max(all.width, rowW);
+                all.height += rowH;
+                all.width += in.left + in.right + getHgap() * 2;
+                all.height += in.top + in.bottom + getVgap() * 2;
+                return all;
+            }
+        }
+    }
+
+    /** A box or a circle, 1px, with a tick or a dot - no bevel. */
+    static final class FlatToggleIcon implements javax.swing.Icon, javax.swing.plaf.UIResource,
+            java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+        private final boolean round;
+        FlatToggleIcon(boolean round) { this.round = round; }
+        @Override public int getIconWidth() { return 13; }
+        @Override public int getIconHeight() { return 13; }
+        @Override public void paintIcon(java.awt.Component c, java.awt.Graphics g, int x, int y) {
+            javax.swing.ButtonModel m = c instanceof javax.swing.AbstractButton
+                    ? ((javax.swing.AbstractButton) c).getModel() : null;
+            boolean on = m != null && m.isSelected();
+            boolean enabled = m == null || m.isEnabled();
+            java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
+            g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING,
+                    round ? java.awt.RenderingHints.VALUE_ANTIALIAS_ON
+                          : java.awt.RenderingHints.VALUE_ANTIALIAS_OFF);
+            boolean menu = c instanceof javax.swing.JMenuItem;
+            if (!menu) {
+                g2.setColor(m != null && m.isPressed() && m.isArmed() ? BRAND_PALE : java.awt.Color.WHITE);
+                if (round) g2.fillOval(x, y, 12, 12); else g2.fillRect(x, y, 12, 12);
+                g2.setColor(enabled ? LINE_DARK : LINE_RULE);
+                if (round) g2.drawOval(x, y, 12, 12); else g2.drawRect(x, y, 12, 12);
+            }
+            if (on) {
+                g2.setColor(menu ? c.getForeground() : enabled ? BRAND_DARK : LINE_RULE);
+                if (round) {
+                    g2.fillOval(x + 3, y + 3, 7, 7);
+                } else {
+                    g2.setStroke(new java.awt.BasicStroke(2f));
+                    g2.drawLine(x + 3, y + 6, x + 5, y + 9);
+                    g2.drawLine(x + 5, y + 9, x + 10, y + 3);
+                }
+            }
+            g2.dispose();
+        }
+    }
+
+    /** A flat button with a small triangle on it, for scroll bars and combo boxes. */
+    static final class FlatArrow extends JButton {
+        private static final long serialVersionUID = 1L;
+        private final int direction;
+        FlatArrow(int direction) {
+            this.direction = direction;
+            setBorder(javax.swing.BorderFactory.createEmptyBorder());
+            setFocusable(false);
+            setRequestFocusEnabled(false);
+            setContentAreaFilled(false);
+            setOpaque(false);
+        }
+        @Override public java.awt.Dimension getPreferredSize() { return new java.awt.Dimension(14, 14); }
+        @Override public java.awt.Dimension getMinimumSize() { return new java.awt.Dimension(5, 5); }
+        @Override public boolean isFocusTraversable() { return false; }
+        @Override protected void paintComponent(java.awt.Graphics g) {
+            java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
+            int w = getWidth(), h = getHeight();
+            g2.setColor(getModel().isPressed() ? THUMB : CONTROL_BG);
+            g2.fillRect(0, 0, w, h);
+            g2.setColor(isEnabled() ? LINE_DARK : LINE_RULE);
+            int cx = w / 2, cy = h / 2, s = 3;
+            int[] xs, ys;
+            switch (direction) {
+                case javax.swing.SwingConstants.NORTH:
+                    xs = new int[] { cx - s, cx + s + 1, cx }; ys = new int[] { cy + 2, cy + 2, cy - 2 }; break;
+                case javax.swing.SwingConstants.WEST:
+                    xs = new int[] { cx + 2, cx + 2, cx - 2 }; ys = new int[] { cy - s, cy + s + 1, cy }; break;
+                case javax.swing.SwingConstants.EAST:
+                    xs = new int[] { cx - 1, cx - 1, cx + 3 }; ys = new int[] { cy - s, cy + s + 1, cy }; break;
+                default:
+                    xs = new int[] { cx - s, cx + s + 1, cx }; ys = new int[] { cy - 1, cy - 1, cy + 3 }; break;
+            }
+            g2.fillPolygon(xs, ys, 3);
+            g2.dispose();
+        }
+    }
+
+    /** A scroll bar 14px wide, with a flat grey thumb on a flat track. */
+    public static final class FlatScrollBarUI extends javax.swing.plaf.basic.BasicScrollBarUI {
+        public static javax.swing.plaf.ComponentUI createUI(javax.swing.JComponent c) {
+            return new FlatScrollBarUI();
+        }
+        @Override protected void configureScrollBarColors() {
+            super.configureScrollBarColors();
+            thumbColor = THUMB;
+            trackColor = CONTROL_BG;
+        }
+        @Override protected JButton createDecreaseButton(int orientation) { return new FlatArrow(orientation); }
+        @Override protected JButton createIncreaseButton(int orientation) { return new FlatArrow(orientation); }
+        @Override protected void paintTrack(java.awt.Graphics g, javax.swing.JComponent c, java.awt.Rectangle r) {
+            g.setColor(CONTROL_BG);
+            g.fillRect(r.x, r.y, r.width, r.height);
+        }
+        @Override protected void paintThumb(java.awt.Graphics g, javax.swing.JComponent c, java.awt.Rectangle r) {
+            if (r.isEmpty() || !scrollbar.isEnabled()) return;
+            g.setColor(isDragging || isThumbRollover() ? THUMB_HOT : THUMB);
+            g.fillRect(r.x + 2, r.y + 2, r.width - 4, r.height - 4);
+        }
+    }
+
+    /** A combo box in a plain 1px rule, its arrow flat. */
+    public static final class FlatComboBoxUI extends javax.swing.plaf.basic.BasicComboBoxUI {
+        public static javax.swing.plaf.ComponentUI createUI(javax.swing.JComponent c) {
+            return new FlatComboBoxUI();
+        }
+        @Override protected JButton createArrowButton() {
+            JButton b = new FlatArrow(javax.swing.SwingConstants.SOUTH);
+            b.setName("ComboBox.arrowButton");
+            return b;
+        }
+    }
+
     // A plain (non-bold) font derived from the default label font, for the prose, the
     // shortcut rows and the titled-border titles, so none of it renders bold.
     private static java.awt.Font plainLabelFont() {
         java.awt.Font base = javax.swing.UIManager.getFont("Label.font");
         return (base != null)
                 ? base.deriveFont(java.awt.Font.PLAIN)
-                : new java.awt.Font("SansSerif", java.awt.Font.PLAIN, 12);
+                : monoFont(java.awt.Font.PLAIN, FONT_SIZE);
     }
 
     // A read-only text area that wraps at about the given width in pixels.
@@ -21098,8 +21504,7 @@ public class JRock {
         table.setRowSelectionAllowed(true);
         table.setColumnSelectionAllowed(false);
         table.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
-        table.setShowVerticalLines(false);
-        table.setIntercellSpacing(new java.awt.Dimension(0, 1));
+        table.setShowGrid(true);
         // The numbers belong under each other, which is the whole reason this is a table
         // and not a line of text per screen - and the window's own screen is in bold,
         // because a selected row in a table nobody has clicked in is drawn in whatever

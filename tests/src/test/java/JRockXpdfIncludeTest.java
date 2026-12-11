@@ -79,7 +79,7 @@ class JRockXpdfIncludeTest extends JRockGuiFixture {
                 .doesNotExist();
         assertThat(logPane().text())
                 .contains("-nofonts")
-                .contains("Include directory _'" + dir + "'_");
+                .contains("Include directory _'__JRock/includes/two-page-a4.pdf.html'_");
         // index.html and one page<N>.html per page, at the least.
         assertThat(countOccurrences(promptArea().text(), "@txt "))
                 .describedAs("@txt tokens in the prompt").isGreaterThanOrEqualTo(3);

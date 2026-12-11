@@ -100,6 +100,7 @@ By Ivan Khvostishkov, with assistance of Kiro, Claude and JetBrains IntelliJ IDE
   - [The cheat sheet: `JRock.Automation`](#the-cheat-sheet-jrockautomation)
 - **§28** [Configure dialog (top-left button)](#configure-dialog-top-left-button)
   - [Help (the button on the first line)](#help-the-button-on-the-first-line)
+  - [The look: flat, monospaced, keyboard-first](#the-look-flat-monospaced-keyboard-first)
   - [The window: its size, place, title and icon](#the-window-its-size-place-title-and-icon)
 - **§29** [Getting the answer out: printing, RTF and DOCX](#getting-the-answer-out-printing-rtf-and-docx)
   - [Printing / PDF (Ctrl+P)](#printing--pdf-ctrlp)
@@ -4947,6 +4948,29 @@ Configure to change the model sees the rows and not three screens of prose aroun
 prose is one button away when it is wanted. The window is sized against the screen, like the
 [Fetch URL](#fetching-a-url) §13 dialog, so on a phone it is a short window that scrolls rather than a tall one with its button
 off the bottom.
+
+### The look: flat, monospaced, keyboard-first
+
+JRock draws itself the same on Windows, Linux and a Mac: Swing's **Metal** look with a theme of
+its own — the one cross-platform Swing look that can be re-themed all the way down — in the
+brand teal, dense and keyboard-first, in the style of a terminal or a mainframe form.
+
+- **One monospaced face for everything**, the first of these that is installed: Consolas,
+  DejaVu Sans Mono, Liberation Mono, Menlo, Monaco, Lucida Console, Courier New, and Java's own
+  Monospaced when none is. Size **11** (a monospaced face is about a sixth wider, and columns of
+  figures matter more than the extra pixel), 10 for small sub-text. **Bold** for buttons, menus,
+  window titles, table headers and titled borders; **plain** for labels, fields, tables, lists
+  and tooltips.
+- **Flat**: none of Metal's gradients, bevels or bumps. 1px lines everywhere — a dark outline
+  round a button (padding 3/10), a ruled line round a text field (padding 1/3), a plain rule
+  round scroll panes and combo boxes, a dark one round tooltips. Scroll bars are 14px with a
+  flat thumb. Tables always show their grid, under a bold header, light on a dark teal panel.
+- **The title bars are the operating system's**, not Swing's, so **Win+Left / Win+Right** snap
+  a JRock window to half the screen, and it moves and resizes like any other window.
+- **960 wide is enough.** The window opens 960 px wide — half of a 1920 screen, so two JRock
+  windows sit side by side — and every window works at that width. A dialog never opens larger
+  than its window or outside it, and a row of dialog buttons wraps onto a second line rather
+  than being cut off.
 
 ### The window: its size, place, title and icon
 
