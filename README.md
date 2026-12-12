@@ -1898,7 +1898,7 @@ Both spellings of a reference count: the `@img`/`@txt`/`@audio` token, and the
 `![...](<name>)` a [Markdown reference](#multimodal-includes-ctrli) leaves — the include line
 ends `with Markdown reference` when it was given one, and `with Markdown reference to _'<name>'_`
 when the name the reference uses is not the file's own (a folder's file, a fetched address), and
-that is how a name is read back to the include it stands for (a log from before 6.0.0, with the
+that is how a name is read back to the include it stands for (a log from 5.3.0 or earlier, with the
 reference written out on a `With a Markdown reference above it:` line, is read too) — an answer carrying one needs
 the file to export as a DOCX with the picture in it. The current prompt is read last, being the
 newest thing there is, and after a restart its recovered tokens are usually the whole reason for

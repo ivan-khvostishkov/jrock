@@ -115,7 +115,7 @@ import java.util.List;
 public class JRock {
 
     // Application version.
-    private static final String VERSION = "6.0.0";
+    private static final String VERSION = "6.0.1";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -14635,7 +14635,7 @@ public class JRock {
         return new Included(token, (refLine == null ? "" : refLine + "\n") + token);
     }
 
-    // How the reference line was introduced in the log up to 6.0.0, which wrote the
+    // How the reference line was introduced in the log up to 5.3.0, which wrote the
     // reference out in full on a line of its own. Still read, so an older log reloads
     // its references (see reloadIncludes); no longer written.
     private static final String REF_LOG_PREFIX = "With a Markdown reference above it: ";
