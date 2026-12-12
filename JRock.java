@@ -4377,12 +4377,11 @@ public class JRock {
         // THE REQUEST IN FLIGHT, if there is one, so that the same button can abandon it.
         // One at a time: Send is held for the duration, so there is never a second.
         final javax.swing.SwingWorker<?, ?>[] inFlight = { null };
-        // ONE SIZE FOR EVERY LABEL THE BUTTON HAS, the widest of them: "Send (Ctrl-Enter)"
-        // and "Stop" with all its dots. A button that resized with its text would shove
-        // the checkboxes beside it along the bar once a second while an answer was on its
-        // way. Measured with each label in turn, then fixed.
+        // ONE SIZE FOR BOTH LABELS, the wider of them: "Send (Ctrl-Enter)" and "Stop...".
+        // A button that resized with its text would shove the checkboxes beside it along
+        // the bar. Measured with each label in turn, then fixed.
         java.awt.Dimension sendSize = new java.awt.Dimension(0, 0);
-        for (String label : new String[] { SEND_LABEL, stopLabel(STOP_DOTS) }) {
+        for (String label : new String[] { SEND_LABEL, STOP_LABEL }) {
             send.setText(label);
             java.awt.Dimension d = send.getPreferredSize();
             sendSize.width = Math.max(sendSize.width, d.width);
@@ -4392,26 +4391,14 @@ public class JRock {
         send.setPreferredSize(sendSize);
         send.setMinimumSize(sendSize);
         send.setMaximumSize(sendSize);
-        // A dot a second while waiting: "Stop." to "Stop..........", then "Stop." again.
-        // LEFT-ALIGNED while it counts, so "Stop" stands still and only the dots grow
-        // to its right; centred, the word would shift half a dot every second.
-        final int[] stopDots = { 1 };
-        javax.swing.Timer stopTicker = new javax.swing.Timer(1000, tick -> {
-            stopDots[0] = stopDots[0] % STOP_DOTS + 1;
-            send.setText(stopLabel(stopDots[0]));
-        });
+        // WHILE WAITING: "Stop...", centred, on a pale teal - still, no animation; the
+        // colour is what says something is going on. Back to Send and the button's own
+        // colour when the answer is in (or the wait is stopped).
+        final java.awt.Color sendBackground = send.getBackground();
         Runnable showSendState = () -> {
             boolean waiting = inFlight[0] != null;
-            if (waiting && !stopTicker.isRunning()) {
-                stopDots[0] = 1;
-                send.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
-                send.setText(stopLabel(1));
-                stopTicker.start();
-            } else if (!waiting) {
-                stopTicker.stop();
-                send.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
-                send.setText(SEND_LABEL);
-            }
+            send.setText(waiting ? STOP_LABEL : SEND_LABEL);
+            send.setBackground(waiting ? STOP_BACKGROUND : sendBackground);
             // ENABLED WHILE WAITING whatever else is holding the button down. Stop is
             // the way out of a request, and a disabled way out is no way out - an
             // autobackup starting mid-answer must not trap the answer.
@@ -21998,16 +21985,10 @@ public class JRock {
      * is the only thing telling a reader which of the two they are about to do.
      */
     private static final String SEND_LABEL = "Send (Ctrl-Enter)";
-    // "Stop" and a dot a second while the answer is on its way: one dot, then two, up
-    // to STOP_DOTS, then one again - the button counts the wait, a dot being a second.
-    private static final String STOP_WORD = "Stop";
-    private static final int STOP_DOTS = 10;
-
-    static String stopLabel(int dots) {
-        StringBuilder label = new StringBuilder(STOP_WORD);
-        for (int i = 0; i < dots; i++) label.append('.');
-        return label.toString();
-    }
+    // What it says while the answer is on its way, on STOP_BACKGROUND: the brand's pale
+    // teal, a shade off the bar's grey - enough to see that something is going on.
+    static final String STOP_LABEL = "Stop...";
+    private static final java.awt.Color STOP_BACKGROUND = BRAND_PALE;
 
     /**
      * Whether the operator has locked the prompt against typing (see the prompt menu's
