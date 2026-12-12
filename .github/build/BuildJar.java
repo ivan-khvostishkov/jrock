@@ -22,10 +22,13 @@
 // jrock-src.zip - which carries JRock.java, this file and jrock.jar.txt - and runs the
 // two commands the txt gives. The same SHA-256 coming out is the proof.
 //
-// The classes come from the "out" directory. The workflow compiles them there first
-// (COMPILE below); when "out" is missing or holds no classes - someone running just
-// `java BuildJar.java` in an unpacked source zip - this compiles JRock.java into it
-// itself, with exactly the same javac options, so the jar comes out the same.
+// The classes are compiled by this file, every run, into a fresh "out" directory - with
+// the javac of the JDK running it and exactly the options of COMPILE below. Fresh because
+// whatever else is in "out" gets packed: classes left there by an earlier compile of an
+// older JRock.java (its anonymous classes are numbered, JRock$1 ... JRock$NN, so another
+// revision leaves different ones behind) make a larger jar with another checksum, from
+// the very same JDK. And by the JDK running this file, because on a machine with several
+// JDKs the "javac" first on the PATH is not always the "java" that runs this.
 
 import java.io.IOException;
 import java.nio.file.*;
@@ -74,13 +77,7 @@ public class BuildJar {
 
     public static void main(String[] args) throws Exception {
         Path outDir = Paths.get(OUT_DIR);
-        // No classes yet: compile them, as COMPILE does. The options are what make the
-        // class files - and so the jar - the same as CI's: --release 11 and the -g set
-        // decide what javac writes, so a plain "javac -d out" would build a jar with a
-        // different checksum. And an empty "out" is not a jar with nothing in it.
-        if (!Files.exists(outDir.resolve(MAIN_CLASS + ".class"))) {
-            compile(outDir);
-        }
+        compile(outDir);
 
         // Collect .class files as forward-slash relative paths, sorted.
         List<Path> classFiles = new ArrayList<>();
@@ -94,6 +91,7 @@ public class BuildJar {
             entries.add(new String[] { rel, p.toString() });
         }
         entries.sort(Comparator.comparing(e -> e[0]));
+        classCount = entries.size();
 
         // Hand-written manifest (CRLF-terminated, ends with a blank line).
         String manifest = "Manifest-Version: 1.0\r\n"
@@ -219,6 +217,14 @@ public class BuildJar {
         t.append("Size:    ").append(jarSize).append(" bytes").append(nl);
         t.append("SHA-256: ").append(sha).append(nl);
         t.append("MD5:     ").append(md5).append(nl);
+        // What went in, so two of these files can be compared when the checksums differ:
+        // another source, or another set of classes, shows here before anything else.
+        // The source is hashed with its line endings as LF - as git stores it - so a
+        // Windows checkout that turned them into CRLF (which javac does not care about)
+        // hashes the same.
+        t.append("Source:  ").append(SRC).append(" SHA-256 ").append(sourceSha())
+                .append(" (line endings as LF)").append(nl);
+        t.append("Classes: ").append(classCount).append(" in the jar").append(nl);
         t.append(nl);
         t.append("Built with").append(nl);
         t.append("  Vendor:          ").append(System.getProperty("java.vendor", "")).append(nl);
@@ -276,7 +282,7 @@ public class BuildJar {
                         + "'Signer:     ' + $c.Subject; "
                         + "'Issuer:     ' + $c.Issuer; "
                         + "'Thumbprint: ' + $c.Thumbprint + ' (SHA-1)'; "
-                        + "'Valid:      ' + $c.NotBefore.ToString('yyyy-MM-dd') + ' to ' + $c.NotAfter.ToString('yyyy-MM-dd') }; "
+                        + "'Valid:      ' + $c.NotBefore.ToUniversalTime().ToString('yyyy-MM-dd') + ' to ' + $c.NotAfter.ToUniversalTime().ToString('yyyy-MM-dd') + ' (UTC)' }; "
                         + "if ($s.TimeStamperCertificate) { 'Timestamp:  ' + $s.TimeStamperCertificate.Subject }"), "    "));
             }
             t.append("  Status Valid means Windows trusts the certificate. Check it yourself:").append(nl);
@@ -311,8 +317,10 @@ public class BuildJar {
         return t.toString();
     }
 
-    // Compiles JRock.java into out with the javac of the JDK running this file - the
-    // same compiler the javac command is, given the same options (COMPILE).
+    // Compiles JRock.java into a fresh out with the javac of the JDK running this file -
+    // the same compiler the javac command is, given the same options (COMPILE). The
+    // options are part of the checksum: --release 11 and the -g set decide what javac
+    // writes, so a plain "javac -d out" makes another jar.
     private static void compile(Path outDir) throws IOException {
         if (!Files.isRegularFile(Paths.get(SRC))) {
             System.err.println("No " + SRC + " here to build from. Run this in the folder that"
@@ -326,12 +334,32 @@ public class BuildJar {
             System.exit(1);
         }
         String[] args = COMPILE.substring("javac ".length()).split(" ");
-        System.out.println("No classes in '" + OUT_DIR + "' - compiling: " + COMPILE);
+        if (Files.exists(outDir)) {
+            try (var old = Files.walk(outDir)) {
+                for (Path p : (Iterable<Path>) old.sorted(Comparator.reverseOrder())::iterator) {
+                    Files.delete(p);
+                }
+            }
+        }
+        System.out.println("Compiling into a fresh '" + OUT_DIR + "': " + COMPILE);
         Files.createDirectories(outDir);
         int code = javac.run(null, null, null, args);
         if (code != 0 || !Files.exists(outDir.resolve(MAIN_CLASS + ".class"))) {
             System.err.println("Compiling " + SRC + " failed (javac exit code " + code + ").");
             System.exit(1);
+        }
+    }
+
+    private static int classCount;
+
+    private static String sourceSha() {
+        try {
+            String text = new String(Files.readAllBytes(Paths.get(SRC)),
+                    java.nio.charset.StandardCharsets.UTF_8).replace("\r\n", "\n");
+            return hex(MessageDigest.getInstance("SHA-256")
+                    .digest(text.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        } catch (Exception ex) {
+            return "(unreadable: " + ex.getMessage() + ")";
         }
     }
 

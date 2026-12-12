@@ -6233,13 +6233,16 @@ prints the same text when it runs. To reproduce the jar yourself:
    java BuildJar.java
    ```
 
-   With no `out/` folder, or an empty one, it first compiles `JRock.java` into `out/` itself,
-   with the same options as `javac -encoding UTF-8 --release 11 -g:source,lines,vars -d out
-   JRock.java` — and those options matter: a plain `javac -d out JRock.java` writes different
-   class files, and so a jar with a different checksum. Running that full `javac` line yourself
-   first gives the same jar.
-
-3. The SHA-256 and MD5 it prints must be the ones in `jrock.jar.txt` and below.
+   It compiles `JRock.java` itself, every time, into a **fresh** `out/` (deleting what was there),
+   with the JDK that runs it and the options of `javac -encoding UTF-8 --release 11
+   -g:source,lines,vars -d out JRock.java`. All three matter to the checksum: classes left in
+   `out/` by an earlier compile of another revision get packed too (a larger jar from the same
+   JDK); a `javac` first on the `PATH` can belong to another JDK than the `java` that runs
+   BuildJar; and a plain `javac -d out JRock.java` writes different class files.
+3. The SHA-256 and MD5 it prints must be the ones in `jrock.jar.txt` and below. If they are not,
+   compare your `jrock.jar.txt` with the published one: the `Source:` line (the hash of
+   `JRock.java`, line endings counted as LF) says whether you built the same source, `Classes:`
+   how many class files went in, and the fingerprints whether it was the same JDK.
 
 The fingerprints and the signature section are per platform — each platform's JDK is a download
 of its own — so `jrock.jar.txt`, and with it `jrock-src.zip`, differs between the three
