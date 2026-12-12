@@ -10119,7 +10119,18 @@ public class JRock {
             b.setName("ComboBox.arrowButton");
             return b;
         }
+
+        // Room beside the widest item. Basic sizes the box to the item exactly, and on a
+        // scaled Windows display (125%, 150%) the text then paints a pixel or two wider
+        // than it measured - so a short one like the model timeout's "360" came out as
+        // "...". The slack also keeps the text off the arrow.
+        @Override protected java.awt.Dimension getDisplaySize() {
+            java.awt.Dimension d = super.getDisplaySize();
+            return new java.awt.Dimension(d.width + COMBO_SLACK, d.height);
+        }
     }
+
+    private static final int COMBO_SLACK = 10;
 
     // A plain (non-bold) font derived from the default label font, for the prose, the
     // shortcut rows and the titled-border titles, so none of it renders bold.
