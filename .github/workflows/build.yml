@@ -143,8 +143,8 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq xvfb
           xvfb-run -a --server-args="-screen 0 1600x1200x24" \
-            java -cp jrock.jar .github/build/ReadmeDocx.java README.md README.docx book
-          ls -l README.docx
+            java -cp jrock.jar .github/build/ReadmeDocx.java README.md JRock-README.docx book
+          ls -l JRock-README.docx
           ls -l book/ | head -5
 
       - name: Upload the README DOCX
@@ -152,8 +152,8 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           # One file: place it in a primary text frame and map the five style names.
-          name: readme-docx
-          path: README.docx
+          name: jrock-readme-docx
+          path: JRock-README.docx
           if-no-files-found: error
 
       # The same document as a BOOK: one DOCX per chapter - 00-front-matter.docx, then

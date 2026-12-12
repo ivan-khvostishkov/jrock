@@ -19,7 +19,7 @@ import javax.swing.JFrame;
  * <p>Run after the JAR, with it on the class path, from the repository root:
  *
  * <pre>
- *     java -cp jrock.jar .github/build/ReadmeDocx.java README.md README.docx
+ *     java -cp jrock.jar .github/build/ReadmeDocx.java README.md JRock-README.docx
  * </pre>
  *
  * <p>WHY JROCK WRITES IT. JRock already turns Markdown into a DOCX - it is how an answer
@@ -101,7 +101,7 @@ public final class ReadmeDocx {
 
     public static void main(String[] args) throws Exception {
         Path readme = Paths.get(args.length > 0 ? args[0] : "README.md").toAbsolutePath();
-        Path target = Paths.get(args.length > 1 ? args[1] : "README.docx").toAbsolutePath();
+        Path target = Paths.get(args.length > 1 ? args[1] : "JRock-README.docx").toAbsolutePath();
         Path repo = readme.getParent();
 
         String markdown = new String(Files.readAllBytes(readme), StandardCharsets.UTF_8);
@@ -666,7 +666,7 @@ public final class ReadmeDocx {
             "2. Type tool in the body text, Ctrl+A, Delete. The threaded frames and the",
             "   parents stay. Check the title page and colophon are in frames of their own",
             "   and not threaded into the main story, or this deletes them.",
-            "3. Ctrl+D, tick Show Import Options, choose readme-docx/README.docx.",
+            "3. Ctrl+D, tick Show Import Options, choose jrock-readme-docx/JRock-README.docx.",
             "   Preserve Styles and Formatting; Import Inline Graphics ON; Import Unused",
             "   Styles OFF; Track Changes OFF; Convert Bullets and Numbers to Text ON.",
             "   BOTH conflict menus: Use InDesign Style Definition. Save it as a preset.",
