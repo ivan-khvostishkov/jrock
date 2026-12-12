@@ -6238,7 +6238,9 @@ prints the same text when it runs. To reproduce the jar yourself:
    -g:source,lines,vars -d out JRock.java`. All three matter to the checksum: classes left in
    `out/` by an earlier compile of another revision get packed too (a larger jar from the same
    JDK); a `javac` first on the `PATH` can belong to another JDK than the `java` that runs
-   BuildJar; and a plain `javac -d out JRock.java` writes different class files.
+   BuildJar; and a plain `javac -d out JRock.java` writes different class files. The entries' timestamps are
+   written in UTC whatever your clock's time zone, so a jar built in Berlin matches one built on
+   GitHub's UTC runners.
 3. The SHA-256 and MD5 it prints must be the ones in `jrock.jar.txt` and below. If they are not,
    compare your `jrock.jar.txt` with the published one: the `Source:` line (the hash of
    `JRock.java`, line endings counted as LF) says whether you built the same source, `Classes:`

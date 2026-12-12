@@ -5,7 +5,8 @@
 // order vary), and `jar --date` only exists on JDK 19+. So this utility repacks
 // the compiled classes into a JAR (a JAR is just a ZIP) deterministically:
 //   - entries sorted by name
-//   - every entry's timestamp fixed to a constant (SOURCE_DATE_EPOCH)
+//   - every entry's timestamp fixed to a constant (SOURCE_DATE_EPOCH), written in
+//     UTC whatever the machine's time zone is
 //   - fixed DEFLATE level, fixed metadata (no volatile fields)
 //   - a hand-written manifest (no auto-generated Created-By/Build-Jdk lines)
 //
@@ -76,6 +77,12 @@ public class BuildJar {
     private static final long SOURCE_DATE_EPOCH_MS = 1767225600L * 1000L;
 
     public static void main(String[] args) throws Exception {
+        // UTC, whatever this machine's clock says. A zip entry's date and time are stored
+        // in the old DOS format, which has no time zone, and ZipEntry.setTime fills it in
+        // as LOCAL time: the same fixed instant became 00:00 on a UTC build server and
+        // 01:00 in Berlin, so the same source and the same JDK gave two jars of the same
+        // size with different checksums. The published jars are built on UTC runners.
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("UTC"));
         Path outDir = Paths.get(OUT_DIR);
         compile(outDir);
 
