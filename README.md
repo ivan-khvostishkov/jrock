@@ -5895,6 +5895,7 @@ second variant** of its plain twin. The same list is in the window itself, behin
 | Ctrl+M | Open Configure on its **Window** tab (size and on-screen position) |
 | Ctrl+, | Configure |
 | F1 | Help |
+| Tab / Shift+Tab | From the log down to the prompt / from the prompt back up to the log — Tab *in* the prompt types a tab. While the log has the focus, the line the cursor is on is faintly tinted across the whole width, as an editor marks its current line, so the arrow keys show where you are |
 | Ctrl+Z / Ctrl+Y | Undo / redo in the prompt |
 
 Saving the log is `Ctrl+Shift+S`, under the rule above: `Ctrl+S` saves the prompt, and the log

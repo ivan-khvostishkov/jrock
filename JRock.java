@@ -4720,6 +4720,17 @@ public class JRock {
                 KeyEvent.VK_ENTER, InputEvent.SHIFT_DOWN_MASK), "jrock-newline");
         input.getActionMap().put("jrock-newline", newLine);
 
+        // Shift+Tab goes back to the log, as Tab in the log comes down here. Tab itself
+        // stays a tab character in the prompt; a text area takes both keys for itself and
+        // gives traversal to Ctrl+Tab, so without this Shift+Tab did nothing at all.
+        input.getInputMap().put(KeyStroke.getKeyStroke(
+                KeyEvent.VK_TAB, InputEvent.SHIFT_DOWN_MASK), "jrock-to-log");
+        input.getActionMap().put("jrock-to-log", new AbstractAction() {
+            @Override public void actionPerformed(ActionEvent e) { output.requestFocusInWindow(); }
+        });
+
+        installCaretLineHighlight(output);
+
         JScrollPane outputScroll = new JScrollPane(output);
         // Same framed look as the input area.
         outputScroll.setBorder(javax.swing.BorderFactory.createCompoundBorder(
@@ -10132,6 +10143,65 @@ public class JRock {
 
     private static final int COMBO_SLACK = 10;
 
+    // The log line the cursor is on, barely tinted while the log has the focus - as an
+    // editor marks its current line - so moving up and down the log with the arrow keys
+    // shows where you are. The whole width of the pane, and every row of a line that
+    // wraps. Gone when the focus leaves, so it never sits in a screenshot or a print.
+    //
+    // A highlight under the text rather than a painted overlay: the selection is painted
+    // over it, and the text over both. The log is read-only, so Swing hides its caret;
+    // it is shown while the log has the focus, since it is what the arrows move.
+    private static final java.awt.Color CARET_LINE = new java.awt.Color(0xEEF5F5);
+
+    private static void installCaretLineHighlight(JTextPane pane) {
+        javax.swing.text.Highlighter.HighlightPainter painter =
+                (g, p0, p1, bounds, c) -> {
+                    if (p0 >= p1 && !c.isFocusOwner()) return;
+                    try {
+                        java.awt.Rectangle a = c.modelToView(p0);
+                        java.awt.Rectangle b = c.modelToView(Math.max(p0, p1));
+                        if (a == null || b == null) return;
+                        g.setColor(CARET_LINE);
+                        g.fillRect(0, a.y, c.getWidth(), b.y + b.height - a.y);
+                    } catch (BadLocationException ignored) {
+                        // the document changed under the paint: the next caret move fixes it
+                    }
+                };
+        Object[] tag = { null };
+        Runnable update = () -> {
+            javax.swing.text.Highlighter h = pane.getHighlighter();
+            if (h == null) return;
+            try {
+                if (!pane.isFocusOwner()) {
+                    if (tag[0] != null) { h.removeHighlight(tag[0]); tag[0] = null; }
+                    return;
+                }
+                javax.swing.text.Element line = javax.swing.text.Utilities
+                        .getParagraphElement(pane, pane.getCaretPosition());
+                if (line == null) return;
+                int start = line.getStartOffset();
+                // The paragraph's end is past its newline, which is the next line's start.
+                int end = Math.max(start, Math.min(line.getEndOffset() - 1,
+                        pane.getDocument().getLength()));
+                if (tag[0] == null) tag[0] = h.addHighlight(start, end, painter);
+                else h.changeHighlight(tag[0], start, end);
+                pane.repaint();   // the band is wider than the text it is tied to
+            } catch (BadLocationException ignored) {
+                // a caret beyond a document just replaced: the next move puts it right
+            }
+        };
+        pane.addCaretListener(e -> update.run());
+        pane.addFocusListener(new java.awt.event.FocusAdapter() {
+            @Override public void focusGained(java.awt.event.FocusEvent e) {
+                pane.getCaret().setVisible(true);
+                update.run();
+            }
+            @Override public void focusLost(java.awt.event.FocusEvent e) {
+                update.run();
+            }
+        });
+    }
+
     // A plain (non-bold) font derived from the default label font, for the prose, the
     // shortcut rows and the titled-border titles, so none of it renders bold.
     private static java.awt.Font plainLabelFont() {
@@ -10516,6 +10586,8 @@ public class JRock {
         keys.add(new String[] {"Ctrl+M", "Window size and position (Configure, Window tab)"});
         keys.add(new String[] {"Ctrl+,", "Configure"});
         keys.add(new String[] {"F1", "Opens this Help window (also Help (F1) in What is in the JRock folder)"});
+        keys.add(new String[] {"Tab / Shift+Tab", "From the log down to the prompt / from the prompt back up "
+                + "to the log (Tab in the prompt types a tab); the log marks the cursor's line while it has the focus"});
         javax.swing.JPanel shortcuts = new javax.swing.JPanel(new java.awt.GridBagLayout());
         shortcuts.setBorder(javax.swing.BorderFactory.createTitledBorder("Shortcuts"));
         java.awt.GridBagConstraints sc = new java.awt.GridBagConstraints();
