@@ -4120,6 +4120,11 @@ public class JRock {
         JTextPane output = new JTextPane();
         output.setEditable(false);
         output.setMargin(new java.awt.Insets(8, 8, 8, 8));
+
+        // Global Ctrl+Up and Ctrl+Down for pagination
+        output.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_UP, InputEvent.CTRL_DOWN_MASK), "page-up");
+        output.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_DOWN, InputEvent.CTRL_DOWN_MASK), "page-down");
+        
         LogView log = new LogView(output);
 
         // Top bar: [Configure] [__JRock/ v] on the left; [Dialog only] [Clear log] on the
