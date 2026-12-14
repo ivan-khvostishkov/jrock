@@ -3878,7 +3878,9 @@ java -cp jrock.jar JRockBrowser.java --links zdnet --wanted "the innovation sect
   unreadable and beyond what a browser will render (about 16,000 pixels). So the page is cut
   into pieces the proportions of a sheet of paper (1:1.414), each a clip of its own, overlapping
   by a tenth so a headline cut in half by one piece is whole in the next. zdnet.com's front page
-  comes out as **6 pieces of 1531×2165** and arstechnica.com's as 5.
+  comes out as **6 pieces of 1531×2165** and arstechnica.com's as 5. **A piece the same as one
+  already taken is left out** — compared by the SHA-256 of its PNG — so a stretch of blank page
+  costs nothing: pieces 2 and 3 both white, and 1, 2 and 4 are sent.
 - **Ten seconds, and settled.** `readyState` complete **and** the same measurements twice — a
   page still filling itself in keeps changing size, and that is the difference between loaded
   and finished. Ten seconds at the most, whatever state it is in by then.
@@ -4684,6 +4686,8 @@ nothing more subtle than that. What each one does, in full:
 | `automationMergeDuplex(front, back, out)` | **Merge two-sided scans**: the same interleave as the window menu — front 1, back N, front 2, back N−1 — with the two dialogs replaced by three arguments. Both passes must have the same page count, or one of them is not the file it was taken for; refused rather than guessed at, since the mistake it makes is every back page against the wrong front. No dialog either way: an automation that cannot press OK must not be shown one. The two scans are left exactly as they were. |
 | `automationNote(String line)` | One line in JRock's log, **named by `automationBegin`** — which already said what this automation is called, so the name is given once there rather than in every line: `Push-to-talk: something went wrong`. An agent is started by `javaw` and **has no standard output at all**, and its own window has one status line the next turn overwrites — so this is the only place a reason can still be read an hour later. Needs no `automationBegin` to work, but then the line carries no name. |
 | `automationEnd(String note)` | Gives the window back: prompt editable, Send released, Mic always on as you set it, and a log line saying so. |
+| `automationRelease()` | The agent is **idle**: the prompt is editable and Send free until its next call, which takes them back by itself — after waiting for a send you started meanwhile to be answered, and putting what you had typed aside; the next release (or the end) puts it back. The crackle stops while released. Push-to-talk, Browser, Geo location, Weather and Thunderbird release between requests, so you can use the window while they wait. |
+| `automationWorker(ThreadFactory)` | A single worker thread for an agent's turns that calls `automationRelease()` whenever its queue runs empty. |
 
 The "reference" a send returns is a pair of timestamps, because a timestamp already *is* the
 name of the file the message was written to (see
@@ -4868,7 +4872,10 @@ rather than repeated on every row.
 **Audio**
 
 - **Crackle while waiting** (Windows / desktop) — a crackle on that same speaker **while a
-  model is thinking**, or *(none)*. Seconds pass between a question and its answer; in a window
+  model is thinking**, and **while an agent is at work** — between the requests of one turn, a
+  page being photographed, a scan converted — or *(none)*. An idle agent that has
+  [released the prompt](#the-automation-api) is quiet, and an agent's crackle pauses while the
+  microphone is open or a voice is reading out, so it is neither recorded nor talked over. Seconds pass between a question and its answer; in a window
   being watched that is plain enough, but hands-free, across a room, silence says nothing about
   whether the question was even heard. **Seven tones, and they are notes** — *C, D, E, F, G, A,
   B flat*, one octave from middle C — because the choice is there for a reason worth stating: one

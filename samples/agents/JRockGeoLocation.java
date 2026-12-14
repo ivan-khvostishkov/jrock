@@ -230,7 +230,7 @@ public final class JRockGeoLocation {
     // calls must not overlap, and two clients asking at once are answered one after the
     // other. A daemon, so closing JRock's window ends the process as it always does.
     private static final java.util.concurrent.ExecutorService RESOLVER =
-            java.util.concurrent.Executors.newSingleThreadExecutor(r -> daemon(r, "jrock-geolocation-resolver"));
+            JRock.automationWorker(r -> daemon(r, "jrock-geolocation-resolver"));
 
     // Answers found for lines that were sent, for the run; and "#here", while Refresh GPS
     // is on. The key is the line as sent, with every digit.
@@ -306,6 +306,9 @@ public final class JRockGeoLocation {
                     "Location", javax.swing.JOptionPane.ERROR_MESSAGE));
             return;
         }
+        // Idle until a request comes in: the prompt is the operator's until then, and
+        // after each one (see JRock.automationWorker).
+        JRock.automationRelease();
         onEdt(JRockGeoLocation::showWindow);
         String said = listen();
         later(() -> listening.setText(said));

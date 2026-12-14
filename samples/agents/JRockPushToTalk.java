@@ -561,6 +561,9 @@ public final class JRockPushToTalk {
             check(JRock.automationAwaitReady(READY_TIMEOUT_MS));
             check(JRock.automationBegin(AGENT));
             check(JRock.automationClearPrompt());
+            // Idle until the button is pressed: the prompt is the operator's until then,
+            // and again after each turn. The next press takes it back by itself.
+            check(JRock.automationRelease());
         } catch (Stop stop) {
             JRock.automationEnd("stopped - " + stop.getMessage());
             System.out.println("Stopped: " + stop.getMessage());
@@ -589,6 +592,7 @@ public final class JRockPushToTalk {
             } catch (Stop stop) {
                 // Still held, or already let go of: either way this turn is over.
                 report("not recording: " + stop.getMessage());
+                JRock.automationRelease();
                 later(() -> setState(State.IDLE, "Not recording: " + stop.getMessage()));
             }
         });
@@ -611,6 +615,7 @@ public final class JRockPushToTalk {
                 outcome = join("That turn failed: " + stop.getMessage(), sayFailed());
             }
             String said = outcome;
+            if (!handsFree) JRock.automationRelease();   // idle again: the prompt is free
             later(() -> {
                 setState(State.IDLE, said == null ? READY : said);
                 if (handsFree) converseNow();   // the lever went on during the answer
@@ -1858,6 +1863,7 @@ public final class JRockPushToTalk {
             said = "Hands-free ended: " + stop.getMessage();
         }
         String reason = said;
+        if (!handsFree || reason != null) JRock.automationRelease();   // hands-free over
         later(() -> {
             conversing = false;
             if (reason != null) {

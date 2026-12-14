@@ -102,7 +102,7 @@ public final class JRockWeather {
     // Everything that asks JRock goes through this one thread: automation calls must not
     // overlap, and two clients asking at once are answered one after the other.
     private static final java.util.concurrent.ExecutorService RESOLVER =
-            java.util.concurrent.Executors.newSingleThreadExecutor(r -> daemon(r, "jrock-weather-resolver"));
+            JRock.automationWorker(r -> daemon(r, "jrock-weather-resolver"));
 
     // Addresses found, for the run, by the coordinates they are for.
     private static final java.util.Map<String, String> cache =
@@ -152,6 +152,9 @@ public final class JRockWeather {
                     "Weather", javax.swing.JOptionPane.ERROR_MESSAGE));
             return;
         }
+        // Idle until a request comes in: the prompt is the operator's until then, and
+        // after each one (see JRock.automationWorker).
+        JRock.automationRelease();
         onEdt(JRockWeather::showWindow);
         String said = listen();
         later(() -> listening.setText(said));

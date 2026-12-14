@@ -235,7 +235,7 @@ public final class JRockThunderbird {
     // at once are answered one after the other, and the window's buttons queue behind
     // them rather than starting a second sqlite3.
     private static final java.util.concurrent.ExecutorService READER =
-            java.util.concurrent.Executors.newSingleThreadExecutor(
+            JRock.automationWorker(
                     r -> daemon(r, "jrock-calendar-reader"));
 
     // Why this agent's own JRock cannot ask a model, or null when it can. Only reading
@@ -318,6 +318,9 @@ public final class JRockThunderbird {
         }
         String taken = JRock.automationBegin("Thunderbird agent");
         if (taken != null) noModel = taken;
+        // Idle until a request comes in: the prompt is the operator's until then, and
+        // after each one (see JRock.automationWorker).
+        JRock.automationRelease();
 
         onEdt(JRockThunderbird::showWindow);
         String said = listen();

@@ -273,7 +273,7 @@ public final class JRockBrowser {
     private static final StringBuilder PARTIAL = new StringBuilder();
 
     private static final java.util.concurrent.ExecutorService WORKER =
-            java.util.concurrent.Executors.newSingleThreadExecutor(
+            JRock.automationWorker(
                     r -> daemon(r, "jrock-browser-worker"));
 
     private static volatile Path browserProgram;      // the Chromium, once found
@@ -434,6 +434,9 @@ public final class JRockBrowser {
                     "Browser agent", javax.swing.JOptionPane.ERROR_MESSAGE));
             return;
         }
+        // Idle until a request comes in: the prompt is the operator's until then, and
+        // after each one (see JRock.automationWorker).
+        JRock.automationRelease();
         Runtime.getRuntime().addShutdownHook(new Thread(JRockBrowser::closeBrowser,
                 "jrock-browser-shutdown"));
 
@@ -878,6 +881,13 @@ public final class JRockBrowser {
         int slice = (int) Math.round(width * A4);
         int step = Math.max(1, (int) Math.round(slice * (1 - OVERLAP)));
         List<Path> pieces = new ArrayList<>();
+        // A PIECE THE SAME AS ONE ALREADY TAKEN IS LEFT OUT: a stretch of blank page, a
+        // repeated banner - the same picture twice is the same tokens paid for twice and
+        // nothing more to read. Compared by the SHA-256 of the PNG the browser sent,
+        // which is the same bytes for the same pixels. Pieces 2 and 3 both blank: 1, 2
+        // and 4 are sent.
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        int repeated = 0;
         int top = 0;
         boolean cut = false;
         while (top < whole) {
@@ -893,10 +903,15 @@ public final class JRockBrowser {
             String data = jsonString(shot, "data");
             if (data.isEmpty()) throw new Stop("the browser took no picture of it.");
             try {
-                Path file = Files.createTempFile("jrock-page-"
-                        + (pieces.size() + 1) + "-", ".png");
-                Files.write(file, Base64.getDecoder().decode(data));
-                pieces.add(file);
+                byte[] png = Base64.getDecoder().decode(data);
+                if (!seen.add(sha256(png))) {
+                    repeated++;
+                } else {
+                    Path file = Files.createTempFile("jrock-page-"
+                            + (pieces.size() + 1) + "-", ".png");
+                    Files.write(file, png);
+                    pieces.add(file);
+                }
             } catch (IOException | IllegalArgumentException ex) {
                 throw new Stop("a piece of the picture could not be written: "
                         + ex.getMessage());
@@ -906,12 +921,24 @@ public final class JRockBrowser {
         }
         note.accept("Photographed " + width + "x" + whole + " as " + pieces.size()
                 + (pieces.size() == 1 ? " piece" : " overlapping A4 pieces")
+                + (repeated == 0 ? "" : " (" + repeated + " more the same as one of those, left out)")
                 + (cut ? ", and there was more page below." : "."));
         String title = evaluate(live, tab, "document.title");
         // The tab is LEFT on the page, which is the point: a consent wall or a sign-in is
         // the operator's to deal with in that window, and then to ask again.
         lastSite = site(landed);
         return new Page(landed, lastSite, title, pieces, width, whole, cut);
+    }
+
+    private static String sha256(byte[] bytes) {
+        try {
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(bytes);
+            StringBuilder hex = new StringBuilder();
+            for (byte b : digest) hex.append(String.format("%02x", b));
+            return hex.toString();
+        } catch (java.security.NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);   // every JVM has SHA-256
+        }
     }
 
     // ---- Looking something up in documentation ---------------------------------

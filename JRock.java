@@ -4555,6 +4555,7 @@ public class JRock {
                       + (carried == 1 ? "" : "s") + ", " + history.size() + " prior turns) ..."
                     : calling + " ...");
             // The line is not quite silent while the answer is on its way (see crackleOn).
+            requestInFlight = true;
             crackleOn();
             SwingWorker<String[], Void> asking = new SwingWorker<String[], Void>() {
                 @Override
@@ -4579,6 +4580,7 @@ public class JRock {
 
                 @Override
                 protected void done() {
+                    requestInFlight = false;
                     crackleOff();   // quiet before a word of the answer is said or shown
                     // Whatever comes out of the block below, one of the two is what an
                     // automation waiting on this send is told (see sendFinished).
@@ -6218,6 +6220,9 @@ public class JRock {
 
         /** Gives the window back: prompt editable, Send released, a line saying so. */
         void automationEnd(String note);
+
+        /** The agent is idle: the prompt and Send are the operator's until its next call. */
+        String automationRelease();
     }
 
     /**
@@ -6298,6 +6303,7 @@ public class JRock {
             return JRock.automationNote(line);
         }
         @Override public void automationEnd(String note) { JRock.automationEnd(note); }
+        @Override public String automationRelease() { return JRock.automationRelease(); }
     };
 
     // The window's own parts, published by createAndShowGui once all of them exist.
@@ -6491,6 +6497,15 @@ public class JRock {
         return 261.63;
     }
 
+    // WHY IT CRACKLES: a request on its way, or an automation at work - an agent reading
+    // a page, converting a scan, waiting on a model - which is as much "something is
+    // going on" as a request is. Not an agent that has released the prompt and is idle
+    // (see automationRelease). Between two requests of an agent's turn the crackle
+    // keeps going; while the agent records or narrates it pauses (see crackleHeld),
+    // since the microphone would hear it and the voice would be spoken over.
+    private static volatile boolean requestInFlight = false;
+    private static volatile boolean crackleForAutomation = false;
+
     // Starts the crackle, if a tone is set and one is not going already. Returns at once.
     private static synchronized void crackleOn() {
         if (crackleTone.isEmpty() || narrateDevice.isEmpty()) return;
@@ -6507,9 +6522,23 @@ public class JRock {
     // reply lands, and a burst has 30 ms left at the most. Waiting for it would be the
     // window freezing just as the answer arrives.
     private static synchronized void crackleOff() {
+        if (requestInFlight || crackleForAutomation) return;   // still a reason to go on
         if (crackleThread == null) return;
         crackleStop = true;
         crackleThread = null;
+    }
+
+    // An automation's crackle waits while the microphone is open or a voice is reading
+    // something out. A request's never does: it is the user waiting on the model.
+    private static boolean crackleHeld() {
+        return !requestInFlight && (micOpen() || narration != null);
+    }
+
+    // The automation's reason to crackle, on or off.
+    private static void crackleForAutomation(boolean on) {
+        crackleForAutomation = on;
+        if (on) crackleOn();
+        else crackleOff();
     }
 
     // One burst, then silence, until told to stop. On the jrock-crackle thread.
@@ -6539,6 +6568,7 @@ public class JRock {
                 }
             }
             if (crackleStop) return;
+            if (crackleHeld()) continue;
             javax.sound.sampled.SourceDataLine line = null;
             try {
                 byte[] pcm = crackleBurst(rnd, tone);
@@ -6758,6 +6788,8 @@ public class JRock {
             live.input.setEditable(false);
             live.sendGate.accept(false);
         });
+        automationReleased = false;
+        crackleForAutomation(true);
         live.log.gray("Automation started: " + what);
         live.log.gray("The prompt is read-only and Send is held until it finishes"
                 + (micAlwaysOn ? ", and Mic always on is muted." : "."));
@@ -7933,7 +7965,10 @@ public class JRock {
     public static void automationEnd(String note) {
         Ui live = ui;
         if (live == null || !automating) return;
-        onEdt(() -> {
+        // Released, the prompt and Send are already the operator's: handing them back a
+        // second time would lift a hold that is not the automation's (a backup's).
+        boolean holding = !automationReleased;
+        if (holding) onEdt(() -> {
             // Back to what the OPERATOR chose, not to editable: a prompt locked by hand
             // before a flow started must still be locked when it ends. The automation
             // borrowed the field; it does not get to decide what it is handed back as.
@@ -7942,6 +7977,11 @@ public class JRock {
         });
         automating = false;
         automationName = "";
+        crackleForAutomation(false);
+        automationReleased = false;
+        // A draft the operator typed while the agent was idle, kept through the agent's
+        // last turn, comes back with the prompt (see automationRelease).
+        restoreOperatorDraft(live);
         setMicMuted(false);
         // Mic always on back as the operator left it, if an automation turned it on to
         // listen (see automationListen): what the tick in this folder says is theirs.
@@ -7970,7 +8010,87 @@ public class JRock {
         if (problem != null) return problem;
         if (ui == null) return "JRock has no window yet - call main() and wait for it.";
         if (!automating) return "no automation is running - call automationBegin first.";
+        if (automationReleased) return automationResume();
         return null;
+    }
+
+    // ---- An agent idling: the prompt is the operator's until it is needed again ----
+    // An agent that runs for hours - push-to-talk, a timer, a watcher - spends most of
+    // them waiting. While it waits it can hand the window back: automationRelease makes
+    // the prompt editable (as the operator left it) and Send free, and stops the
+    // crackle. The agent's next step takes it back by itself (see requireAutomation):
+    // it waits for a send the operator started in the meantime to be answered, keeps
+    // the operator's draft aside, and holds the prompt again. When the agent next
+    // releases it - or ends - the draft is put back where it was.
+    private static volatile boolean automationReleased = false;
+    // What the operator had typed when the agent took the prompt back; null when the
+    // prompt was empty or the agent has not taken it back since a release.
+    private static volatile String operatorDraft;
+
+    /** The agent is idle: give the prompt and Send back until its next step. */
+    public static String automationRelease() {
+        if (automating && automationReleased) return null;   // released already
+        String problem = requireAutomation();
+        if (problem != null) return problem;
+        Ui live = ui;
+        restoreOperatorDraft(live);
+        onEdt(() -> {
+            setPromptLocked(live.input, promptLocked);
+            live.sendGate.accept(true);
+        });
+        automationReleased = true;
+        crackleForAutomation(false);
+        return null;
+    }
+
+    /**
+     * A single worker thread for an agent's turns that gives the prompt back whenever it
+     * runs out of work (see automationRelease): each task takes the window when it first
+     * drives it, and once the last queued task is done the operator has it again.
+     */
+    public static java.util.concurrent.ExecutorService automationWorker(
+            java.util.concurrent.ThreadFactory threads) {
+        return new java.util.concurrent.ThreadPoolExecutor(1, 1, 0L,
+                java.util.concurrent.TimeUnit.MILLISECONDS,
+                new java.util.concurrent.LinkedBlockingQueue<>(), threads) {
+            @Override protected void afterExecute(Runnable task, Throwable failed) {
+                if (getQueue().isEmpty() && automating) automationRelease();
+            }
+        };
+    }
+
+    // Takes the window back from the operator. Waits - without a limit; a request has
+    // its own timeout - for a send the operator started while it was free. On a worker
+    // thread, through requireAutomation.
+    private static String automationResume() {
+        Ui live = ui;
+        while (requestInFlight) {
+            try {
+                Thread.sleep(AUTOMATION_POLL_MS);
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+                return "interrupted while the operator's request was answered.";
+            }
+        }
+        onEdt(() -> {
+            String typed = live.input.getText();
+            operatorDraft = typed.trim().isEmpty() ? null : typed;
+            live.input.setEditable(false);
+            live.sendGate.accept(false);
+        });
+        automationReleased = false;
+        crackleForAutomation(true);
+        return null;
+    }
+
+    private static void restoreOperatorDraft(Ui live) {
+        String draft = operatorDraft;
+        operatorDraft = null;
+        if (draft == null) return;
+        onEdt(() -> {
+            live.input.setText(draft);
+            live.input.setCaretPosition(draft.length());
+        });
     }
 
     // How many include tokens the prompt holds, which is how automationInclude knows
