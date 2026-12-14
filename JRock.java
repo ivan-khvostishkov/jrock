@@ -2731,6 +2731,10 @@ public class JRock {
         return "_'" + text.replace("'", "'\\''") + "'_";
     }
 
+    // The colour of the underscores around a shown name in the log pane: a shade off its
+    // white background, there for a copy and barely seen (see insertMarked).
+    static final java.awt.Color SHOWN_UNDERSCORE = new java.awt.Color(0xE4E4E4);
+
     // One _'...'_ in a line: group 1 is what is between the quotes, still escaped.
     static final java.util.regex.Pattern SHOWN =
             java.util.regex.Pattern.compile("_'((?:[^'\\n]|'\\\\'')*)'_");
@@ -3615,8 +3619,8 @@ public class JRock {
         }
 
         // Inserts text at the end of the pane, with every file or address in it written
-        // the shown way - _'name'_ - underlined between its quotes, the underscores and
-        // the quotes themselves left plain. The text is unchanged: what is underlined is
+        // the shown way - _'name'_ - underlined between its quotes, the quotes left plain
+        // and the underscores painted almost white (SHOWN_UNDERSCORE). The text is unchanged: what is underlined is
         // what Select previous file / URL selects and what Ctrl+Shift+L / U open.
         private void appendMarked(String text, SimpleAttributeSet attrs) {
             try {
@@ -3632,15 +3636,27 @@ public class JRock {
             javax.swing.text.StyledDocument doc = pane.getStyledDocument();
             SimpleAttributeSet marked = new SimpleAttributeSet(attrs);
             StyleConstants.setUnderline(marked, true);
+            // THE UNDERSCORES, BARELY THERE: the underline already says "a name", so the
+            // _ on either side is painted almost white - still in the text, for a copy to a
+            // shell, the log file and everything that counts characters, just not drawn
+            // as noise around every path.
+            SimpleAttributeSet faint = new SimpleAttributeSet(attrs);
+            StyleConstants.setForeground(faint, SHOWN_UNDERSCORE);
             java.util.regex.Matcher m = SHOWN.matcher(text);
             int at = 0, to = offset;
             while (m.find()) {
-                String before = text.substring(at, m.start(1));
+                String before = text.substring(at, m.start());
                 doc.insertString(to, before, attrs);
                 to += before.length();
+                doc.insertString(to, "_", faint);
+                doc.insertString(to + 1, "'", attrs);
+                to += 2;
                 doc.insertString(to, m.group(1), marked);
                 to += m.group(1).length();
-                at = m.end(1);
+                doc.insertString(to, "'", attrs);
+                doc.insertString(to + 1, "_", faint);
+                to += 2;
+                at = m.end();
             }
             doc.insertString(to, text.substring(at), attrs);
         }

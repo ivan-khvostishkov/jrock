@@ -5682,7 +5682,9 @@ waiting for.*
   together from text: in **single quotes**, so it can be copied straight into a shell — `cp`,
   `mv`, `wget` — whatever spaces it holds (a quote inside a name is written `'\''`, the way a
   shell wants it; inside an address it is `%27`), and between **underscores**, so where one name
-  ends is never a guess. The window **underlines** the name between the quotes. A file inside
+  ends is never a guess. The window **underlines** the name between the quotes and paints the
+  two underscores **almost white** — still there, for a copy and for the file, but not drawn
+  as noise around every path. A file inside
   this folder's `__JRock/` is written from the working directory —
   `_'__JRock/includes/IMG_4002.png'_` — so a log restored on another machine names the files
   that came with it; any other file by its absolute path. The marks are in the log file too, so a
