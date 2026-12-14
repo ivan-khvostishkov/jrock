@@ -17,14 +17,14 @@
 //      work out by itself - so run it in a folder of its own, with Append off there.
 //   2. A small window opens beside JRock's. Nothing in it is kept across runs:
 //        - Place: as you would say it, "Munich, Bavaria" - typed at every start, or, with
-//          Determine automatically, found from the coordinates.
+//          Auto (determine automatically), found from the coordinates.
 //        - Coordinates: typed, from GPS, or found from the place. GPS is Windows' own
 //          location service - GPS, Wi-Fi, whatever it has - asked through PowerShell, as
 //          JRock asks Windows for speech; Settings > Privacy > Location decides whether it
 //          may. They are kept with every digit the service gave.
 //        - Round to: how many digits after the point other agents get. The fields keep
 //          them all.
-//        - Refresh GPS every: with GPS, ask it again every 5 or 30 minutes, and keep the
+//        - refresh (beside Round to): with GPS, ask it again every 5 or 30 minutes, and keep the
 //          answer ready (see below).
 //      In GPS mode it locates once at every start, so the coordinates are this run's.
 //   3. Other agents ask over TCP, on the loopback interface only: connect to
@@ -253,8 +253,8 @@ public final class JRockGeoLocation {
     // display scaling, and even the text that happened to be in a label while the window
     // was being built. pack() still asks for the size of what is in this window, and it
     // opens at whichever of the two is larger.
-    private static final int WINDOW_MIN_CELLS_W = 18;
-    private static final int WINDOW_MIN_CELLS_H = 16;
+    private static final int WINDOW_MIN_CELLS_W = 13;
+    private static final int WINDOW_MIN_CELLS_H = 10;
     private static final int WINDOW_MIN_W = WINDOW_MIN_CELLS_W * JRock.CELL_W;
     private static final int WINDOW_MIN_H = WINDOW_MIN_CELLS_H * JRock.CELL_H;
 
@@ -683,18 +683,19 @@ public final class JRockGeoLocation {
         java.awt.Font small = base.deriveFont(java.awt.Font.PLAIN, 12f);
         java.awt.Font digits = new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 14);
 
-        placeField = new javax.swing.JTextField(22);
-        placeField.setFont(base.deriveFont(java.awt.Font.BOLD, 18f));
+        placeField = new javax.swing.JTextField(12);
+        placeField.setFont(base.deriveFont(java.awt.Font.BOLD, 15f));
         placeField.setToolTipText("The place, as you would say it - e.g. Munich, Bavaria");
-        placeAuto = new javax.swing.JCheckBox("Determine automatically");
+        placeAuto = new javax.swing.JCheckBox("Auto");
         placeAuto.setOpaque(false);
-        placeAuto.setToolTipText("Finds the place from the coordinates, on " + SITE);
+        placeAuto.setToolTipText("Determine automatically: finds the place from the "
+                + "coordinates, on " + SITE);
         placeAuto.setSelected(savedPlaceAuto);
 
         source = new javax.swing.JComboBox<>(SOURCES);
         source.setSelectedIndex(GPS);
-        latField = new javax.swing.JTextField(16);
-        lonField = new javax.swing.JTextField(16);
+        latField = new javax.swing.JTextField(9);
+        lonField = new javax.swing.JTextField(9);
         latField.setFont(digits);
         lonField.setFont(digits);
         latField.setToolTipText("Degrees north, negative for south - optional");
@@ -753,25 +754,31 @@ public final class JRockGeoLocation {
         g.anchor = java.awt.GridBagConstraints.WEST;
         g.fill = java.awt.GridBagConstraints.HORIZONTAL;
         int row = 0;
-        row = formRow(form, g, row, "Place", placeField);
-        row = formRow(form, g, row, "", placeAuto);
-        row = formRow(form, g, row, "Coordinates", source);
-        row = formRow(form, g, row, "Latitude", latField);
-        row = formRow(form, g, row, "Longitude", lonField);
-        row = formRow(form, g, row, "Round to", roundTo);
-        row = formRow(form, g, row, "Refresh GPS every", refresh);
+        // COMPACT: what belongs together shares a row - the place and its Auto box,
+        // where the coordinates come from and the button that fetches them, latitude
+        // and longitude, the two settings - so the window is as small as what it says.
+        javax.swing.JLabel refreshLabel = new javax.swing.JLabel("refresh");
+        refreshLabel.setForeground(INK);
+        refreshLabel.setToolTipText(refresh.getToolTipText());
+        row = formRow(form, g, row, "Place", pair(placeField, placeAuto));
+        row = formRow(form, g, row, "Coordinates", pair(source, locateButton));
+        javax.swing.JPanel latLon = new javax.swing.JPanel(new java.awt.GridLayout(1, 2, 6, 0));
+        latLon.setOpaque(false);
+        latLon.add(latField);
+        latLon.add(lonField);
+        row = formRow(form, g, row, "Lat, lon", latLon);
+        row = formRow(form, g, row, "Round to", pair(roundTo, pair(refreshLabel, refresh)));
+        latField.setToolTipText("Latitude: " + latField.getToolTipText());
+        lonField.setToolTipText("Longitude: " + lonField.getToolTipText());
         for (java.awt.Component c : form.getComponents()) {
             if (c instanceof javax.swing.JLabel) c.setFont(small);
         }
-        javax.swing.JPanel buttons = new javax.swing.JPanel(new java.awt.FlowLayout(
-                java.awt.FlowLayout.RIGHT, 0, 4));
-        buttons.setOpaque(false);
-        buttons.add(locateButton);
+        refreshLabel.setFont(small);
 
         javax.swing.JLabel previewTitle = new javax.swing.JLabel("Other agents get, for #here:");
         previewTitle.setFont(small);
         previewTitle.setForeground(MUTED);
-        previewTitle.setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 0, 2, 4));
+        previewTitle.setBorder(javax.swing.BorderFactory.createEmptyBorder(6, 0, 2, 4));
         // A READ-ONLY FIELD AND NOT A LABEL, so the line can be selected and copied.
         // This is the one string in the window somebody else's agent is going to be
         // handed, which makes it the one string a person wants in their hand too: to
@@ -814,7 +821,7 @@ public final class JRockGeoLocation {
         status = new javax.swing.JTextArea(2, 1);
         status.setFont(small);
         status.setForeground(MUTED);
-        status.setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 0, 0, 0));
+        status.setBorder(javax.swing.BorderFactory.createEmptyBorder(6, 0, 0, 0));
         status.setEditable(false);
         status.setOpaque(false);
         status.setFocusable(false);
@@ -845,14 +852,14 @@ public final class JRockGeoLocation {
                 form.getPreferredSize().height));
         column.add(form);
         for (javax.swing.JComponent c : new javax.swing.JComponent[] {
-                buttons, previewTitle, preview, status, listening }) {
+                previewTitle, preview, status, listening }) {
             c.setAlignmentX(0f);
             column.add(c);
         }
 
         javax.swing.JPanel content = new javax.swing.JPanel(new java.awt.BorderLayout());
         content.setBackground(BACKGROUND);
-        content.setBorder(javax.swing.BorderFactory.createEmptyBorder(18, 18, 14, 18));
+        content.setBorder(javax.swing.BorderFactory.createEmptyBorder(12, 14, 10, 14));
         content.add(column, java.awt.BorderLayout.NORTH);
         window.setContentPane(content);
 
@@ -887,6 +894,16 @@ public final class JRockGeoLocation {
         window.getRootPane().setFocusable(true);
         later(() -> window.getRootPane().requestFocusInWindow());
         placeField.requestFocusInWindow();
+    }
+
+    // Two components side by side, the first taking the spare width.
+    private static javax.swing.JPanel pair(javax.swing.JComponent first,
+                                           javax.swing.JComponent second) {
+        javax.swing.JPanel p = new javax.swing.JPanel(new java.awt.BorderLayout(6, 0));
+        p.setOpaque(false);
+        p.add(first, java.awt.BorderLayout.CENTER);
+        p.add(second, java.awt.BorderLayout.EAST);
+        return p;
     }
 
     private static int formRow(javax.swing.JPanel form, java.awt.GridBagConstraints g, int row,

@@ -3306,14 +3306,16 @@ java -cp jrock.jar JRockGeoLocation.java --working-dir D:\Location
 It starts JRock and takes it as an automation, like the timer, and opens a small window.
 **Nothing is kept across runs**, so the location is entered and refreshed at every start.
 
-- **Place**: typed, or **Determine automatically** (then the field is greyed out and shows
-  what was found).
+The window is compact, four rows: what belongs together shares one.
+
+- **Place**: typed, or **Auto** beside it — determine automatically (then the field is greyed
+  out and shows what was found).
 - **Coordinates**: *Enter manually*, *From GPS* (Windows location, through PowerShell's
-  `GeoCoordinateWatcher`), or *From the place (openstreetmap.org)*. In the two automatic modes
-  Lat and Lon are greyed out. The agent locates once at startup.
+  `GeoCoordinateWatcher`), or *From the place (openstreetmap.org)*, with **Locate now** beside
+  it. **Lat, lon** are the two fields on the row under it, greyed out in the two automatic
+  modes. The agent locates once at startup.
 - **Round to**: *Don't*, or 2–6 digits. Only the line sent to other agents is rounded; the
-  fields keep every digit.
-- **Refresh GPS every**: *Don't*, 5 or 30 min.
+  fields keep every digit. **refresh**, on the same row, asks GPS again: *Don't*, 5 or 30 min.
 - **"Other agents get, for `#here`:" can be selected and copied.** It is the one string in the
   window somebody else's agent is about to be handed, which makes it the one a person wants in
   their hand too - to paste into a prompt by way of trying it, into a terminal, into a bug
