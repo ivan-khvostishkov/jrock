@@ -6272,10 +6272,9 @@ For robustness the build runs on **three operating systems** and publishes three
 Each archive contains the **same bit-perfect `jrock.jar`** plus its checksum files
 (`jrock.jar.sha256`, `jrock.jar.md5`), its provenance (`jrock.jar.txt`), the
 [installer](#the-installer-installerinstalljrockjava) §34 (`InstallJRock.java`), the zipped
-source (`jrock-src.zip`, which holds `JRock.java`, `BuildJar.java`, `jrock.jar.txt` and every
-sample) and `samples/` loose
-beside it, so the prompts, the agents and the flows can all be read without unpacking
-anything. `java InstallJRock.java` is what puts the jar and each sample in a folder
+source (`jrock-src.zip`, which holds `JRock.java`, `BuildJar.java` and `jrock.jar.txt` — what
+rebuilds the jar, and nothing else) and `samples/` loose beside it, so the prompts, the agents
+and the flows can all be read without unpacking anything. `java InstallJRock.java` is what puts the jar and each sample in a folder
 where it runs; by hand, `-cp` has to name the jar wherever you keep it. Because the
 build is reproducible, the `jrock.jar` inside all three archives is identical.
 

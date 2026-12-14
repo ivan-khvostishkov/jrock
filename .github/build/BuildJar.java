@@ -58,20 +58,6 @@ public class BuildJar {
     private static final String COMPILE =
             "javac -encoding UTF-8 --release 11 -g:source,lines,vars -d out JRock.java";
 
-    // Shipped alongside the source: the sample prompts, the agents that loop on them
-    // and the flows that run once. They are part of what JRock is for rather than part
-    // of how it is built, and a download that has the application but none of them
-    // starts from an empty prompt. Walked whole, so samples/simple-prompts/,
-    // samples/agents/ and samples/flows/ all arrive with their names intact.
-    private static final String SAMPLES_DIR = "samples";
-
-    // The folder JRock keeps its own files in, under whichever directory it runs in -
-    // which can be the samples directory itself. Never packed; see the walk below.
-    // Both names, because a working copy that has not been started with 5.3.0 yet still
-    // has the folder under the name JRock used up to 5.2.0.
-    private static final String RUNTIME_DIR = "__JRock";
-    private static final String LEGACY_RUNTIME_DIR = "JRock";
-
     // Fixed timestamp so output never depends on build time or machine.
     // 2026-01-01T00:00:00Z. (Reproducible-builds convention: SOURCE_DATE_EPOCH.)
     private static final long SOURCE_DATE_EPOCH_MS = 1767225600L * 1000L;
@@ -137,51 +123,10 @@ public class BuildJar {
         System.out.print(provenance);
         System.out.println();
 
-        // The samples, as forward-slash names under samples/ and sorted for the same
-        // reason the classes are: the zip
-        // has to be reproducible too, and a directory listing's order is the file
-        // system's business.
-        //
-        // What is packed is the SOURCE that belongs there - prompts and automation
-        // scripts - and nothing else, because that directory is also somewhere JRock
-        // RUNS. Two kinds of file appear in it that must never enter this zip:
-        //
-        //   - build output: enabling automations means copying jrock.jar in by hand
-        //     (see JRockDocInventory.java), and a local copy of the jar - or a stray
-        //     .class from compiling a script in place - would change the checksum.
-        //   - a __JRock/ folder (or a JRock/ one, from before 5.3.0), which an
-        //     automation run in that directory creates. It
-        //     holds the conversation log, the message files, and bedrock-key.txt. That
-        //     is somebody's API key and somebody's documents; they are not source, and
-        //     an artifact is the last place they should turn up.
-        //
-        // Both are skipped by name, not by luck: CI checks out a clean tree and would
-        // never notice either of them.
-        List<String[]> samples = new ArrayList<>();   // {relName, absPath}
-        Path samplesDir = Paths.get(SAMPLES_DIR);
-        if (Files.isDirectory(samplesDir)) {
-            try (var stream = Files.walk(samplesDir)) {
-                stream.filter(Files::isRegularFile).filter(p -> {
-                    for (Path part : samplesDir.relativize(p)) {
-                        String name = part.toString();
-                        if (name.equals(RUNTIME_DIR) || name.equals(LEGACY_RUNTIME_DIR)) {
-                            return false;
-                        }
-                    }
-                    String n = p.getFileName().toString().toLowerCase(Locale.ROOT);
-                    return !n.endsWith(".jar") && !n.endsWith(".class");
-                }).forEach(p -> samples.add(new String[] {
-                        SAMPLES_DIR + "/"
-                                + samplesDir.relativize(p).toString().replace('\\', '/'),
-                        p.toString() }));
-            }
-            samples.sort(Comparator.comparing(e -> e[0]));
-        } else {
-            System.out.println("No " + SAMPLES_DIR + "/ directory - none packed");
-        }
-
         // Zip the source file too, with what rebuilds it - this file and the jar's
-        // provenance - and the samples beside it.
+        // provenance - and nothing else. The samples are not in it: they ship loose beside
+        // the jar in the build artifact, where the installer and a reader find them, and
+        // a copy here would only be a second copy to keep in step.
         Path self = null;
         for (String candidate : SELF) {
             if (Files.isRegularFile(Paths.get(candidate))) { self = Paths.get(candidate); break; }
@@ -194,13 +139,9 @@ public class BuildJar {
                 zipEntries.add(new Object[] { "BuildJar.java", Files.readAllBytes(selfFile) });
             }
             zipEntries.add(new Object[] { PROVENANCE, Files.readAllBytes(Paths.get(PROVENANCE)) });
-            for (String[] e : samples) {
-                zipEntries.add(new Object[] { e[0], Files.readAllBytes(Paths.get(e[1])) });
-            }
             return zipEntries;
         });
-        System.out.println("Wrote " + SRC_ZIP + " (" + SRC + ", BuildJar.java, " + PROVENANCE
-                + " + " + samples.size() + " sample(s))");
+        System.out.println("Wrote " + SRC_ZIP + " (" + SRC + ", BuildJar.java, " + PROVENANCE + ")");
     }
 
     // ---- Provenance: jrock.jar.txt ---------------------------------------------------
