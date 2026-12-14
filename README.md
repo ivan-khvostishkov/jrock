@@ -2315,6 +2315,16 @@ and its automation API as the tools. A **flow** runs the chain once, on a docume
 at, which is what Bedrock Flows does for a hosted one; an **agent** loops instead, staying up to
 be asked.
 
+**Every agent's window comes back where you left it.** Drag it, resize it, let the window manager
+tile or cascade it: when it settles, its place is written to the agent's own settings file beside
+it as one line, `window=x,y,width,height` — `jrock-browser.txt`, `jrock-location.txt`,
+`jrock-papers.txt`, `jrock-thunderbird.txt`, `jrock-timer.txt`, and new for the two that kept
+nothing, `jrock-ptt.txt` and `jrock-weather.txt`. The next start opens it there, so a dashboard
+of agents, or a demo, arranged once stays arranged. A maximized or minimized window is not
+written, and a place no longer on any screen (a monitor unplugged) is not used: the window opens
+beside its JRock window as before. Each agent's JRock window remembers its own place the same way,
+in its folder's `__JRock/jrock-config.txt`.
+
 JRock does the same thing with **plain text files in a folder you own**. A prompt is a `.txt`
 file; the library is a directory ([the prompts directory](#the-prompts-directory) §04); a variable
 is an [`@txt` / `@img` include token](#multimodal-includes-ctrli) §13; and chaining is you —
@@ -4689,6 +4699,8 @@ nothing more subtle than that. What each one does, in full:
 | `automationEnd(String note)` | Gives the window back: prompt editable, Send released, Mic always on as you set it, and a log line saying so. |
 | `automationRelease()` | The agent is **idle**: the prompt is editable and Send free until its next call, which takes them back by itself — after waiting for a send you started meanwhile to be answered, and putting what you had typed aside; the next release (or the end) puts it back. The crackle stops while released. Push-to-talk, Browser, Geo location, Weather and Thunderbird release between requests, so you can use the window while they wait. |
 | `automationWorker(ThreadFactory)` | A single worker thread for an agent's turns that calls `automationRelease()` whenever its queue runs empty. |
+| `automationRememberWindow(Window, Path)` | On the event thread, before the window is shown: puts an agent's window where the `window=` line of its settings file says it was — false when there is none, or it is off every screen — and from then on rewrites that line whenever the window settles after a move or resize, keeping every other line. |
+| `automationWindowLine(Path)` | That `window=` line, with its newline, or `""` — for an agent that rewrites its settings file to keep it. |
 
 The "reference" a send returns is a pair of timestamps, because a timestamp already *is* the
 name of the file the message was written to (see

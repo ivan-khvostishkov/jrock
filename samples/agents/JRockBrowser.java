@@ -2467,12 +2467,16 @@ public final class JRockBrowser {
 
         window.pack();
         window.setMinimumSize(new java.awt.Dimension(WINDOW_MIN_W, WINDOW_MIN_H));
-        java.awt.Window jrock = JRock.automationWindow();
-        if (jrock != null) {
-            java.awt.Rectangle at = jrock.getBounds();
-            window.setLocation(Math.max(0, at.x - window.getWidth()), at.y);
-        } else {
-            window.setLocationRelativeTo(null);
+        // Where it was last left, if it was (see JRock.automationRememberWindow); the
+        // first time, beside JRock's window rather than on top of it.
+        if (!JRock.automationRememberWindow(window, ownDirectory().resolve(SETTINGS))) {
+            java.awt.Window jrock = JRock.automationWindow();
+            if (jrock != null) {
+                java.awt.Rectangle at = jrock.getBounds();
+                window.setLocation(Math.max(0, at.x - window.getWidth()), at.y);
+            } else {
+                window.setLocationRelativeTo(null);
+            }
         }
         window.setVisible(true);
         // NOTHING THAT CAN BE CHANGED HAS THE FOCUS WHEN THIS OPENS. Swing gives it to

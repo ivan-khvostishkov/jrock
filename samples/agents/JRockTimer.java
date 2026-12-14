@@ -675,7 +675,10 @@ public final class JRockTimer {
 
         window.pack();
         window.setMinimumSize(new java.awt.Dimension(WINDOW_MIN_W, WINDOW_MIN_H));
-        window.setLocationRelativeTo(null);
+        // Where it was last left, if it was (see JRock.automationRememberWindow).
+        if (!JRock.automationRememberWindow(window, ownDirectory().resolve(SETTINGS))) {
+            window.setLocationRelativeTo(null);
+        }
         window.setVisible(true);
         // NOTHING THAT CAN BE CHANGED HAS THE FOCUS WHEN THIS OPENS. Swing gives it to
         // the first focusable component, which in these windows is a field, a checkbox or
@@ -907,7 +910,8 @@ public final class JRockTimer {
 
     private static void writeSettings() {
         Path file = ownDirectory().resolve(SETTINGS);
-        String text = "' JRock timer agent\nspeaker=" + speaker + "\n";
+        String text = "' JRock timer agent\nspeaker=" + speaker + "\n"
+                + JRock.automationWindowLine(file);   // where the window was, kept
         try {
             // The speaker, and every alarm still waiting (see alarmLines).
             Files.write(file, (text + alarmLines()).getBytes(StandardCharsets.UTF_8));

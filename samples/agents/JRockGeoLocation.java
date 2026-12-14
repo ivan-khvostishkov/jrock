@@ -865,12 +865,16 @@ public final class JRockGeoLocation {
         window.pack();
         window.setMinimumSize(new java.awt.Dimension(WINDOW_MIN_W, WINDOW_MIN_H));
         // Beside JRock's window rather than on top of it, so both can be watched.
-        java.awt.Window jrock = JRock.automationWindow();
-        if (jrock != null) {
-            java.awt.Rectangle at = jrock.getBounds();
-            window.setLocation(Math.max(0, at.x - window.getWidth()), at.y);
-        } else {
-            window.setLocationRelativeTo(null);
+        // Where it was last left, if it was (see JRock.automationRememberWindow); the
+        // first time, beside JRock's window rather than on top of it.
+        if (!JRock.automationRememberWindow(window, ownDirectory().resolve(SETTINGS))) {
+            java.awt.Window jrock = JRock.automationWindow();
+            if (jrock != null) {
+                java.awt.Rectangle at = jrock.getBounds();
+                window.setLocation(Math.max(0, at.x - window.getWidth()), at.y);
+            } else {
+                window.setLocationRelativeTo(null);
+            }
         }
         window.setVisible(true);
         // NOTHING THAT CAN BE CHANGED HAS THE FOCUS WHEN THIS OPENS. Swing gives it to
@@ -1043,7 +1047,8 @@ public final class JRockGeoLocation {
         Path file = ownDirectory().resolve(SETTINGS);
         String out = "' JRock geo location agent\n"
                 + "place-auto=" + placeAuto.isSelected() + "\n"
-                + "round-to=" + ROUNDINGS[Math.max(0, roundTo.getSelectedIndex())] + "\n";
+                + "round-to=" + ROUNDINGS[Math.max(0, roundTo.getSelectedIndex())] + "\n"
+                + JRock.automationWindowLine(file);   // where the window was, kept
         try {
             Files.write(file, out.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         } catch (IOException ex) {

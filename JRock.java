@@ -5731,6 +5731,108 @@ public class JRock {
         return false;
     }
 
+    // ---- An agent's own window, where it was left -----------------------------------
+    // An agent's window comes back where it was last left - dragged there, resized, put
+    // there by the window manager's tiling or cascading - so a dashboard of agents, or a
+    // demo, arranged once stays arranged across restarts. Kept as one line in the agent's
+    // own settings file, "window=x,y,width,height", beside whatever else it keeps there;
+    // every agent's reader skips a line it does not know. Written when the window
+    // settles, as JRock's own is (see rememberBoundsAsTheyChange), never while maximized
+    // or minimized, and a place no longer on any screen is not used.
+    private static final String AGENT_WINDOW_KEY = "window=";
+
+    /**
+     * Puts an agent's window where its settings file says it was, and remembers it there
+     * from now on whenever it is moved or resized. Returns false when there was no place
+     * to restore (or it is off every screen): the agent then places it its own way. On
+     * the event dispatch thread, after the window is packed and before it is shown.
+     */
+    public static boolean automationRememberWindow(java.awt.Window window, Path settings) {
+        boolean restored = false;
+        java.awt.Rectangle was = parseAgentBounds(automationWindowLine(settings));
+        if (was != null) {
+            java.awt.Dimension min = window.getMinimumSize();
+            was.width = Math.max(was.width, min.width);
+            was.height = Math.max(was.height, min.height);
+            if (onSomeScreen(was)) {
+                window.setBounds(was);
+                restored = true;
+            }
+        }
+        javax.swing.Timer settled = new javax.swing.Timer(WINDOW_SETTLE_MS, null);
+        settled.setRepeats(false);
+        settled.addActionListener(e -> {
+            if (!window.isShowing()) return;
+            if (window instanceof java.awt.Frame
+                    && ((java.awt.Frame) window).getExtendedState() != java.awt.Frame.NORMAL) {
+                return;   // maximized or minimized: not a place anybody chose
+            }
+            java.awt.Rectangle now = window.getBounds();
+            String line = AGENT_WINDOW_KEY + now.x + "," + now.y + "," + now.width + ","
+                    + now.height;
+            if (line.equals(automationWindowLine(settings).trim())) return;
+            writeAgentWindowLine(settings, line);
+        });
+        window.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override public void componentResized(java.awt.event.ComponentEvent e) {
+                settled.restart();
+            }
+
+            @Override public void componentMoved(java.awt.event.ComponentEvent e) {
+                settled.restart();
+            }
+        });
+        return restored;
+    }
+
+    /**
+     * The "window=..." line of an agent's settings file, with its newline, or "" - for
+     * an agent rewriting its settings file to keep, so its own settings do not forget
+     * where the window was.
+     */
+    public static String automationWindowLine(Path settings) {
+        try {
+            if (settings == null || !Files.isRegularFile(settings)) return "";
+            for (String line : Files.readAllLines(settings, StandardCharsets.UTF_8)) {
+                if (line.trim().startsWith(AGENT_WINDOW_KEY)) return line.trim() + "\n";
+            }
+        } catch (IOException | RuntimeException unreadable) {
+            // nothing remembered, then
+        }
+        return "";
+    }
+
+    private static java.awt.Rectangle parseAgentBounds(String line) {
+        String text = line.trim();
+        if (!text.startsWith(AGENT_WINDOW_KEY)) return null;
+        String[] parts = text.substring(AGENT_WINDOW_KEY.length()).split(",");
+        if (parts.length != 4) return null;
+        try {
+            java.awt.Rectangle r = new java.awt.Rectangle(Integer.parseInt(parts[0].trim()),
+                    Integer.parseInt(parts[1].trim()), Integer.parseInt(parts[2].trim()),
+                    Integer.parseInt(parts[3].trim()));
+            return r.width > 0 && r.height > 0 ? r : null;
+        } catch (NumberFormatException notNumbers) {
+            return null;
+        }
+    }
+
+    // The file with its window line replaced, or added at the end; every other line as
+    // it was.
+    private static void writeAgentWindowLine(Path settings, String line) {
+        try {
+            java.util.List<String> lines = Files.isRegularFile(settings)
+                    ? new ArrayList<>(Files.readAllLines(settings, StandardCharsets.UTF_8))
+                    : new ArrayList<>();
+            lines.removeIf(l -> l.trim().startsWith(AGENT_WINDOW_KEY));
+            lines.add(line);
+            Files.write(settings, (String.join("\n", lines) + "\n").getBytes(StandardCharsets.UTF_8));
+        } catch (IOException | RuntimeException ex) {
+            System.out.println("Could not remember the window in " + settings + ": "
+                    + ex.getMessage());
+        }
+    }
+
     // A random 10-digit number that never starts with 0, so it keeps all ten digits
     // wherever it is pasted - a spreadsheet cell, a numeric field - and reads aloud as
     // the number it is. Drawn from SecureRandom: one in nine billion, unpredictable.
@@ -6258,6 +6360,12 @@ public class JRock {
 
         /** A worker thread for an agent's turns that releases the prompt when it runs out of work. */
         java.util.concurrent.ExecutorService automationWorker(java.util.concurrent.ThreadFactory threads);
+
+        /** Restores an agent's window from its settings file and remembers it there. */
+        boolean automationRememberWindow(java.awt.Window window, Path settings);
+
+        /** The "window=..." line of an agent's settings file, or "". */
+        String automationWindowLine(Path settings);
     }
 
     /**
@@ -6341,6 +6449,12 @@ public class JRock {
         @Override public String automationRelease() { return JRock.automationRelease(); }
         @Override public java.util.concurrent.ExecutorService automationWorker(
                 java.util.concurrent.ThreadFactory threads) { return JRock.automationWorker(threads); }
+        @Override public boolean automationRememberWindow(java.awt.Window window, Path settings) {
+            return JRock.automationRememberWindow(window, settings);
+        }
+        @Override public String automationWindowLine(Path settings) {
+            return JRock.automationWindowLine(settings);
+        }
     };
 
     // The window's own parts, published by createAndShowGui once all of them exist.

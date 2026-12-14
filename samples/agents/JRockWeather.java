@@ -418,12 +418,16 @@ public final class JRockWeather {
         window.pack();
         window.setMinimumSize(new java.awt.Dimension(WINDOW_MIN_W, WINDOW_MIN_H));
         // Beside JRock's window rather than on top of it, so both can be watched.
-        java.awt.Window jrock = JRock.automationWindow();
-        if (jrock != null) {
-            java.awt.Rectangle at = jrock.getBounds();
-            window.setLocation(Math.max(0, at.x - window.getWidth()), at.y);
-        } else {
-            window.setLocationRelativeTo(null);
+        // Where it was last left, if it was (see JRock.automationRememberWindow); the
+        // first time, beside JRock's window rather than on top of it.
+        if (!JRock.automationRememberWindow(window, ownDirectory().resolve(SETTINGS))) {
+            java.awt.Window jrock = JRock.automationWindow();
+            if (jrock != null) {
+                java.awt.Rectangle at = jrock.getBounds();
+                window.setLocation(Math.max(0, at.x - window.getWidth()), at.y);
+            } else {
+                window.setLocationRelativeTo(null);
+            }
         }
         window.setVisible(true);
         // NOTHING THAT CAN BE CHANGED HAS THE FOCUS WHEN THIS OPENS. Swing gives it to
@@ -577,6 +581,10 @@ public final class JRockWeather {
 
     // The directory this source file sits in, which is where the prompt is looked for
     // (see JRockPushToTalk.ownDirectory).
+    // This agent's own settings file, beside it: where its window was left (see
+    // JRock.automationRememberWindow) - the one thing it keeps.
+    private static final String SETTINGS = "jrock-weather.txt";
+
     private static Path ownDirectory() {
         String source = System.getProperty("jdk.launcher.sourcefile");
         if (source != null && !source.isBlank()) {
