@@ -3044,19 +3044,13 @@ public class JRock {
             return answer != null && !answer.isEmpty() && selectLast(answer);
         }
 
-        // Ctrl+Shift+A: the last answer, and pressed again with an answer selected, the
-        // one before it - up and up, and on the first it stays. False when there is no
-        // answer. On the EDT.
-        //
-        // Each answer is found in the pane the way selectLast finds the last one, from
-        // the end upwards, each search starting above where the later one was found, so
-        // two answers with the same words are still two places.
-        // Select previous file / URL: the last file or address the log names - written
-        // _'name'_ (see shown) - and chosen again with one of them selected, the one
-        // before it, up to the first, where it stays, as Select previous answer does.
-        // What is selected is the name in its quotes, 'name': what a shell takes as
-        // it is when it is copied, and what Ctrl+Shift+L or Ctrl+Shift+U then opens.
-        // False when the log names none. On the EDT.
+        // Ctrl+Shift+A (Select previous answer) and Ctrl+Shift+K (Select previous file /
+        // URL): the nearest answer, or file or address the log names - written _'name'_
+        // (see shown) - above the cursor, or above the selection when there is one (see
+        // previousAnchor). Pressed again, the one above that, up to the first, where it
+        // stays. A file or address is selected in its quotes, 'name': what a shell takes
+        // as it is when it is copied, and what Ctrl+Shift+L or Ctrl+Shift+U then opens.
+        // False when there is none. On the EDT.
         boolean namesAFile() {
             try {
                 javax.swing.text.Document doc = pane.getDocument();
@@ -3066,25 +3060,36 @@ public class JRock {
             }
         }
 
+        // WHERE "PREVIOUS" COUNTS FROM: the start of the selection, or with none, the
+        // cursor - so clicking into the middle of the log and pressing the key finds the
+        // nearest one above that point, as a search backwards from the cursor does in an
+        // editor. With nothing above it, the topmost one is selected and stays.
+        private int previousAnchor() {
+            int selStart = pane.getSelectionStart(), selEnd = pane.getSelectionEnd();
+            return selStart < selEnd ? selStart : pane.getCaretPosition();
+        }
+
+        // The last of the spans (in document order) that starts above the anchor, or the
+        // first of them when none does.
+        private boolean selectPreviousOf(java.util.List<int[]> spans) throws BadLocationException {
+            if (spans.isEmpty()) return false;
+            int anchor = previousAnchor();
+            int[] pick = spans.get(0);
+            for (int[] span : spans) {
+                if (span[0] < anchor) pick = span;
+                else break;
+            }
+            return select(pick[0], pick[1] - pick[0]);
+        }
+
         boolean selectPreviousShown() {
             try {
                 javax.swing.text.Document doc = pane.getDocument();
                 String shown = doc.getText(0, doc.getLength());
-                int selStart = pane.getSelectionStart(), selEnd = pane.getSelectionEnd();
                 java.util.List<int[]> spans = new ArrayList<>();
                 java.util.regex.Matcher m = SHOWN.matcher(shown);
                 while (m.find()) spans.add(new int[] { m.start(1) - 1, m.end(1) + 1 });
-                if (spans.isEmpty()) return false;
-                int pick = spans.size() - 1;
-                for (int i = spans.size() - 1; i >= 0; i--) {
-                    int[] s = spans.get(i);
-                    if (s[0] == selStart && s[1] == selEnd) {
-                        pick = Math.max(0, i - 1);   // the one above it; on the first, stay
-                        break;
-                    }
-                }
-                int[] s = spans.get(pick);
-                return select(s[0], s[1] - s[0]);
+                return selectPreviousOf(spans);
             } catch (BadLocationException ex) {
                 return false;
             }
@@ -3094,28 +3099,21 @@ public class JRock {
             try {
                 javax.swing.text.Document doc = pane.getDocument();
                 String shown = doc.getText(0, doc.getLength());
-                int selStart = pane.getSelectionStart(), selEnd = pane.getSelectionEnd();
+                // Each answer where it is in the pane, found from the end upwards, each
+                // search starting above the later one, so two answers with the same words
+                // are still two places.
+                java.util.LinkedList<int[]> spans = new java.util.LinkedList<>();
                 int from = shown.length();
-                boolean takeNext = false;
-                int lastFound = -1, lastLength = 0;
-                for (int i = entries.size() - 1; i >= 0; i--) {
+                for (int i = entries.size() - 1; i >= 0 && from >= 0; i--) {
                     Entry e = entries.get(i);
                     if (!e.dialog || !ROLE_ASSISTANT.equals(e.role)) continue;
                     if (e.text == null || e.text.isEmpty()) continue;
                     int at = shown.lastIndexOf(e.text, from);
                     if (at < 0) continue;
-                    if (takeNext || selStart >= selEnd) return select(at, e.text.length());
-                    if (at == selStart && at + e.text.length() == selEnd) {
-                        takeNext = true;   // this one is selected: the one above it next
-                    } else if (lastFound < 0) {
-                        lastFound = at;    // nothing of ours selected: the last answer
-                        lastLength = e.text.length();
-                    }
+                    spans.addFirst(new int[] { at, at + e.text.length() });
                     from = at - 1;
-                    if (from < 0) break;
                 }
-                if (takeNext) return select(selStart, selEnd - selStart);   // the first: stay
-                return lastFound >= 0 && select(lastFound, lastLength);
+                return selectPreviousOf(spans);
             } catch (BadLocationException ex) {
                 return false;
             }
@@ -4992,6 +4990,20 @@ public class JRock {
             }
         });
 
+        // Ctrl+Shift+K: Select previous file / URL - beside L and U, the two keys that
+        // then open what it selected.
+        frame.getRootPane().getInputMap(javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW).put(
+                KeyStroke.getKeyStroke(KeyEvent.VK_K,
+                        InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK),
+                "jrock-select-shown");
+        frame.getRootPane().getActionMap().put("jrock-select-shown", new AbstractAction() {
+            @Override public void actionPerformed(ActionEvent e) {
+                if (!log.selectPreviousShown()) {
+                    log.gray("Nothing to select: the log names no file or address yet.");
+                }
+            }
+        });
+
         // Ctrl+R: READ THE LOG AGAIN FROM DISK, without a restart - the transcript, the
         // message files it points at, the settings and the includes, exactly as a start
         // reads them (see initSession). For a log edited by hand, a message file
@@ -5228,8 +5240,9 @@ public class JRock {
         // menu opens to name what will actually be saved or printed.
         javax.swing.JPopupMenu logMenu = new javax.swing.JPopupMenu();
         // THE SELECTION THE REST OF THIS MENU ACTS ON, made in one item - the last answer,
-        // whole, and chosen again with an answer selected, the one before it: the same
-        // walk up the log as Ctrl+Shift+A (see selectPreviousAnswer), hence "previous". First, because it is the step before the others:
+        // whole - the nearest above the cursor - and chosen again, the one before it: the
+        // same walk up the log as Ctrl+Shift+A (see selectPreviousAnswer), hence
+        // "previous". First, because it is the step before the others:
         // ask for the letter, select the answer, export it as a document. Greyed out
         // until the model has answered, there being nothing else it could mean.
         //
@@ -5240,7 +5253,7 @@ public class JRock {
         javax.swing.JMenuItem selectAnswerItem = addEditItem(logMenu,
                 "Select previous answer", output, log::selectPreviousAnswer);
         // The same walk up the log for the files and addresses JRock names in it (see
-        // selectPreviousShown), each selected in its quotes, ready for Ctrl+Shift+L
+        // selectPreviousShown, Ctrl+Shift+K), each selected in its quotes, ready for Ctrl+Shift+L
         // (open the file), Ctrl+Shift+U (open the address) or Copy into a shell.
         javax.swing.JMenuItem selectShownItem = addEditItem(logMenu,
                 "Select previous file / URL", output, log::selectPreviousShown);
@@ -10551,7 +10564,9 @@ public class JRock {
         keys.add(new String[] {"Ctrl+R",
                 "Reload the log and its messages from disk, as a start does"});
         keys.add(new String[] {"Ctrl+Shift+A",
-                "Select the last answer in the log, whole - pressed again, the one before it"});
+                "Select the answer above the cursor, whole - pressed again, the one before it"});
+        keys.add(new String[] {"Ctrl+Shift+K",
+                "Select the file or address above the cursor - then Ctrl+Shift+L or U opens it"});
         keys.add(new String[] {"Ctrl+Shift+D",
                 "Export the selected Markdown as DOCX (the prompt's selection, or the log's)"});
         keys.add(new String[] {"Ctrl+Shift+R", "The same selection as RTF"});

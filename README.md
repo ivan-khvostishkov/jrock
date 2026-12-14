@@ -5579,11 +5579,14 @@ waiting for.*
 
 - **Log pane** — *Select previous answer*, *Select previous file / URL*, Save log copy as...,
   Print... The first
-  (**Ctrl+Shift+A**) selects the **body of the most recent answer, whole** — not the teal role
-  header above it, not the gray lines under it — which is the selection everything else in this
-  menu acts on: ask for a letter to be drafted, select the answer, export it as a document.
-  Chosen again — from the menu or by Ctrl+Shift+A — it selects the answer before, and so up to the
-  first. It
+  (**Ctrl+Shift+A**) selects the **body of the nearest answer above the cursor, whole** — the
+  most recent one when the cursor is at the end, as it is while the log follows the conversation;
+  not the teal role header above it, not the gray lines under it — which is the selection
+  everything else in this menu acts on: ask for a letter to be drafted, select the answer,
+  export it as a document. Chosen again — from the menu or by Ctrl+Shift+A — it selects the
+  answer before, and so up to the first. Click into the middle of the log first and it starts
+  from there. *Select previous file / URL* (**Ctrl+Shift+K**, beside L and U, which then open
+  what it selected) walks up the files and addresses the log names the same way. It
   is greyed out until the model has answered. When text is selected in the log, Save and Print
   act on the **selection only**, and the menu says so (*Save selected text as...*, *Print
   selected text...*). A partial export doesn't count as saving the log, so Clear log still
@@ -5881,7 +5884,8 @@ second variant** of its plain twin. The same list is in the window itself, behin
 | Ctrl+Shift+S | Save log as (a copy, or just the selected text) |
 | Ctrl+O | Load prompt from a file (any file; binary ones are refused on load) |
 | Ctrl+R | **Reload the log from disk** — the transcript, the message files it points at, the settings and the includes, read again as a start reads them; for a log or a message file edited by hand, or a second JRock in the same folder. The prompt stays as it is; refused while an answer is on its way. Also *Reload log from disk* in the log's menu (in the browser Ctrl+R reloads the page, which restarts JRock and reads it all anyway) |
-| Ctrl+Shift+A | **Select the last answer** in the log, whole — the body of it, without the role header above it; pressed again, the answer before it, and so on up to the first, where it stays; says so in the log when nothing has been answered yet |
+| Ctrl+Shift+A | **Select the answer above the cursor** (or above the selection) in the log, whole — the body of it, without the role header above it; with the cursor at the end, the last answer; pressed again, the answer before it, and so on up to the first, where it stays; says so in the log when nothing has been answered yet |
+| Ctrl+Shift+K | **Select the file or address above the cursor** — the nearest `_'name'_` the log shows, in its quotes; pressed again, the one before it. Then Ctrl+Shift+L opens the file, Ctrl+Shift+U the address |
 | Ctrl+Shift+D | Export the selection as **DOCX** — the prompt's selection, or the log's (each menu has its own item for its own side) |
 | Ctrl+Shift+R | The same selection as **RTF** |
 | Ctrl+P | Print log (or the selected text) / save as PDF |

@@ -169,6 +169,44 @@ class JRockSelectAnswerTest extends JRockGuiFixture {
         assertThat(selected()).describedAs("the first").isEqualTo("'/work/first file.txt'");
     }
 
+    @Test
+    @DisplayName("from the cursor: Ctrl+Shift+K and Ctrl+Shift+A take the nearest one above it")
+    void startsAboveTheCursor() throws Exception {
+        awaitReadyCount(1);
+
+        gray("Saved to " + shown(java.nio.file.Paths.get("/work/above.txt")));
+        answer(EARLIER);
+        gray("Saved to " + shown(java.nio.file.Paths.get("/work/below.txt")));
+        answer(DRAFT);
+        pause(new Condition("both answers in the log") {
+            @Override public boolean test() { return logPane().text().contains(DRAFT); }
+        }, timeout(LINE_TIMEOUT_SECONDS, TimeUnit.SECONDS));
+
+        // The cursor just before "/work/below.txt", nothing selected: what is above it is
+        // the first file and the first answer, not the last of either.
+        final int at = logPane().text().indexOf("/work/below.txt") - 2;
+        org.assertj.swing.edt.GuiActionRunner.execute(new org.assertj.swing.edt.GuiQuery<Void>() {
+            @Override protected Void executeInEDT() {
+                pane().setCaretPosition(at);
+                return null;
+            }
+        });
+        pressCtrlShift(KeyEvent.VK_K);
+        awaitSelection();
+        assertThat(selected()).describedAs("the file above the cursor").isEqualTo("'/work/above.txt'");
+
+        org.assertj.swing.edt.GuiActionRunner.execute(new org.assertj.swing.edt.GuiQuery<Void>() {
+            @Override protected Void executeInEDT() {
+                pane().setCaretPosition(at);
+                return null;
+            }
+        });
+        pressCtrlShift(KeyEvent.VK_A);
+        pause(new Condition("an answer selected") {
+            @Override public boolean test() { return EARLIER.equals(selected()); }
+        }, timeout(LINE_TIMEOUT_SECONDS, TimeUnit.SECONDS));
+    }
+
     private boolean underlined(final int offset) {
         return GuiActionRunner.execute(new GuiQuery<Boolean>() {
             @Override protected Boolean executeInEDT() {
