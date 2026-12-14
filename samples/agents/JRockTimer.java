@@ -143,6 +143,9 @@ public final class JRockTimer {
     private static javax.swing.JTextField timeField;
     private static javax.swing.JComboBox<String> speakerBox;
     private static javax.swing.JTextArea status;
+    // THE BOTTOM LINE OF EVERY AGENT'S WINDOW: where other agents reach it, 127.0.0.1 and
+    // its port - always there and always in the same place, so it is found without looking.
+    private static javax.swing.JLabel listening;
     private static javax.swing.DefaultListModel<Alarm> alarms;   // EDT only
     private static javax.swing.JList<Alarm> list;
     private static volatile ServerSocket server;
@@ -159,9 +162,9 @@ public final class JRockTimer {
         // that is what they go into; before the server, so an agent asking for the list
         // the moment this starts gets all of it.
         onEdt(JRockTimer::restoreAlarms);
-        String listening = listen();
-        later(() -> say(listening));
-        System.out.println("Timer is ready. " + listening);
+        String said = listen();
+        later(() -> listening.setText(said));
+        System.out.println("Timer is ready. " + said);
 
         // A chord on starting, before any alarm exists.
         //
@@ -666,7 +669,15 @@ public final class JRockTimer {
         content.setBorder(javax.swing.BorderFactory.createEmptyBorder(18, 18, 12, 18));
         content.add(north, java.awt.BorderLayout.NORTH);
         content.add(scroll, java.awt.BorderLayout.CENTER);
-        content.add(bottom, java.awt.BorderLayout.SOUTH);
+        listening = new javax.swing.JLabel(" ");
+        listening.setFont(base.deriveFont(java.awt.Font.PLAIN, 12f));
+        listening.setForeground(MUTED);
+        listening.setBorder(javax.swing.BorderFactory.createEmptyBorder(2, 2, 0, 2));
+        javax.swing.JPanel south = new javax.swing.JPanel(new java.awt.BorderLayout());
+        south.setOpaque(false);
+        south.add(bottom, java.awt.BorderLayout.CENTER);
+        south.add(listening, java.awt.BorderLayout.SOUTH);
+        content.add(south, java.awt.BorderLayout.SOUTH);
         window.setContentPane(content);
         window.getRootPane().setDefaultButton(setButton);
 

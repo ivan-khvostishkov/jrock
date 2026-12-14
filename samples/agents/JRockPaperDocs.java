@@ -842,6 +842,43 @@ public final class JRockPaperDocs {
     // Shared by the two things here that end in a named document - a letter off the
     // scanner, and a document this agent was asked to keep - because naming is the
     // same job either way and the flow is the only thing that does it.
+    // The doc inventory flow, started by hand with no document: it asks for one itself.
+    // Not waited for and not timed - a person is choosing a file and watching it run -
+    // but it is the flow that is running, so "File the newest" waits its turn.
+    private static void openFlow() {
+        Process already = flowRunning;
+        if (already != null && already.isAlive()) {
+            say("The doc inventory flow is running already - one at a time.");
+            return;
+        }
+        Thread starting = new Thread(() -> {
+            try {
+                List<String> command = new ArrayList<>(List.of(java(), "-cp",
+                        jar().toString(), flow().toString()));
+                Process p = new ProcessBuilder(command)
+                        .directory(scanFolder().toFile())
+                        .redirectErrorStream(true)
+                        .redirectOutput(ProcessBuilder.Redirect.INHERIT)
+                        .start();
+                p.getOutputStream().close();
+                flowRunning = p;
+                later(() -> say("The doc inventory flow is open: choose the document in "
+                        + "its file chooser."));
+                int code = p.waitFor();
+                later(() -> say("The doc inventory flow has closed"
+                        + (code == 0 ? "." : " (exit code " + code + ").")));
+            } catch (Stop stop) {
+                later(() -> say("The doc inventory flow cannot start: " + stop.getMessage()));
+            } catch (IOException ex) {
+                later(() -> say("The doc inventory flow would not start: " + ex.getMessage()));
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+            }
+        }, "paper-docs-open-flow");
+        starting.setDaemon(true);
+        starting.start();
+    }
+
     private static String runFlow(List<String> command, Path dir) {
         StringBuilder out = new StringBuilder();
         String resultLine = null;
@@ -1125,6 +1162,25 @@ public final class JRockPaperDocs {
         folderRow.add(folderField, java.awt.BorderLayout.CENTER);
         folderRow.add(folderButtons, java.awt.BorderLayout.EAST);
 
+        // THE FLOW THIS AGENT FILES WITH, said and offered: filing a letter is the doc
+        // inventory flow's work (samples/flows/JRockDocInventory.java), and this button
+        // starts it the way a person would, with no document named - it asks for one in
+        // a file chooser opened in the documents folder, and then runs in its own JRock
+        // window. "File the newest" below runs the same flow on the newest scan by itself.
+        javax.swing.JButton flowButton = new javax.swing.JButton("Doc inventory flow\u2026");
+        flowButton.setToolTipText("Start the doc inventory flow yourself: it asks which "
+                + "document to file, in the documents folder, and runs in a JRock window "
+                + "of its own");
+        flowButton.addActionListener(e -> openFlow());
+        javax.swing.JLabel flowLabel = new javax.swing.JLabel("Files with:");
+        flowLabel.setForeground(MUTED);
+        javax.swing.JPanel flowRow = new javax.swing.JPanel(new java.awt.FlowLayout(
+                java.awt.FlowLayout.LEFT, 6, 0));
+        flowRow.setOpaque(false);
+        flowRow.setBorder(javax.swing.BorderFactory.createEmptyBorder(4, 0, 4, 0));
+        flowRow.add(flowLabel);
+        flowRow.add(flowButton);
+
         javax.swing.JPanel asks = new javax.swing.JPanel(new java.awt.FlowLayout(
                 java.awt.FlowLayout.LEFT, 6, 0));
         asks.setOpaque(false);
@@ -1216,7 +1272,7 @@ public final class JRockPaperDocs {
         north.setLayout(new javax.swing.BoxLayout(north, javax.swing.BoxLayout.Y_AXIS));
         north.setOpaque(false);
         for (javax.swing.JComponent row : new javax.swing.JComponent[] {
-                folderRow, asks, named }) {
+                folderRow, flowRow, asks, named }) {
             row.setAlignmentX(0f);
             row.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE,
                     row.getPreferredSize().height));

@@ -2315,6 +2315,10 @@ and its automation API as the tools. A **flow** runs the chain once, on a docume
 at, which is what Bedrock Flows does for a hosted one; an **agent** loops instead, staying up to
 be asked.
 
+**The bottom line of every agent's window is where other agents reach it** — `127.0.0.1` and
+its port, with what it answers (*Other agents ask on 127.0.0.1:47471.*) — always there, in the
+same place in every window, so it is found without looking.
+
 **Every agent's window comes back where you left it.** Drag it, resize it, let the window manager
 tile or cascade it: when it settles, its place is written to the agent's own settings file beside
 it as one line, `window=x,y,width,height` — `jrock-browser.txt`, `jrock-location.txt`,
@@ -4125,6 +4129,12 @@ kept answer — it hands to the **doc inventory flow**, started with `--auto` as
 own. The flow opens a JRock, does the work, prints one line saying what it did, and exits with
 its window. So the part that runs all day holds no key, and the part that uses a model lives for
 one document.
+
+**The flow is on the window, too: Files with: Doc inventory flow…** — the second row, so it is
+plain what files the letters, and you can start it yourself. It starts the flow with no document
+named, in the documents folder: the flow asks which one in a file chooser and runs in its own
+JRock window, as a person would run it. While it runs, *File the newest* waits its turn — one
+flow at a time.
 
 ![The paper docs agent: the documents folder row, the question buttons, and what an agent is told](images/windows-12-the-papers-agent.png)
 

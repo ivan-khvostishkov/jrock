@@ -852,7 +852,7 @@ public final class JRockGeoLocation {
                 form.getPreferredSize().height));
         column.add(form);
         for (javax.swing.JComponent c : new javax.swing.JComponent[] {
-                previewTitle, preview, status, listening }) {
+                previewTitle, preview, status }) {
             c.setAlignmentX(0f);
             column.add(c);
         }
@@ -861,6 +861,8 @@ public final class JRockGeoLocation {
         content.setBackground(BACKGROUND);
         content.setBorder(javax.swing.BorderFactory.createEmptyBorder(12, 14, 10, 14));
         content.add(column, java.awt.BorderLayout.NORTH);
+        // The bottom line, whatever the window's height: where other agents reach it.
+        content.add(listening, java.awt.BorderLayout.SOUTH);
         window.setContentPane(content);
 
         // Every refresh, from GPS: #here found again and kept, so a client gets it at once.
