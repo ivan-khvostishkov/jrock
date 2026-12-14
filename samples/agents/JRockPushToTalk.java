@@ -255,12 +255,12 @@ public final class JRockPushToTalk {
     //
     // A sentence with "please" in it rather than "Working" or a beep, for the reason
     // FAILED_ALOUD is a sentence: this voice has been answering in sentences all day.
-    private static final String WAIT_ALOUD = "One moment, please.";
+    private static final String WAIT_ALOUD = "One moment.";
 
     // Not twice inside this, though. Two calls that come straight after one another - a
     // location looked up and then the weather for it - would have the second phrase cut
     // the first one off mid-word, automationNarrate stopping whatever is playing, and
-    // "One mom- One moment, please" sounds like a fault rather than a courtesy.
+    // "One mom- One moment" sounds like a fault rather than a courtesy.
     private static final long WAIT_ALOUD_EVERY_MS = 6_000;
 
     // When it was last said. One worker thread does every turn, so this is read and
@@ -1207,7 +1207,7 @@ public final class JRockPushToTalk {
     }
 
     // This agent's OWN words, which are nowhere until it writes them: the fixed phrase a
-    // failed turn ends with, "One moment, please", what became of a letter. Written with
+    // failed turn ends with, "One moment", what became of a letter. Written with
     // its name in front (automationNote with an agent), and only the words after the name
     // are narrated - "Push-to-talk:" is for whoever reads the transcript.
     private static String sayOwnWords(String words) {
@@ -1231,7 +1231,7 @@ public final class JRockPushToTalk {
     // The paper docs agent answers a filing request with four lines - "Filed: <name>",
     // "Scanned: <when>", "Files renamed: <n>", and how to ask about it - and the one
     // thing the operator standing by the scanner wants is the first of them. They asked
-    // for a letter to be filed, heard "One moment, please", and then waited minutes
+    // for a letter to be filed, heard "One moment", and then waited minutes
     // through Ghostscript, xpdf and three model passes.
     //
     // THE NAME IS SPOKEN AS WORDS AND NOT READ OUT AS A FILE NAME (see readableName):
