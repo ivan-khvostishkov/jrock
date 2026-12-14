@@ -5064,8 +5064,10 @@ brand teal, dense and keyboard-first, in the style of a terminal or a mainframe 
   a JRock window to half the screen, and it moves and resizes like any other window.
 - **960 wide is enough.** The window opens 960 px wide — half of a 1920 screen, so two JRock
   windows sit side by side — and every window works at that width. A dialog never opens larger
-  than its window or outside it, and a row of dialog buttons wraps onto a second line rather
-  than being cut off.
+  than its window or outside it — the part of the window that is **on the screen**, so a window
+  hanging off the bottom edge or under the taskbar cannot take a dialog's OK and Cancel with it —
+  and a row of dialog buttons wraps onto a second line rather than being cut off. **Configure
+  scrolls** when it is fitted smaller than its tabs, with OK and Cancel always under it.
 
 ### The window: its size, place, title and icon
 

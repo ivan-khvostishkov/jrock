@@ -9432,8 +9432,16 @@ public class JRock {
         panel.add(aboutBox, BorderLayout.NORTH);
         panel.add(fields, BorderLayout.CENTER);
 
+        // SCROLLED WHEN IT HAS TO BE: a dialog made smaller than its tabs - fitted to a
+        // small window or a small screen - scrolls them, and OK and Cancel stay under it
+        // in full. With room, the scroll pane asks for exactly the panel's size and shows
+        // no bars.
+        javax.swing.JScrollPane panelScroll = new javax.swing.JScrollPane(panel);
+        panelScroll.setBorder(javax.swing.BorderFactory.createEmptyBorder());
+        panelScroll.getVerticalScrollBar().setUnitIncrement(CELL_H);
+        panelScroll.getHorizontalScrollBar().setUnitIncrement(CELL_W);
         int result = javax.swing.JOptionPane.showConfirmDialog(
-                frame, panel, "Configure JRock",
+                frame, panelScroll, "Configure JRock",
                 javax.swing.JOptionPane.OK_CANCEL_OPTION,
                 javax.swing.JOptionPane.PLAIN_MESSAGE);
         if (result != javax.swing.JOptionPane.OK_OPTION) return false;
@@ -10263,7 +10271,11 @@ public class JRock {
         if (parent == null || !parent.isShowing() || !dialog.isShowing()) return;
         if (parent.getWidth() < 50 || parent.getHeight() < 50) return;  // a hidden owner
         wrapButtonRows(dialog);
-        java.awt.Rectangle p = parent.getBounds();
+        // THE PART OF THE PARENT THAT IS ON THE SCREEN, not the parent: a window can hang
+        // off the bottom of the screen or sit under the taskbar, and a dialog fitted to
+        // all of it put its OK and Cancel down there, out of reach.
+        java.awt.Rectangle p = parent.getBounds().intersection(usableScreen(parent));
+        if (p.width < 200 || p.height < 150) p = usableScreen(parent);
         java.awt.Rectangle d = dialog.getBounds();
         int w = Math.min(d.width, p.width);
         if (w != d.width) {
@@ -10279,6 +10291,19 @@ public class JRock {
             dialog.setBounds(x, y, w, h);
             dialog.validate();
         }
+    }
+
+    // The screen a window is mostly on, less its taskbar and docks.
+    static java.awt.Rectangle usableScreen(java.awt.Window w) {
+        java.awt.GraphicsConfiguration gc = w.getGraphicsConfiguration();
+        if (gc == null) {
+            return java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
+                    .getMaximumWindowBounds();
+        }
+        java.awt.Rectangle b = gc.getBounds();
+        java.awt.Insets in = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(gc);
+        return new java.awt.Rectangle(b.x + in.left, b.y + in.top,
+                b.width - in.left - in.right, b.height - in.top - in.bottom);
     }
 
     // The button row of a JOptionPane - the panel Swing names "OptionPane.buttonArea" -
