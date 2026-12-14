@@ -33,9 +33,9 @@ class JRockExtraAnswersTest {
     }
 
     @Test
-    @DisplayName("limit 5 and 20 extra: answers 16-35 alone, then the last five exchanges")
-    void twentyAnswersThenFiveExchanges() {
-        List<String[]> sent = JRock.limitHistory(dialog(), 5, 20);
+    @DisplayName("limit 10 messages and 20 extra: answers 16-35 alone, then the last ten messages")
+    void twentyAnswersThenTenMessages() {
+        List<String[]> sent = JRock.limitHistory(dialog(), 10, 20);
         StringBuilder want = new StringBuilder();
         for (int i = 16; i <= 35; i++) want.append(want.length() == 0 ? "" : " ").append("a").append(i);
         for (int i = 36; i <= 40; i++) want.append(" q").append(i).append(" a").append(i);
@@ -47,13 +47,30 @@ class JRockExtraAnswersTest {
     }
 
     @Test
-    @DisplayName("none extra, no limit, or more extra than there are: what there is")
+    @DisplayName("none extra, unlimited, 0, odd limits, or more extra than there are")
     void edges() {
-        assertThat(texts(JRock.limitHistory(dialog(), 5, 0)))
-                .isEqualTo(texts(JRock.limitHistory(dialog(), 5)));
-        assertThat(JRock.limitHistory(dialog(), 0, 20)).hasSize(80);   // everything already
-        List<String[]> all = JRock.limitHistory(dialog(), 5, 1000);
+        assertThat(texts(JRock.limitHistory(dialog(), 10, 0)))
+                .isEqualTo(texts(JRock.limitHistory(dialog(), 10)));
+        assertThat(JRock.limitHistory(dialog(), -1, 20)).hasSize(80);  // unlimited: everything
+        // 0: no message of the conversation, only the last 20 answers as memory.
+        StringBuilder last20 = new StringBuilder();
+        for (int i = 21; i <= 40; i++) last20.append(last20.length() == 0 ? "" : " ").append("a").append(i);
+        assertThat(texts(JRock.limitHistory(dialog(), 0, 20))).isEqualTo(last20.toString());
+        assertThat(JRock.limitHistory(dialog(), 0, 0)).isEmpty();
+        // An exact count of messages, cut between a question and its answer if it falls there.
+        assertThat(texts(JRock.limitHistory(dialog(), 3))).isEqualTo("a39 q40 a40");
+        List<String[]> all = JRock.limitHistory(dialog(), 10, 1000);
         assertThat(all).hasSize(35 + 10);                               // every earlier answer
         assertThat(all.get(0)[1]).isEqualTo("a1");
+    }
+
+    @Test
+    @DisplayName("a count is a whole number 0 and up; anything else is unlimited")
+    void parsesTheLimit() {
+        assertThat(JRock.parseAppendLimit("4")).isEqualTo(4);
+        assertThat(JRock.parseAppendLimit(" 0 ")).isEqualTo(0);
+        for (String other : new String[] { "Unlimited", "", null, "-1", "-", "----", "abc", "4.5" }) {
+            assertThat(JRock.parseAppendLimit(other)).describedAs("\"" + other + "\"").isEqualTo(-1);
+        }
     }
 }

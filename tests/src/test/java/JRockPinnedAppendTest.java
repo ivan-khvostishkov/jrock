@@ -74,13 +74,14 @@ class JRockPinnedAppendTest extends JRockGuiFixture {
     }
 
     @Test
-    @DisplayName("pinned at 1, a standalone exchange goes along, and each answer adds one")
+    @DisplayName("pinned at 2 messages, a standalone exchange goes along, and each exchange adds two")
     void pinsAppendAtTheLastRequestsAndCountsOn() throws Exception {
         awaitReadyCount(1);
         field("promptCacheOn").set(null, false);
         JCheckBox append = checkBox("Append");
         assertThat(selected(append)).describedAs("Append, as a fresh folder has it").isFalse();
-        assertThat(text(append)).describedAs("the label: no Append limit set").isEqualTo("Append (\u221e)");
+        assertThat(text(append)).describedAs("the box says Append, nothing more").isEqualTo("Append");
+        assertThat(count()).describedAs("the count beside it: no Append limit set").isEqualTo("\u221e");
 
         // Two standalone exchanges: no Append, so no date in their headers.
         sendAndAwait("Question-one", 1);
@@ -98,35 +99,35 @@ class JRockPinnedAppendTest extends JRockGuiFixture {
         GuiActionRunner.execute(new GuiQuery<Void>() {
             @Override
             protected Void executeInEDT() {
-                count.setValue(1);
+                count.setValue(2);
                 return null;
             }
         });
         press(ask.okButton().target());
-        awaitLogLine("Append pinned: the last 1 request", REPLY_TIMEOUT_SECONDS);
+        awaitLogLine("Append pinned: the last 2 messages", REPLY_TIMEOUT_SECONDS);
         assertThat(selected(append)).describedAs("the box, pinned: not ticked").isFalse();
         assertThat(icon(append)).describedAs("the box, pinned: the dash drawn on it").isTrue();
-        assertThat(text(append)).describedAs("the label, pinned at 1").isEqualTo("Append (1+)");
+        assertThat(count()).describedAs("the count, pinned at 2").isEqualTo("2+");
 
         // The standalone Question-two goes along, Question-one does not.
         sendAndAwait("Question-three", 3);
         assertThat(requests.get(2)).contains("Question-two").contains("Answer-2")
                 .doesNotContain("Question-one");
-        assertThat(logPane().text()).contains("(Append 1+: 1 earlier request, 2 prior turns)");
-        assertThat(field("appendPinned").get(null)).isEqualTo(2);
-        assertThat(text(append)).describedAs("the label, one answer later").isEqualTo("Append (2+)");
+        assertThat(logPane().text()).contains("(Append 2+: 2 earlier messages)");
+        assertThat(field("appendPinned").get(null)).isEqualTo(4);
+        assertThat(count()).describedAs("the count, one exchange later").isEqualTo("4+");
 
         // And the pin grows: two and three now, still not one.
         sendAndAwait("Question-four", 4);
         assertThat(requests.get(3)).contains("Question-two").contains("Question-three")
                 .contains("Answer-3").doesNotContain("Question-one");
-        assertThat(field("appendPinned").get(null)).isEqualTo(3);
+        assertThat(field("appendPinned").get(null)).isEqualTo(6);
 
         // A click on the box leaves it: empty, and the next message stands alone.
         clickOn(append);
         awaitLogLine("Append pinned: off", REPLY_TIMEOUT_SECONDS);
         assertThat(field("appendPinned").get(null)).isEqualTo(-1);
-        assertThat(text(append)).describedAs("the label, out of the pin").isEqualTo("Append (\u221e)");
+        assertThat(count()).describedAs("the count, out of the pin").isEqualTo("\u221e");
         assertThat(selected(append)).isFalse();
         assertThat(icon(append)).isFalse();
         sendAndAwait("Question-five", 5);
@@ -139,6 +140,16 @@ class JRockPinnedAppendTest extends JRockGuiFixture {
         assertThat(requests.get(5)).contains("Question-three").contains("Question-four")
                 .doesNotContain("Question-one").doesNotContain("Question-two")
                 .doesNotContain("Question-five");
+    }
+
+    private String count() {
+        final javax.swing.JLabel label = window.label("appendCount").target();
+        return GuiActionRunner.execute(new GuiQuery<String>() {
+            @Override
+            protected String executeInEDT() {
+                return label.getText();
+            }
+        });
     }
 
     private static String text(final JCheckBox box) {

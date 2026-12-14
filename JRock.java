@@ -1398,18 +1398,22 @@ public class JRock {
     // "Ivan" and the one a flow files letters in is nobody.
     private static final String CONFIG_OPERATOR = "operator";
     private static volatile String operatorName = "";
-    // How many earlier requests Append sends, each with the answers after it: a
-    // positive number, and absent (or 0) is all of them. Per folder, like the model it
-    // is usually a matter of - one model's context holds a long conversation, another's
-    // does not.
+    // How many earlier messages Append sends (see historyLimit below). Per folder, like
+    // the model it is usually a matter of - one model's context holds a long
+    // conversation, another's does not.
     private static final String CONFIG_HISTORY_LIMIT = "history-limit";
-    private static volatile int historyLimit = 0;
+    // COUNTED IN MESSAGES, each request and each answer one: 2 is the last two messages,
+    // whichever they are - not two requests with their answers. 0 is none of them: the
+    // prompt alone (and the extra answers below, if any). UNLIMITED IS -1, written as
+    // such in the config; absent reads as unlimited too.
+    private static volatile int historyLimit = -1;
+    static final int HISTORY_ALL = -1;
     private static final String HISTORY_UNLIMITED = "Unlimited";
     // EXTRA ANSWERS: with an Append limit set, this many more of the assistant's answers
     // from before the limit go too - the answers alone, without the operator messages
-    // they answered. Append limit 5 and 20 extra: the 20 answers before the last five
-    // requests, then the five requests with their answers - 25 answers, 5 operator
-    // messages. For a voice conversation, whose requests cost as much in tokens as they
+    // they answered. Append limit 10 and 20 extra: the 20 answers before the last ten
+    // messages, then those ten. Limit 0 and 20 extra: the last 20 answers alone, as a
+    // long-term memory with no question resent. For a voice conversation, whose requests cost as much in tokens as they
     // say little, where the model should still have its own words to the letter - not
     // a summary of them. 0, the default, is none. Nothing to add when there is no limit:
     // everything goes already.
@@ -1432,26 +1436,19 @@ public class JRock {
     // checkbox's default.
     private static final String CONFIG_HISTORY = "history";
     private static volatile boolean historyOn = false;
-    // PINNED APPEND (Ctrl+Shift+E, or Shift+click on Append): the last N requests, each
-    // with its answers, go with the next message - EVERY answered one, the standalone
-    // ones too, which the plain Append leaves out - and each answer that comes back adds
-    // one, so the conversation grows from the point it was pinned at. -1 is off. The
+    // PINNED APPEND (Ctrl+Shift+E, or Shift+click on Append): the last N messages go with
+    // the next one - EVERY answered exchange's, the standalone ones too, which the plain
+    // Append leaves out - and each exchange that comes back adds two, the request and its
+    // answer, so the conversation grows from the point it was pinned at. -1 is off. The
     // box shows a dash while it is on. Not kept in the config: it is a moment's choice
     // about this log, and a click on the box ends it. Reset when the folder changes,
     // the count being a count of THIS log's messages.
     private static volatile int appendPinned = -1;
     private static volatile Path appendPinnedDir;
 
-    // The last n requests of a dialog, each with its answers; none for 0 (pinned Append).
+    // The last n messages of a dialog; none for 0 (pinned Append).
     static java.util.List<String[]> pinnedHistory(java.util.List<String[]> dialog, int n) {
         return n <= 0 ? new java.util.ArrayList<>() : limitHistory(dialog, n);
-    }
-
-    // How many requests a dialog holds - what a pin can reach back to at most.
-    static int requestCount(java.util.List<String[]> dialog) {
-        int n = 0;
-        for (String[] turn : dialog) if (ROLE_HUMAN.equals(turn[0])) n++;
-        return n;
     }
 
     // How the include dialog, Include directory and the automations take the file types
@@ -1594,7 +1591,7 @@ public class JRock {
             windowBounds = trimmed(settings.get(CONFIG_WINDOW));
             clockOn = !"false".equalsIgnoreCase(settings.get(CONFIG_CLOCK));
             operatorName = trimmed(settings.get(CONFIG_OPERATOR));
-            historyLimit = parseHistoryLimit(settings.get(CONFIG_HISTORY_LIMIT), 0);
+            historyLimit = parseAppendLimit(settings.get(CONFIG_HISTORY_LIMIT));
             historyExtra = parseHistoryLimit(settings.get(CONFIG_HISTORY_EXTRA), 0);
             displayLimit = parseHistoryLimit(settings.get(CONFIG_DISPLAY_LIMIT), 0);
             historyOn = "true".equalsIgnoreCase(settings.get(CONFIG_HISTORY));
@@ -1683,7 +1680,7 @@ public class JRock {
         if (historyExtra > 0) {   // none: left out, which reads back as none
             appendSetting(text, CONFIG_HISTORY_EXTRA, String.valueOf(historyExtra));
         }
-        if (historyLimit > 0) {   // unlimited: left out, which reads back as unlimited
+        {   // always written: -1 is unlimited, 0 is the prompt alone
             appendSetting(text, CONFIG_HISTORY_LIMIT, String.valueOf(historyLimit));
         }
         if (displayLimit > 0) {   // all of it: left out, the same way
@@ -1791,19 +1788,25 @@ public class JRock {
         }
     }
 
-    // The part of the dialog Append sends: the last `limit` requests, each with what
-    // came after it - its answer, or answers - so 4 is at most 8 messages when every
-    // request was answered once. 0 is everything. Cut at a request, never between one
-    // and its answer, so the model never gets an answer without its question.
+    // The part of the dialog Append sends: the last `limit` MESSAGES, requests and
+    // answers each counting one - 4 is four messages - cut exactly there, even between a
+    // request and its answer. 0 is none; -1 (HISTORY_ALL) is everything. A request that
+    // was never answered is not in the dialog to begin with (see dialogHistory), so it
+    // is not counted either.
     static java.util.List<String[]> limitHistory(java.util.List<String[]> dialog, int limit) {
-        if (limit <= 0) return dialog;
-        int requests = 0;
-        for (int i = dialog.size() - 1; i >= 0; i--) {
-            if (ROLE_HUMAN.equals(dialog.get(i)[0]) && ++requests == limit) {
-                return dialog.subList(i, dialog.size());
-            }
-        }
-        return dialog;
+        if (limit < 0 || limit >= dialog.size()) return dialog;
+        return dialog.subList(dialog.size() - limit, dialog.size());
+    }
+
+    // The Append limit as the config file or Configure has it: a whole number of
+    // messages, 0 and up. ANYTHING ELSE IS UNLIMITED - "Unlimited", nothing at all, and
+    // equally "-1", "-", "----" or a typo: what is not a count is not a limit, so a
+    // negative number cannot be entered, it simply reads as no limit.
+    static int parseAppendLimit(String text) {
+        if (text == null) return HISTORY_ALL;
+        String t = text.trim();
+        if (!t.matches("\\d{1,9}")) return HISTORY_ALL;
+        return Integer.parseInt(t);
     }
 
     // limitHistory, and in front of what it keeps, the last `extra` answers from before
@@ -1811,7 +1814,7 @@ public class JRock {
     static java.util.List<String[]> limitHistory(java.util.List<String[]> dialog, int limit,
                                                  int extra) {
         java.util.List<String[]> kept = limitHistory(dialog, limit);
-        if (extra <= 0 || kept.size() == dialog.size()) return kept;
+        if (limit < 0 || extra <= 0 || kept.size() == dialog.size()) return kept;
         java.util.List<String[]> before = dialog.subList(0, dialog.size() - kept.size());
         java.util.LinkedList<String[]> answers = new java.util.LinkedList<>();
         for (int i = before.size() - 1; i >= 0 && answers.size() < extra; i--) {
@@ -4574,17 +4577,12 @@ public class JRock {
             // the cost line further down is only meaningful next to it.
             String calling = "Calling [" + MODEL_ID + "] at " + pathOf(endpoint());
             // What the Append box's number came to for THIS send: the label shows the
-            // setting, and how many earlier requests there are to send is the log's, as
+            // setting, and how many earlier messages there are to send is the log's, as
             // it stands now - reloaded or edited outside JRock, it may be fewer.
-            int carried = requestCount(history);
-            log.gray(pinned >= 0
-                    ? calling + " (Append " + pinned + "+: " + carried + " earlier request"
-                      + (carried == 1 ? "" : "s") + ", " + history.size() + " prior turns) ..."
-                    : extend
-                    ? calling + " (Append " + (historyLimit > 0 ? String.valueOf(historyLimit)
-                            + (historyExtra > 0 ? " + " + historyExtra + " answers" : "")
-                            : "\u221e") + ": " + carried + " earlier request"
-                      + (carried == 1 ? "" : "s") + ", " + history.size() + " prior turns) ..."
+            int carried = history.size();
+            log.gray(extend
+                    ? calling + " (Append " + appendCount() + ": " + carried + " earlier message"
+                      + (carried == 1 ? "" : "s") + ") ..."
                     : calling + " ...");
             // The line is not quite silent while the answer is on its way (see crackleOn).
             requestInFlight = true;
@@ -4831,7 +4829,13 @@ public class JRock {
             extendSide.add(mic);
         }
         extendSide.add(javax.swing.Box.createHorizontalStrut(10));
+        appendCountLabel = new javax.swing.JLabel(appendCount());
+        appendCountLabel.setName("appendCount");
+        appendCountLabel.setFont(appendCountLabel.getFont().deriveFont(java.awt.Font.PLAIN));
+        appendCountLabel.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 0, 0, 4));
+        extendSide.add(appendCountLabel);
         extendSide.add(extendMode);
+        showAppendState(extendMode);
 
         javax.swing.JPanel buttonBar = new javax.swing.JPanel(new BorderLayout());
         // Smaller top gap than bottom so the row visually groups with the text
@@ -7472,22 +7476,22 @@ public class JRock {
             + "so the model follows the conversation (Ctrl+E). Shift+click or Ctrl+Shift+E: "
             + "pick how many earlier messages go, standalone ones too, counting on from there";
 
-    // Asks how many earlier requests go along, and pins Append there (see appendPinned).
+    // Asks how many earlier messages go along, and pins Append there (see appendPinned).
     // Cancel changes nothing. EDT.
     private static void pinAppend(JFrame frame, LogView log) {
         Ui live = ui;
         if (live == null) return;
-        int available = requestCount(log.dialogHistory(true));
+        int available = log.dialogHistory(true).size();
         int start = appendPinned >= 0 ? Math.min(appendPinned, available)
                 : Math.min(1, available);
         javax.swing.JSpinner count = new javax.swing.JSpinner(
                 new javax.swing.SpinnerNumberModel(start, 0, available, 1));
         count.setName("appendPinnedCount");
         javax.swing.JPanel ask = new javax.swing.JPanel(new BorderLayout(0, 8));
-        ask.add(new javax.swing.JLabel("<html>How many of the earlier messages, each with "
-                + "its answer, go with the next one?<br>This log has " + available
-                + " answered - the ones sent without Append count too.<br><br>Every answer "
-                + "from now on adds one more, until you click Append.</html>"),
+        ask.add(new javax.swing.JLabel("<html>How many earlier messages - a question and "
+                + "an answer are one each - go with the next one?<br>This log has "
+                + available + " - the ones sent without Append count too.<br><br>Every "
+                + "exchange from now on adds two more, until you click Append.</html>"),
                 BorderLayout.NORTH);
         ask.add(count, BorderLayout.CENTER);
         int answer = javax.swing.JOptionPane.showConfirmDialog(frame, ask,
@@ -7505,9 +7509,9 @@ public class JRock {
         historyOn = false;   // the box is the dash, not the tick
         saveConfigQuietly();
         showAppendState(live.extend);
-        log.gray("Append pinned: the last " + n + " request" + (n == 1 ? "" : "s")
-                + " with their answers, standalone ones too, go with the next message, and "
-                + "each answer adds one. Click Append to leave it.");
+        log.gray("Append pinned: the last " + n + " message" + (n == 1 ? "" : "s")
+                + ", standalone ones too, go with the next one, and each exchange adds two. "
+                + "Click Append to leave it.");
         log.gray("");
     }
 
@@ -7527,28 +7531,44 @@ public class JRock {
     // newer choice, and stands. EDT.
     private static void countPinnedAnswer(int pinned) {
         if (pinned < 0 || appendPinned != pinned) return;
-        appendPinned = pinned + 1;
+        appendPinned = pinned + 2;   // the request and its answer: two messages more
         Ui live = ui;
         if (live != null) showAppendState(live.extend);
     }
 
-    // The Append box's label says how much goes along: "Append (4)" for the Append limit
-    // in Configure, "Append (\u221e)" for no limit - numbers that stay put - and
-    // "Append (2+)" in the pinned Append, whose count goes up by one with every answer.
-    // The plain count is the SETTING; how many requests a send really carries is worked
-    // out from the log when it goes (a log reloaded or changed outside JRock may hold
-    // more or fewer), and the "Calling" line in the log says what it came to. The pinned
-    // count is this session's own and is what goes.
+    // The box itself just says Append; how much goes along is the count beside it (see
+    // appendCount). The count is the SETTING; how many messages a send really carries is
+    // worked out from the log when it goes (a log reloaded or changed outside JRock may
+    // hold fewer), and the "Calling" line in the log says what it came to.
     static String appendLabel() {
-        if (appendPinned >= 0) return "Append (" + appendPinned + "+)";
-        return "Append (" + (historyLimit > 0 ? String.valueOf(historyLimit) : "\u221e") + ")";
+        return "Append";
     }
+
+    // THE COUNT, LEFT OF THE BOX, with no brackets: "2 + 10" - the Append limit and the
+    // extra answers, from Configure - "2" with no extra answers, "\u221e" with no limit,
+    // and "5+" while pinned, growing with each exchange.
+    static String appendCount() {
+        if (appendPinned >= 0) return appendPinned + "+";
+        if (historyLimit < 0) return "\u221e";
+        return historyLimit + (historyExtra > 0 ? " + " + historyExtra : "");
+    }
+
+    // The label that shows it, beside the Append box (see appendCount). EDT.
+    private static javax.swing.JLabel appendCountLabel;
 
     // The box drawn as the state is: ticked, empty, or the dash of the pinned Append,
     // with the label and tooltip to match. EDT.
     static void showAppendState(javax.swing.JCheckBox box) {
         if (box == null) return;
         box.setText(appendLabel());
+        if (appendCountLabel != null) {
+            appendCountLabel.setText(appendCount());
+            appendCountLabel.setToolTipText(appendPinned >= 0 ? pinnedTip(appendPinned)
+                    : "How many earlier messages Append sends: the Append limit in "
+                      + "Configure" + (historyExtra > 0 && historyLimit >= 0
+                              ? ", and after the +, the extra answers before them" : "")
+                      + ". \u221e is all of them.");
+        }
         if (appendPinned >= 0) {
             box.setSelected(false);
             box.setIcon(dashIcon());
@@ -7561,9 +7581,9 @@ public class JRock {
     }
 
     private static String pinnedTip(int n) {
-        return "Append pinned: the last " + n + " request" + (n == 1 ? "" : "s")
-                + " go with the next message, standalone ones too, and each answer adds "
-                + "one. Click to leave it; Shift+click or Ctrl+Shift+E to change the number.";
+        return "Append pinned: the last " + n + " message" + (n == 1 ? "" : "s")
+                + " go with the next one, standalone ones too, and each exchange adds "
+                + "two. Click to leave it; Shift+click or Ctrl+Shift+E to change the number.";
     }
 
     // The checkbox with a dash over its box: the third state, as Dialog only draws
@@ -9170,14 +9190,15 @@ public class JRock {
         // How much of the conversation Append sends. Editable, since any number is a
         // number worth having; the list only offers the usual ones.
         javax.swing.JComboBox<String> historyF = new javax.swing.JComboBox<>(new String[] {
-                HISTORY_UNLIMITED, "1", "2", "3", "4", "5", "8", "10", "20", "50" });
+                HISTORY_UNLIMITED, "0", "2", "4", "6", "10", "20", "50", "100" });
         historyF.setEditable(true);
         historyF.setName("historyLimit");
-        historyF.setSelectedItem(historyLimit > 0 ? String.valueOf(historyLimit) : HISTORY_UNLIMITED);
+        historyF.setSelectedItem(historyLimit >= 0 ? String.valueOf(historyLimit) : HISTORY_UNLIMITED);
         historyF.setFont(historyF.getFont().deriveFont(java.awt.Font.PLAIN));
-        historyF.setToolTipText("With Append ticked, how many earlier requests go with "
-                + "each message, each with its answer: 4 sends at most 8 earlier messages. "
-                + "Unlimited sends the whole conversation.");
+        historyF.setToolTipText("With Append ticked, how many earlier messages go with "
+                + "each one - a question and an answer count one each, so 4 is four "
+                + "messages. 0 sends none, only the prompt (and the extra answers). "
+                + "Unlimited, or anything that is not a number, sends the whole conversation.");
         javax.swing.JComboBox<Integer> timeoutF = new javax.swing.JComboBox<>();
         for (int n : CHAT_TIMEOUT_OPTIONS) timeoutF.addItem(n);
         timeoutF.setName("modelTimeout");
@@ -9209,8 +9230,9 @@ public class JRock {
         extraF.setSelectedItem(historyExtra > 0 ? String.valueOf(historyExtra) : HISTORY_EXTRA_NONE);
         extraF.setFont(extraF.getFont().deriveFont(java.awt.Font.PLAIN));
         String extraTip = "With an Append limit, this many more of the assistant's answers "
-                + "from before it go too, without the messages they answered: limit 5 and "
-                + "20 extra sends 25 answers and 5 of your messages. For voice chats, so "
+                + "from before it go too, without the messages they answered: limit 10 and "
+                + "20 extra sends the last 10 messages and the 20 answers before them; "
+                + "limit 0 and 20 extra, the last 20 answers alone. For voice chats, so "
                 + "the model keeps its own words without paying for every request.";
         extraF.setToolTipText(extraTip);
         javax.swing.JLabel extraLabel = new javax.swing.JLabel("+ extra answers:");
@@ -9218,7 +9240,7 @@ public class JRock {
         extraLabel.setToolTipText(extraTip);
         Runnable extraEnabled = () -> {
             Object l = historyF.getEditor().getItem();
-            boolean on = parseHistoryLimit(l == null ? "" : l.toString(), 0) > 0;
+            boolean on = parseAppendLimit(l == null ? "" : l.toString()) >= 0;
             extraF.setEnabled(on);
             extraLabel.setEnabled(on);
         };
@@ -9530,7 +9552,7 @@ public class JRock {
 
         // The Append limit: a value that is no number keeps the one there was.
         Object limit = historyF.getEditor().getItem();
-        historyLimit = parseHistoryLimit(limit == null ? "" : limit.toString(), historyLimit);
+        historyLimit = parseAppendLimit(limit == null ? "" : limit.toString());
         Object extra = extraF.getEditor().getItem();
         String extraText = extra == null ? "" : extra.toString().trim();
         historyExtra = extraText.equalsIgnoreCase(HISTORY_EXTRA_NONE) ? 0
@@ -15875,7 +15897,8 @@ public class JRock {
     // already the operator's own answer to "how much of this conversation still matters",
     // and ten when it does not.
     private static int reloadRequests() {
-        return historyLimit > 0 ? historyLimit : RELOAD_REQUESTS_DEFAULT;
+        // The limit is in messages, and this counts requests: about half as many.
+        return historyLimit >= 0 ? Math.max(1, (historyLimit + 1) / 2) : RELOAD_REQUESTS_DEFAULT;
     }
 
     // An image's dimensions, read straight out of its header.

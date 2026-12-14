@@ -819,8 +819,8 @@ bill, and a guess is not one.
   are left, to read straight through. The label stays *Dialog only*; the box says which: ticked
   on, empty off, the dash in between. A third click shows everything again.
 - **Append** mode (Ctrl+E): each send has the prior dialog appended, so the model sees a
-  continuous conversation (stateless multi-turn) — or only its last requests, each with its
-  answer, when an [**Append limit**](#configure-dialog-top-left-button) §28 is set. In this mode role headers
+  continuous conversation (stateless multi-turn) — or only its last messages, when an
+  [**Append limit**](#configure-dialog-top-left-button) §28 is set. In this mode role headers
   carry **the time and who said it**:
 
   ```
@@ -846,25 +846,25 @@ bill, and a guess is not one.
 
   **Append the last N, standalone ones too: Ctrl+Shift+E, or Shift+click on Append.** For the
   question you sent standalone and now want to follow up — without clearing the log or sending
-  it again with Append on. A dialog asks how many of the earlier messages, each with its answer,
-  go with the next one (1 by default: the last exchange), and **every answered message
-  counts**, dated or not. The box then shows a **dash** — not ticked, not empty — and the count
-  **grows by one with every answer that comes back**, so the conversation goes on from the point
-  you pinned it at and nothing before it:
+  it again with Append on. A dialog asks how many earlier **messages** go with the next one — a
+  question and an answer count one each — and **every answered message counts**, dated or not.
+  The box then shows a **dash** — not ticked, not empty — and the count **grows by two with every
+  exchange that comes back** (the question and its answer), so the conversation goes on from the
+  point you pinned it at and nothing before it:
 
   ```
-  Append pinned: the last 1 request with their answers, standalone ones too, go with the next message, and each answer adds one. Click Append to leave it.
-  Calling [xai.grok-4.3] at /v1/chat/completions (Append 1+: 1 earlier request, 2 prior turns) ...
+  Append pinned: the last 2 messages, standalone ones too, go with the next one, and each exchange adds two. Click Append to leave it.
+  Calling [xai.grok-4.3] at /v1/chat/completions (Append 2+: 2 earlier messages) ...
   ```
 
-  **The label says which Append it is.** Ticked or not, the box reads **Append (4)** — the Append
-  limit from Configure — or **Append (∞)** when there is none: numbers that stay put. Pinned, it
-  reads **Append (2+)**, the `+` saying the number grows: after the next answer it is
-  **Append (3+)**. The pinned number is this session's own and is exactly what goes, whatever
-  happens to the log; the plain one is a limit, and how many requests a send really carries is
-  worked out from the log as it stands when the send goes — a log reloaded or edited outside
-  JRock can hold fewer — so the `Calling` line says what it came to:
-  `(Append 4: 3 earlier requests, 6 prior turns)`.
+  **The count is beside the box, on its left, with no brackets**: the box says just **Append**,
+  and the number to its left says how much goes — **`2 + 10`** for an Append limit of 2 messages
+  and 10 extra answers from Configure, **`2`** with no extra answers, **`∞`** with no limit — and
+  **`5+`** while pinned, the `+` saying it grows: after the next exchange it is `7+`. The pinned
+  number is this session's own and is exactly what goes; the plain one is a limit, and how many
+  messages a send really carries is worked out from the log as it stands when the send goes — a
+  log reloaded or edited outside JRock can hold fewer — so the `Calling` line says what it came
+  to: `(Append 2 + 10: 12 earlier messages)`.
 
   **A click on the box, or Ctrl+E, leaves it**, to the empty box; Shift+click or Ctrl+Shift+E
   again changes the number. It is not kept in the config — it is a choice about this log, and
@@ -1276,7 +1276,7 @@ from inside the running application, and different for every way of launching it
   the clock; absent is not set, and nothing is sent or shown.
   `history$` (`true`/`false`) is the [**Append**](#conversation-log) §08 checkbox; absent is `false`.
   `history-limit$` is the [**Append limit**](#configure-dialog-top-left-button) §28, a number of
-  requests; absent is unlimited, and it is written only once there is a limit.
+  messages: `-1` is unlimited (and so is absent), `0` none.
   `history-extra-answers$` is its **+ extra answers**, a number of answers; absent is none.
   `display-limit$` is the **Log display limit**, a number of log lines the window shows (a
   message counting as one); absent is all of them.
@@ -1296,7 +1296,7 @@ from inside the running application, and different for every way of launching it
 | `record-always-on$` | [Mic always on](#mic-always-on) §30 | `false` |
 | `clock$` | the **Clock** tick | `true` |
 | `operator$` | your name on your header lines, and in the clock | not set, and nothing is sent |
-| `history$` / `history-limit$` | the **Append** tick, and how many requests back | `false`, and unlimited |
+| `history$` / `history-limit$` | the **Append** tick, and how many messages back (`-1` unlimited) | `false`, and unlimited |
 | `prompt-locked$` | the prompt's **Lock**, in a browser tab only | `false` |
 | `include-pdf-as$` / `include-rtf-as$` | which [conversion](#multimodal-includes-ctrli) §13 an include uses | page images, and Markdown |
 | `include-pdf-page-limit$` | how many pages of a PDF an include takes, from the first | `0`: every page |
@@ -1908,8 +1908,8 @@ doing this. The session report gets one line for it, and none when nothing refer
 Includes reloaded from the log: 1 of 3 referred to, 1 with a missing file, 1 not recorded in the log - a send stops until each one is included again (the last 10 requests; "Reload all includes", in the prompt's menu, reads the whole log)
 ```
 
-**A start reads the last few requests, not the whole log** — the folder's
-[**Append limit**](#configure-dialog-top-left-button) §28 when it has one, since that is already
+**A start reads the last few requests, not the whole log** — half the folder's
+[**Append limit**](#configure-dialog-top-left-button) §28 (it counts messages) when it has one, since that is already
 your own answer to how much of this conversation still matters, and **ten** when it does not.
 The reason is an agent's folder rather than a person's: a
 [push-to-talk](#the-first-agent-push-to-talk-jrockpushtotalkjava) §19 JRock records every turn and
@@ -4826,21 +4826,26 @@ session report again, so what changed is visible in the log rather than taken on
   long as it takes (see [**backup and restore**](#backup-and-restore) §12). Reported at startup
   only when it is **on**, so the zips it leaves in the working directory are no surprise.
 - **Append limit** — how much of the conversation [**Append**](#conversation-log) §08 sends with each
-  message — which is only ever the messages that were sent with Append ticked: the last *N* requests, each with the answer after it, so **4** is at most 8 earlier
-  messages before the new prompt. **Unlimited** (the default) sends it all. The cut is always
-  at a request, never between one and its answer. Pick from the list or type any number; a
-  value that is no number keeps the limit there was. An `#include` already sent in a request
-  the limit leaves out is sent again, since the model does not see that request. Kept in
-  `__JRock/jrock-config.txt`, per folder, like the model it usually depends on. The Append box
-  shows it in its label: **Append (4)**, or **Append (∞)** with no limit.
-  **+ extra answers**, on the same line: with a limit set, this many more of the **assistant's
-  answers** from before it go too — the answers alone, without the operator messages they
-  answered, in their order and word for word. Limit **5** and **20** extra sends the 20
-  answers before the last five requests, then those five requests with their answers: 25
-  answers and 5 operator messages. It is for voice chats, where a request is mostly the cost of
-  a recording and says little, while the model should still remember what *it* said exactly —
+  message — which is only ever the messages that were sent with Append ticked: **the last *N*
+  messages, exactly** — a question and an answer count one each, so **4** is four messages, cut
+  where the count falls, even between a question and its answer. A question that was never
+  answered is not counted, and does not go. **0** sends none of them: the prompt alone (plus the
+  extra answers below). **Unlimited** (the default, `-1` in the config) sends it all. Pick from the
+  list or type a whole number; **anything else — `-1`, `-`, a word — reads as Unlimited**, so a
+  negative number cannot be entered. An `#include` already sent in a message the limit leaves
+  out is sent again, since the model does not see that message. Kept in
+  `__JRock/jrock-config.txt`, per folder, like the model it usually depends on. The count left of
+  the Append box shows it: **`4`**, or **`∞`** with no limit.
+  **+ extra answers**, on the same line: with a limit set (0 included), this many more of the
+  **assistant's answers** from before it go too — the answers alone, without the operator
+  messages they answered, in their order and word for word. Limit **10** and **20** extra sends
+  the 20 answers before the last ten messages, then those ten. Limit **0** and **20** extra sends
+  the last 20 answers alone and no question at all — a **long-term memory** of what the model
+  said, with only the new prompt asked. It is for voice chats, where a request is mostly the cost
+  of a recording and says little, while the model should still remember what *it* said exactly —
   no summary, no compaction. **None** is the default; greyed out with no limit, which sends
-  every answer anyway. The Calling line says it: `(Append 5 + 20 answers: ...)`.
+  every answer anyway. The count beside Append shows both, **`10 + 20`**, and so does the
+  Calling line: `(Append 10 + 20: 30 earlier messages)`.
 - **Log display limit** — how many lines of the log the **window** keeps showing; the oldest go
   from the top as new ones arrive. **A message counts as one line** — it is one entry in the
   log, a reference to its file — so none is ever cut in half. It is a **speed** setting only: a
@@ -5948,7 +5953,7 @@ second variant** of its plain twin. The same list is in the window itself, behin
 | Ctrl+P | Print log (or the selected text) / save as PDF |
 | Ctrl+D | Dialog only, then Monolog only, then everything again |
 | Ctrl+E | Toggle Append (send the prior dialog too) |
-| Ctrl+Shift+E | **Append the last N messages**, standalone ones too — asks how many; the box shows a dash and each answer adds one, until Append is clicked |
+| Ctrl+Shift+E | **Append the last N messages**, standalone ones too — asks how many; the box shows a dash, the count beside it reads `N+`, and each exchange adds two, until Append is clicked |
 | Ctrl+M | Open Configure on its **Window** tab (size and on-screen position) |
 | Ctrl+, | Configure |
 | F1 | Help |
