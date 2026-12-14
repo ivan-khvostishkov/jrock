@@ -538,7 +538,7 @@ public final class JRockPushToTalk {
     // was being built. pack() still asks for the size of what is in this window, and it
     // opens at whichever of the two is larger.
     private static final int WINDOW_MIN_CELLS_W = 14;
-    private static final int WINDOW_MIN_CELLS_H = 23;
+    private static final int WINDOW_MIN_CELLS_H = 13;
     private static final int WINDOW_MIN_W = WINDOW_MIN_CELLS_W * JRock.CELL_W;
     private static final int WINDOW_MIN_H = WINDOW_MIN_CELLS_H * JRock.CELL_H;
 
@@ -1914,7 +1914,7 @@ public final class JRockPushToTalk {
     // The status line wraps rather than widening the window for a long reason.
     private static String wrap(String text) {
         String safe = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
-        return "<html><div style='text-align:center;width:300px'>" + safe + "</div></html>";
+        return "<html><div style='width:210px'>" + safe + "</div></html>";
     }
 
     // ---- The window --------------------------------------------------------
@@ -1952,19 +1952,29 @@ public final class JRockPushToTalk {
         status = new javax.swing.JLabel(wrap(READY), javax.swing.SwingConstants.CENTER);
         status.setFont(base.deriveFont(java.awt.Font.PLAIN, 12.5f));
         status.setForeground(MUTED);
-        status.setAlignmentX(java.awt.Component.CENTER_ALIGNMENT);
-        status.setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 0, 18, 0));
+        status.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
+        status.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
+        status.setBorder(javax.swing.BorderFactory.createEmptyBorder(8, 0, 0, 0));
 
         lever = new HandsFreeLever(base.deriveFont(java.awt.Font.PLAIN, 12.5f));
-        lever.setAlignmentX(java.awt.Component.CENTER_ALIGNMENT);
+        lever.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
 
-        javax.swing.JPanel top = new javax.swing.JPanel();
+        // COMPACT IN HEIGHT: the button on the left, the hands-free switch and the status
+        // beside it, rather than the three stacked - the window is about the answer
+        // under them, and a column of controls above it took half its height.
+        javax.swing.JPanel beside = new javax.swing.JPanel();
+        beside.setOpaque(false);
+        beside.setLayout(new javax.swing.BoxLayout(beside, javax.swing.BoxLayout.Y_AXIS));
+        beside.add(javax.swing.Box.createVerticalGlue());
+        beside.add(lever);
+        beside.add(status);
+        beside.add(javax.swing.Box.createVerticalGlue());
+
+        javax.swing.JPanel top = new javax.swing.JPanel(new java.awt.BorderLayout(10, 0));
         top.setOpaque(false);
-        top.setLayout(new javax.swing.BoxLayout(top, javax.swing.BoxLayout.Y_AXIS));
-        top.add(button);
-        top.add(javax.swing.Box.createVerticalStrut(8));
-        top.add(lever);
-        top.add(status);
+        top.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 0, 12, 0));
+        top.add(button, java.awt.BorderLayout.WEST);
+        top.add(beside, java.awt.BorderLayout.CENTER);
 
         answerArea = new javax.swing.JTextPane();
         answerArea.setEditable(false);
@@ -1983,11 +1993,11 @@ public final class JRockPushToTalk {
         scroll.setBorder(new RoundedBorder(HAIRLINE, 10));
         scroll.getViewport().setBackground(PAPER);
         scroll.setBackground(PAPER);
-        scroll.setPreferredSize(new java.awt.Dimension(380, 280));
+        scroll.setPreferredSize(new java.awt.Dimension(380, 170));
 
         javax.swing.JPanel content = new javax.swing.JPanel(new java.awt.BorderLayout());
         content.setBackground(BACKGROUND);
-        content.setBorder(javax.swing.BorderFactory.createEmptyBorder(24, 20, 20, 20));
+        content.setBorder(javax.swing.BorderFactory.createEmptyBorder(12, 14, 14, 14));
         content.add(top, java.awt.BorderLayout.NORTH);
         content.add(scroll, java.awt.BorderLayout.CENTER);
         window.setContentPane(content);
@@ -2097,8 +2107,8 @@ public final class JRockPushToTalk {
     // button would. With the lever on, JRock listens by itself, and a click ends that.
     private static final class TalkButton extends javax.swing.JComponent {
         private static final long serialVersionUID = 1L;   // never leaves this JVM
-        private static final int SIZE = 112;
-        private static final int HALO = 22;
+        private static final int SIZE = 96;
+        private static final int HALO = 16;
 
         private boolean hover;
         private float pulse;   // 0..1, the ring's way out while listening
