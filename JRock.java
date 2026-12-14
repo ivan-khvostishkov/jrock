@@ -1405,6 +1405,17 @@ public class JRock {
     private static final String CONFIG_HISTORY_LIMIT = "history-limit";
     private static volatile int historyLimit = 0;
     private static final String HISTORY_UNLIMITED = "Unlimited";
+    // EXTRA ANSWERS: with an Append limit set, this many more of the assistant's answers
+    // from before the limit go too - the answers alone, without the operator messages
+    // they answered. Append limit 5 and 20 extra: the 20 answers before the last five
+    // requests, then the five requests with their answers - 25 answers, 5 operator
+    // messages. For a voice conversation, whose requests cost as much in tokens as they
+    // say little, where the model should still have its own words to the letter - not
+    // a summary of them. 0, the default, is none. Nothing to add when there is no limit:
+    // everything goes already.
+    private static final String CONFIG_HISTORY_EXTRA = "history-extra-answers";
+    private static volatile int historyExtra = 0;
+    private static final String HISTORY_EXTRA_NONE = "None";
 
     // HOW MUCH OF THE LOG THE WINDOW SHOWS - a speed setting, and nothing else. The pane
     // keeps the last this-many entries on screen and lets the oldest go from the top as
@@ -1584,6 +1595,7 @@ public class JRock {
             clockOn = !"false".equalsIgnoreCase(settings.get(CONFIG_CLOCK));
             operatorName = trimmed(settings.get(CONFIG_OPERATOR));
             historyLimit = parseHistoryLimit(settings.get(CONFIG_HISTORY_LIMIT), 0);
+            historyExtra = parseHistoryLimit(settings.get(CONFIG_HISTORY_EXTRA), 0);
             displayLimit = parseHistoryLimit(settings.get(CONFIG_DISPLAY_LIMIT), 0);
             historyOn = "true".equalsIgnoreCase(settings.get(CONFIG_HISTORY));
             if (isCheerpJ()) {
@@ -1668,6 +1680,9 @@ public class JRock {
         appendSetting(text, CONFIG_OPERATOR, operatorName);          // blank: left out
         appendSetting(text, CONFIG_HISTORY, String.valueOf(historyOn));
         if (isCheerpJ()) appendSetting(text, CONFIG_PROMPT_LOCKED, String.valueOf(promptLocked));
+        if (historyExtra > 0) {   // none: left out, which reads back as none
+            appendSetting(text, CONFIG_HISTORY_EXTRA, String.valueOf(historyExtra));
+        }
         if (historyLimit > 0) {   // unlimited: left out, which reads back as unlimited
             appendSetting(text, CONFIG_HISTORY_LIMIT, String.valueOf(historyLimit));
         }
@@ -1789,6 +1804,22 @@ public class JRock {
             }
         }
         return dialog;
+    }
+
+    // limitHistory, and in front of what it keeps, the last `extra` answers from before
+    // it - the assistant's messages alone, in their order (see historyExtra).
+    static java.util.List<String[]> limitHistory(java.util.List<String[]> dialog, int limit,
+                                                 int extra) {
+        java.util.List<String[]> kept = limitHistory(dialog, limit);
+        if (extra <= 0 || kept.size() == dialog.size()) return kept;
+        java.util.List<String[]> before = dialog.subList(0, dialog.size() - kept.size());
+        java.util.LinkedList<String[]> answers = new java.util.LinkedList<>();
+        for (int i = before.size() - 1; i >= 0 && answers.size() < extra; i--) {
+            if (ROLE_ASSISTANT.equals(before.get(i)[0])) answers.addFirst(before.get(i));
+        }
+        java.util.List<String[]> out = new ArrayList<>(answers);
+        out.addAll(kept);
+        return out;
     }
 
     // What the session report should say about a stored images DPI it could not use.
@@ -4454,7 +4485,7 @@ public class JRock {
             boolean clock = clockOn;
             java.util.List<String[]> history = pinned >= 0
                     ? pinnedHistory(log.dialogHistory(true), pinned)
-                    : extend ? limitHistory(log.dialogHistory(), historyLimit)
+                    : extend ? limitHistory(log.dialogHistory(), historyLimit, historyExtra)
                     : java.util.Collections.emptyList();
             log.human(prompt, extend);
             log.gray("");                        // closes the input message block
@@ -4551,6 +4582,7 @@ public class JRock {
                       + (carried == 1 ? "" : "s") + ", " + history.size() + " prior turns) ..."
                     : extend
                     ? calling + " (Append " + (historyLimit > 0 ? String.valueOf(historyLimit)
+                            + (historyExtra > 0 ? " + " + historyExtra + " answers" : "")
                             : "\u221e") + ": " + carried + " earlier request"
                       + (carried == 1 ? "" : "s") + ", " + history.size() + " prior turns) ..."
                     : calling + " ...");
@@ -9020,6 +9052,36 @@ public class JRock {
         timeoutRow.add(secondsAndClock, BorderLayout.CENTER);
         javax.swing.JPanel historyRow = new javax.swing.JPanel(new BorderLayout(12, 0));
         historyRow.add(historyF, BorderLayout.WEST);
+        // Extra answers on the same line (see historyExtra), greyed out while the limit
+        // is Unlimited - which sends every answer already.
+        javax.swing.JComboBox<String> extraF = new javax.swing.JComboBox<>(new String[] {
+                HISTORY_EXTRA_NONE, "5", "10", "20", "50", "100" });
+        extraF.setEditable(true);
+        extraF.setName("historyExtra");
+        extraF.setSelectedItem(historyExtra > 0 ? String.valueOf(historyExtra) : HISTORY_EXTRA_NONE);
+        extraF.setFont(extraF.getFont().deriveFont(java.awt.Font.PLAIN));
+        String extraTip = "With an Append limit, this many more of the assistant's answers "
+                + "from before it go too, without the messages they answered: limit 5 and "
+                + "20 extra sends 25 answers and 5 of your messages. For voice chats, so "
+                + "the model keeps its own words without paying for every request.";
+        extraF.setToolTipText(extraTip);
+        javax.swing.JLabel extraLabel = new javax.swing.JLabel("+ extra answers:");
+        extraLabel.setFont(plainLabelFont());
+        extraLabel.setToolTipText(extraTip);
+        Runnable extraEnabled = () -> {
+            Object l = historyF.getEditor().getItem();
+            boolean on = parseHistoryLimit(l == null ? "" : l.toString(), 0) > 0;
+            extraF.setEnabled(on);
+            extraLabel.setEnabled(on);
+        };
+        historyF.addActionListener(e -> extraEnabled.run());
+        extraEnabled.run();
+        javax.swing.JPanel extraPart = new javax.swing.JPanel(new BorderLayout(6, 0));
+        extraPart.add(extraLabel, BorderLayout.WEST);
+        extraPart.add(extraF, BorderLayout.CENTER);
+        javax.swing.JPanel extraHolder = new javax.swing.JPanel(new BorderLayout());
+        extraHolder.add(extraPart, BorderLayout.WEST);
+        historyRow.add(extraHolder, BorderLayout.CENTER);
 
         // How much of the log the window shows (see displayLimit): editable like the
         // Append limit, the list only offering round numbers.
@@ -9313,6 +9375,10 @@ public class JRock {
         // The Append limit: a value that is no number keeps the one there was.
         Object limit = historyF.getEditor().getItem();
         historyLimit = parseHistoryLimit(limit == null ? "" : limit.toString(), historyLimit);
+        Object extra = extraF.getEditor().getItem();
+        String extraText = extra == null ? "" : extra.toString().trim();
+        historyExtra = extraText.equalsIgnoreCase(HISTORY_EXTRA_NONE) ? 0
+                : parseHistoryLimit(extraText, historyExtra);
         // The display limit, the same way; the pane is redrawn to it once the dialog has
         // been applied (see applyDisplayLimit).
         Object shownLimit = displayF.getEditor().getItem();
@@ -14723,7 +14789,7 @@ public class JRock {
         // when the user reattaches files.
         boolean alreadyPresent = input.getText().contains(inc.token);
         if (!alreadyPresent && extend) {
-            for (String[] turn : limitHistory(log.dialogHistory(), historyLimit)) {
+            for (String[] turn : limitHistory(log.dialogHistory(), historyLimit, historyExtra)) {
                 if (ROLE_HUMAN.equals(turn[0]) && turn[1].contains(inc.token)) {
                     alreadyPresent = true;
                     break;

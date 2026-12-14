@@ -1277,6 +1277,7 @@ from inside the running application, and different for every way of launching it
   `history$` (`true`/`false`) is the [**Append**](#conversation-log) §08 checkbox; absent is `false`.
   `history-limit$` is the [**Append limit**](#configure-dialog-top-left-button) §28, a number of
   requests; absent is unlimited, and it is written only once there is a limit.
+  `history-extra-answers$` is its **+ extra answers**, a number of answers; absent is none.
   `display-limit$` is the **Log display limit**, a number of log lines the window shows (a
   message counting as one); absent is all of them.
   `request-extra$` is [**extra fields for the request body**](#extra-request-fields-request-extra),
@@ -4793,6 +4794,14 @@ session report again, so what changed is visible in the log rather than taken on
   the limit leaves out is sent again, since the model does not see that request. Kept in
   `__JRock/jrock-config.txt`, per folder, like the model it usually depends on. The Append box
   shows it in its label: **Append (4)**, or **Append (∞)** with no limit.
+  **+ extra answers**, on the same line: with a limit set, this many more of the **assistant's
+  answers** from before it go too — the answers alone, without the operator messages they
+  answered, in their order and word for word. Limit **5** and **20** extra sends the 20
+  answers before the last five requests, then those five requests with their answers: 25
+  answers and 5 operator messages. It is for voice chats, where a request is mostly the cost of
+  a recording and says little, while the model should still remember what *it* said exactly —
+  no summary, no compaction. **None** is the default; greyed out with no limit, which sends
+  every answer anyway. The Calling line says it: `(Append 5 + 20 answers: ...)`.
 - **Log display limit** — how many lines of the log the **window** keeps showing; the oldest go
   from the top as new ones arrive. **A message counts as one line** — it is one entry in the
   log, a reference to its file — so none is ever cut in half. It is a **speed** setting only: a
