@@ -4133,12 +4133,12 @@ one document.
 **The flow is on the window, too: Files with: Doc inventory flow…** — the second row, so it is
 plain what files the letters, and you can start it yourself. It starts the flow with no document
 named, in the documents folder: the flow asks which one in a file chooser and runs in its own
-JRock window, as a person would run it. While it runs, *File the newest* waits its turn — one
+JRock window, as a person would run it. While it runs, *File newest* waits its turn — one
 flow at a time.
 
 ![The paper docs agent: the documents folder row, the question buttons, and what an agent is told](images/windows-12-the-papers-agent.png)
 
-*The documents folder on top, with **Browse...** and **Use**, then the questions as buttons — the
+*The documents folder on top, with **…** (browse) and **Use**, then the questions as buttons — the
 same ones the push-to-talk agent asks it over the socket, so anything an agent can ask, a person
 can press. The box is headed **What an agent is told**: the answer it would hand a model, word
 for word, including which folder it read. The line at the bottom is the socket it is listening

@@ -263,8 +263,8 @@ public final class JRockThunderbird {
     // display scaling, and even the text that happened to be in a label while the window
     // was being built. pack() still asks for the size of what is in this window, and it
     // opens at whichever of the two is larger.
-    private static final int WINDOW_MIN_CELLS_W = 18;
-    private static final int WINDOW_MIN_CELLS_H = 16;
+    private static final int WINDOW_MIN_CELLS_W = 16;
+    private static final int WINDOW_MIN_CELLS_H = 14;
     private static final int WINDOW_MIN_W = WINDOW_MIN_CELLS_W * JRock.CELL_W;
     private static final int WINDOW_MIN_H = WINDOW_MIN_CELLS_H * JRock.CELL_H;
 
@@ -1605,7 +1605,8 @@ public final class JRockThunderbird {
         profileField.setFont(small);
         profileField.setToolTipText("The Thunderbird profile folder to read, "
                 + "e.g. K:\\Thunderbird\\Profiles\\xxxxxxxx.default-release");
-        javax.swing.JButton browse = new javax.swing.JButton("Browse\u2026");
+        javax.swing.JButton browse = new javax.swing.JButton("\u2026");
+        browse.setToolTipText("Browse for the Thunderbird profile folder");
         browse.addActionListener(e -> {
             javax.swing.JFileChooser chooser = new javax.swing.JFileChooser();
             chooser.setDialogTitle("The Thunderbird profile to read");

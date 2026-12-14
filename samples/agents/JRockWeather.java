@@ -118,8 +118,15 @@ public final class JRockWeather {
     // display scaling, and even the text that happened to be in a label while the window
     // was being built. pack() still asks for the size of what is in this window, and it
     // opens at whichever of the two is larger.
-    private static final int WINDOW_MIN_CELLS_W = 16;
-    private static final int WINDOW_MIN_CELLS_H = 13;
+    private static final int WINDOW_MIN_CELLS_W = 12;
+    private static final int WINDOW_MIN_CELLS_H = 9;
+
+    // Between a place and the address it was answered with, in the list (and in a copy).
+    private static final String SERVED_ARROW = "   ->   ";
+
+    private static String html(String text) {
+        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    }
     private static final int WINDOW_MIN_W = WINDOW_MIN_CELLS_W * JRock.CELL_W;
     private static final int WINDOW_MIN_H = WINDOW_MIN_CELLS_H * JRock.CELL_H;
 
@@ -198,7 +205,7 @@ public final class JRockWeather {
         } catch (Stop stop) {
             later(() -> {
                 say("No address for \"" + line + "\": " + stop.getMessage());
-                served.add(0, line + "   ->   (none)");
+                served.add(0, line + SERVED_ARROW + "(none)");
             });
             return "";
         }
@@ -206,7 +213,7 @@ public final class JRockWeather {
 
     private static void served(String line, String url, String how) {
         later(() -> {
-            served.add(0, line + "   ->   " + url);
+            served.add(0, line + SERVED_ARROW + url);
             say("Answered " + line + (how == null ? "." : ", " + how + "."));
         });
     }
@@ -351,7 +358,7 @@ public final class JRockWeather {
         if (base == null) base = new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.PLAIN, 13);
         java.awt.Font small = base.deriveFont(java.awt.Font.PLAIN, 12f);
 
-        locationField = new javax.swing.JTextField("Munich, Bavaria, Lat: 48.13, Lon: 11.59", 28);
+        locationField = new javax.swing.JTextField("Munich, Bavaria, Lat: 48.13, Lon: 11.59", 14);
         locationField.setFont(base.deriveFont(java.awt.Font.PLAIN, 14f));
         locationField.setToolTipText("A location as the geo location agent gives it, with its coordinates");
         askButton = new javax.swing.JButton("Get address");
@@ -383,7 +390,7 @@ public final class JRockWeather {
         status = new javax.swing.JTextArea(1, 1);
         status.setFont(small);
         status.setForeground(MUTED);
-        status.setBorder(javax.swing.BorderFactory.createEmptyBorder(8, 2, 10, 2));
+        status.setBorder(javax.swing.BorderFactory.createEmptyBorder(4, 2, 6, 2));
         status.setEditable(false);
         status.setOpaque(false);
         status.setFocusable(false);
@@ -393,9 +400,28 @@ public final class JRockWeather {
         served = new javax.swing.DefaultListModel<>();
         javax.swing.JList<String> list = new javax.swing.JList<>(served);
         list.setFont(small);
+        // TWO LINES AN ENTRY: the place, then the address it was answered with under it,
+        // rather than "place   ->   address" on one line as wide as both. A copy still
+        // takes the one line (see copyable).
+        list.setCellRenderer(new javax.swing.DefaultListCellRenderer() {
+            private static final long serialVersionUID = 1L;
+            @Override public java.awt.Component getListCellRendererComponent(
+                    javax.swing.JList<?> l, Object value, int index, boolean selected,
+                    boolean focused) {
+                String text = String.valueOf(value);
+                int at = text.indexOf(SERVED_ARROW);
+                String shown = at < 0 ? html(text)
+                        : html(text.substring(0, at)) + "<br>&nbsp;&nbsp;<font color='#6B7280'>"
+                          + html(text.substring(at + SERVED_ARROW.length())) + "</font>";
+                super.getListCellRendererComponent(l, "<html>" + shown + "</html>", index,
+                        selected, focused);
+                setBorder(javax.swing.BorderFactory.createEmptyBorder(2, 2, 4, 2));
+                return this;
+            }
+        });
         copyable(list);
         javax.swing.JScrollPane scroll = new javax.swing.JScrollPane(list);
-        scroll.setPreferredSize(new java.awt.Dimension(460, 180));
+        scroll.setPreferredSize(new java.awt.Dimension(300, 90));
 
         listening = new javax.swing.JLabel(" ");
         listening.setFont(small);
@@ -409,7 +435,7 @@ public final class JRockWeather {
 
         javax.swing.JPanel content = new javax.swing.JPanel(new java.awt.BorderLayout());
         content.setBackground(BACKGROUND);
-        content.setBorder(javax.swing.BorderFactory.createEmptyBorder(18, 18, 12, 18));
+        content.setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 12, 8, 12));
         content.add(north, java.awt.BorderLayout.NORTH);
         content.add(scroll, java.awt.BorderLayout.CENTER);
         content.add(listening, java.awt.BorderLayout.SOUTH);

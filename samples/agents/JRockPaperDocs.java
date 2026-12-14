@@ -209,8 +209,8 @@ public final class JRockPaperDocs {
     // display scaling, and even the text that happened to be in a label while the window
     // was being built. pack() still asks for the size of what is in this window, and it
     // opens at whichever of the two is larger.
-    private static final int WINDOW_MIN_CELLS_W = 20;
-    private static final int WINDOW_MIN_CELLS_H = 18;
+    private static final int WINDOW_MIN_CELLS_W = 15;
+    private static final int WINDOW_MIN_CELLS_H = 13;
     private static final int WINDOW_MIN_W = WINDOW_MIN_CELLS_W * JRock.CELL_W;
     private static final int WINDOW_MIN_H = WINDOW_MIN_CELLS_H * JRock.CELL_H;
 
@@ -844,7 +844,7 @@ public final class JRockPaperDocs {
     // same job either way and the flow is the only thing that does it.
     // The doc inventory flow, started by hand with no document: it asks for one itself.
     // Not waited for and not timed - a person is choosing a file and watching it run -
-    // but it is the flow that is running, so "File the newest" waits its turn.
+    // but it is the flow that is running, so "File newest" waits its turn.
     private static void openFlow() {
         Process already = flowRunning;
         if (already != null && already.isAlive()) {
@@ -1129,11 +1129,14 @@ public final class JRockPaperDocs {
         java.awt.Font small = base.deriveFont(java.awt.Font.PLAIN, 12f);
         java.awt.Font fixed = new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12);
 
-        folderField = new javax.swing.JTextField(documentsFolder().toString(), 28);
+        folderField = new javax.swing.JTextField(documentsFolder().toString(), 12);
         folderField.setFont(small);
         folderField.setToolTipText("The one folder: where the scanner writes its PDFs, and "
                 + "where kept answers are saved");
-        javax.swing.JButton browse = new javax.swing.JButton("Browse…");
+        // "...", as a file chooser's button is drawn beside a path: the window is one of
+        // a dashboard of them, and "Browse..." was the widest thing on its row.
+        javax.swing.JButton browse = new javax.swing.JButton("\u2026");
+        browse.setToolTipText("Browse for the documents folder");
         browse.addActionListener(e -> {
             javax.swing.JFileChooser chooser = new javax.swing.JFileChooser();
             chooser.setDialogTitle("The documents folder");
@@ -1158,7 +1161,9 @@ public final class JRockPaperDocs {
 
         javax.swing.JPanel folderRow = new javax.swing.JPanel(new java.awt.BorderLayout(8, 0));
         folderRow.setOpaque(false);
-        folderRow.add(new javax.swing.JLabel("Documents folder:"), java.awt.BorderLayout.WEST);
+        javax.swing.JLabel folderLabel = new javax.swing.JLabel("Folder:");
+        folderLabel.setToolTipText("The documents folder");
+        folderRow.add(folderLabel, java.awt.BorderLayout.WEST);
         folderRow.add(folderField, java.awt.BorderLayout.CENTER);
         folderRow.add(folderButtons, java.awt.BorderLayout.EAST);
 
@@ -1166,7 +1171,7 @@ public final class JRockPaperDocs {
         // inventory flow's work (samples/flows/JRockDocInventory.java), and this button
         // starts it the way a person would, with no document named - it asks for one in
         // a file chooser opened in the documents folder, and then runs in its own JRock
-        // window. "File the newest" below runs the same flow on the newest scan by itself.
+        // window. "File newest" below runs the same flow on the newest scan by itself.
         javax.swing.JButton flowButton = new javax.swing.JButton("Doc inventory flow\u2026");
         flowButton.setToolTipText("Start the doc inventory flow yourself: it asks which "
                 + "document to file, in the documents folder, and runs in a JRock window "
@@ -1187,18 +1192,20 @@ public final class JRockPaperDocs {
         // "Newest" is the newest few documents however long ago they arrived, so the
         // letter scanned last night is still at the top in the morning.
         for (String[] ask : new String[][] { { "Newest", "#recent" },
-                                             { "All documents", "#documents" },
+                                             { "All", "#documents" },
                                              { "Scans", "#scans" },
                                              { "Filed", "#filed" },
-                                             { "File the newest", "#inventory" } }) {
+                                             { "File newest", "#inventory" } }) {
             javax.swing.JButton b = new javax.swing.JButton(ask[0]);
+            b.setToolTipText("Asks what another agent would: " + ask[1]);
             String request = ask[1];
             b.addActionListener(e -> ask(request));
             asks.add(b);
         }
-        javax.swing.JTextField nameField = new javax.swing.JTextField(16);
+        javax.swing.JTextField nameField = new javax.swing.JTextField(9);
         nameField.setToolTipText("Part of a filed letter's name");
-        javax.swing.JButton read = new javax.swing.JButton("What does it say…");
+        javax.swing.JButton read = new javax.swing.JButton("Read\u2026");
+        read.setToolTipText("What does it say: the text of the letter named");
         java.awt.event.ActionListener readIt = e -> {
             String typed = nameField.getText().trim();
             if (typed.isEmpty()) {
@@ -1223,7 +1230,7 @@ public final class JRockPaperDocs {
         // Printing takes a NAME and has no button of its own for "the newest", which
         // #print still answers: a row of buttons is one stray click away from paper, and
         // the request that spends it should be one somebody typed.
-        javax.swing.JButton print = new javax.swing.JButton("Print it…");
+        javax.swing.JButton print = new javax.swing.JButton("Print\u2026");
         print.setToolTipText("Print that document on the default printer, in the best "
                 + "kind there is of it");
         print.addActionListener(e -> {
@@ -1237,7 +1244,7 @@ public final class JRockPaperDocs {
         });
         named.add(print);
 
-        result = new javax.swing.JTextArea(14, 60);
+        result = new javax.swing.JTextArea(7, 36);
         result.setFont(fixed);
         result.setEditable(false);
         result.setLineWrap(true);
@@ -1256,7 +1263,7 @@ public final class JRockPaperDocs {
         status = new javax.swing.JTextArea(1, 1);
         status.setFont(small);
         status.setForeground(MUTED);
-        status.setBorder(javax.swing.BorderFactory.createEmptyBorder(8, 2, 8, 2));
+        status.setBorder(javax.swing.BorderFactory.createEmptyBorder(4, 2, 4, 2));
         status.setEditable(false);
         status.setOpaque(false);
         status.setFocusable(false);
@@ -1286,7 +1293,7 @@ public final class JRockPaperDocs {
 
         javax.swing.JPanel content = new javax.swing.JPanel(new java.awt.BorderLayout());
         content.setBackground(BACKGROUND);
-        content.setBorder(javax.swing.BorderFactory.createEmptyBorder(16, 16, 12, 16));
+        content.setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 12, 8, 12));
         content.add(north, java.awt.BorderLayout.NORTH);
         content.add(scroll, java.awt.BorderLayout.CENTER);
         content.add(listening, java.awt.BorderLayout.SOUTH);
