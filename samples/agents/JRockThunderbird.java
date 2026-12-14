@@ -263,8 +263,8 @@ public final class JRockThunderbird {
     // display scaling, and even the text that happened to be in a label while the window
     // was being built. pack() still asks for the size of what is in this window, and it
     // opens at whichever of the two is larger.
-    private static final int WINDOW_MIN_CELLS_W = 24;
-    private static final int WINDOW_MIN_CELLS_H = 20;
+    private static final int WINDOW_MIN_CELLS_W = 18;
+    private static final int WINDOW_MIN_CELLS_H = 16;
     private static final int WINDOW_MIN_W = WINDOW_MIN_CELLS_W * JRock.CELL_W;
     private static final int WINDOW_MIN_H = WINDOW_MIN_CELLS_H * JRock.CELL_H;
 
@@ -1601,7 +1601,7 @@ public final class JRockThunderbird {
 
         // The profile. One specific folder, typed or browsed to - never a pattern: which
         // profile is read is not something to be guessed at when there are several.
-        profileField = new javax.swing.JTextField(profile == null ? "" : profile.toString(), 40);
+        profileField = new javax.swing.JTextField(profile == null ? "" : profile.toString(), 12);
         profileField.setFont(small);
         profileField.setToolTipText("The Thunderbird profile folder to read, "
                 + "e.g. K:\\Thunderbird\\Profiles\\xxxxxxxx.default-release");
@@ -1630,7 +1630,9 @@ public final class JRockThunderbird {
 
         javax.swing.JPanel profileRow = new javax.swing.JPanel(new java.awt.BorderLayout(8, 0));
         profileRow.setOpaque(false);
-        profileRow.add(new javax.swing.JLabel("Thunderbird profile:"), java.awt.BorderLayout.WEST);
+        javax.swing.JLabel profileLabel = new javax.swing.JLabel("Profile:");
+        profileLabel.setToolTipText("The Thunderbird profile folder to read");
+        profileRow.add(profileLabel, java.awt.BorderLayout.WEST);
         profileRow.add(profileField, java.awt.BorderLayout.CENTER);
         profileRow.add(buttons, java.awt.BorderLayout.EAST);
 
@@ -1653,8 +1655,8 @@ public final class JRockThunderbird {
         });
         javax.swing.JPanel emailRow = new javax.swing.JPanel(new java.awt.BorderLayout(8, 0));
         emailRow.setOpaque(false);
-        emailRow.setBorder(javax.swing.BorderFactory.createEmptyBorder(6, 0, 0, 0));
-        emailRow.add(new javax.swing.JLabel("New events from/to:"), java.awt.BorderLayout.WEST);
+        emailRow.setBorder(javax.swing.BorderFactory.createEmptyBorder(4, 0, 2, 0));
+        emailRow.add(new javax.swing.JLabel("Events from/to:"), java.awt.BorderLayout.WEST);
         emailRow.add(emailBox, java.awt.BorderLayout.CENTER);
 
         // What to ask, which is also what an agent can ask.
@@ -1662,10 +1664,14 @@ public final class JRockThunderbird {
                 java.awt.FlowLayout.LEFT, 6, 0));
         asks.setOpaque(false);
         asks.add(label("Calendar:"));
-        for (String[] ask : new String[][] { { "Today", "#today" }, { "This week", "#week" },
-                                             { "Next 5", "#next 5" },
-                                             { "Calendars", "#calendars" } }) {
+        // SHORT CAPTIONS, so a row fits a window a third of a 1600 screen wide; what each
+        // asks for, in full, is its tooltip.
+        for (String[] ask : new String[][] { { "Today", "#today", "Today's events" },
+                                             { "Week", "#week", "This week's events" },
+                                             { "Next 5", "#next 5", "The next 5 events" },
+                                             { "Calendars", "#calendars", "The calendars there are" } }) {
             javax.swing.JButton b = new javax.swing.JButton(ask[0]);
+            b.setToolTipText(ask[2] + " (" + ask[1] + ")");
             String request = ask[1];
             b.addActionListener(e -> refresh(request));
             asks.add(b);
@@ -1685,18 +1691,19 @@ public final class JRockThunderbird {
                 java.awt.FlowLayout.LEFT, 6, 0));
         mailAsks.setOpaque(false);
         mailAsks.add(label("Mail:"));
-        for (String[] ask : new String[][] { { "Latest", "#mail" },
-                                             { "Last 3 days", "#mail 3" },
-                                             { "Unanswered", "#unanswered" },
-                                             { "Senders (5 days)", "#senders 5" },
-                                             { "Mailboxes", "#mailboxes" } }) {
+        for (String[] ask : new String[][] { { "Latest", "#mail", "The latest mail" },
+                                             { "3 days", "#mail 3", "The mail of the last 3 days" },
+                                             { "Unanswered", "#unanswered", "Mail not answered yet" },
+                                             { "Senders", "#senders 5", "Who wrote in the last 5 days" },
+                                             { "Mailboxes", "#mailboxes", "The mailboxes there are" } }) {
             javax.swing.JButton b = new javax.swing.JButton(ask[0]);
+            b.setToolTipText(ask[2] + " (" + ask[1] + ")");
             String request = ask[1];
             b.addActionListener(e -> refresh(request));
             mailAsks.add(b);
         }
         // And the one question that needs a word typed into it.
-        javax.swing.JTextField withField = new javax.swing.JTextField(14);
+        javax.swing.JTextField withField = new javax.swing.JTextField(12);
         withField.setToolTipText("A name or an address: the last mail each way, and how "
                 + "much there has been");
         javax.swing.JButton withButton = new javax.swing.JButton("Mail with\u2026");
@@ -1730,7 +1737,7 @@ public final class JRockThunderbird {
         calendarBox.setLayout(new javax.swing.BoxLayout(calendarBox, javax.swing.BoxLayout.Y_AXIS));
         calendarBox.setOpaque(false);
 
-        briefing = new javax.swing.JTextArea(14, 60);
+        briefing = new javax.swing.JTextArea(8, 40);
         briefing.setFont(fixed);
         briefing.setEditable(false);          // read-only, like everything else here
         briefing.setLineWrap(false);
@@ -1747,7 +1754,7 @@ public final class JRockThunderbird {
         status = new javax.swing.JTextArea(1, 1);
         status.setFont(small);
         status.setForeground(MUTED);
-        status.setBorder(javax.swing.BorderFactory.createEmptyBorder(8, 2, 8, 2));
+        status.setBorder(javax.swing.BorderFactory.createEmptyBorder(4, 2, 4, 2));
         status.setEditable(false);
         status.setOpaque(false);
         status.setFocusable(false);
@@ -1775,7 +1782,7 @@ public final class JRockThunderbird {
 
         javax.swing.JPanel content = new javax.swing.JPanel(new java.awt.BorderLayout());
         content.setBackground(BACKGROUND);
-        content.setBorder(javax.swing.BorderFactory.createEmptyBorder(16, 16, 12, 16));
+        content.setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 12, 8, 12));
         content.add(north, java.awt.BorderLayout.NORTH);
         content.add(text, java.awt.BorderLayout.CENTER);
         content.add(listening, java.awt.BorderLayout.SOUTH);
@@ -1785,7 +1792,8 @@ public final class JRockThunderbird {
         window.setMinimumSize(new java.awt.Dimension(WINDOW_MIN_W, WINDOW_MIN_H));
         // Where it was last left, if it was (see JRock.automationRememberWindow); the
         // first time, beside JRock's window rather than on top of it.
-        if (!JRock.automationRememberWindow(window, ownDirectory().resolve(SETTINGS))) {
+        if (!JRock.automationRememberWindow(window, ownDirectory().resolve(SETTINGS),
+                18, 0, 18, 16)) {
             java.awt.Window jrock = JRock.automationWindow();
             if (jrock != null) {
                 java.awt.Rectangle at = jrock.getBounds();
@@ -3196,7 +3204,7 @@ public final class JRockThunderbird {
         String me = eventEmail.trim();
         if (me.isEmpty()) {
             throw new Stop("no address is set for notes. Pick one in the agent's window "
-                    + "under \"New events from/to\" - a note goes from it to itself.");
+                    + "under \"Events from/to\" - a note goes from it to itself.");
         }
         Path thunderbird = thunderbird();
         if (thunderbird == null) {

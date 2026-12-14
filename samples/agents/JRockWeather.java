@@ -420,7 +420,8 @@ public final class JRockWeather {
         // Beside JRock's window rather than on top of it, so both can be watched.
         // Where it was last left, if it was (see JRock.automationRememberWindow); the
         // first time, beside JRock's window rather than on top of it.
-        if (!JRock.automationRememberWindow(window, ownDirectory().resolve(SETTINGS))) {
+        if (!JRock.automationRememberWindow(window, ownDirectory().resolve(SETTINGS),
+                15, 16, 18, 15)) {
             java.awt.Window jrock = JRock.automationWindow();
             if (jrock != null) {
                 java.awt.Rectangle at = jrock.getBounds();

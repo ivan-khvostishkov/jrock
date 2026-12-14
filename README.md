@@ -2321,8 +2321,22 @@ it as one line, `window=x,y,width,height` — `jrock-browser.txt`, `jrock-locati
 `jrock-papers.txt`, `jrock-thunderbird.txt`, `jrock-timer.txt`, and new for the two that kept
 nothing, `jrock-ptt.txt` and `jrock-weather.txt`. The next start opens it there, so a dashboard
 of agents, or a demo, arranged once stays arranged. A maximized or minimized window is not
-written, and a place no longer on any screen (a monitor unplugged) is not used: the window opens
-beside its JRock window as before. Each agent's JRock window remembers its own place the same way,
+written, and a place no longer on any screen (a monitor unplugged) is not used.
+
+**The first time, each agent opens in its slot of a dashboard** that fills a **1600×900** screen
+— the smallest it is made for — measured on the same 32×27 grid every window's size is given
+in: 50 cells across, 31 down above a taskbar, in two rows.
+
+| | | | |
+|---|---|---|---|
+| **Top**, 16 cells high | Browser 18×16 | Thunderbird 18×16 | Push-to-talk 14×16 |
+| **Bottom**, 15 cells high | Geo location 15×15 | Weather 18×15 | Timer 17×15 |
+
+Every window's smallest size fits its slot (Browser and Thunderbird were made narrower for it:
+two rows of buttons, shorter captions with the full meaning in their tooltips), so all six fit
+side by side. On a bigger screen the dashboard sits at the top left; on one too small for a
+slot, that window opens beside its JRock window instead. Rearrange them and the arrangement is
+what comes back. Each agent's JRock window remembers its own place the same way,
 in its folder's `__JRock/jrock-config.txt`.
 
 JRock does the same thing with **plain text files in a folder you own**. A prompt is a `.txt`
@@ -3598,7 +3612,7 @@ java -cp jrock.jar JRockThunderbird.java --print week      # one briefing, no wi
   the calendar — through its own account, its own server and its own rules, which is the only way
   an event can be there and still be there after the next sync. A row written into `cache.sqlite`
   would be an event no server had heard of, and the sync would wipe it.
-- **The address is picked from a list, never said out loud.** The window's **New events from/to**
+- **The address is picked from a list, never said out loud.** The window's **Events from/to**
   dropdown is filled with the addresses that Thunderbird profile is set up to send from
   (`mail.identity.*.useremail` in `prefs.js`), and the chosen one is remembered in
   `jrock-thunderbird.txt`. The same address is used at **both** ends, and nothing in a request
@@ -4702,6 +4716,7 @@ nothing more subtle than that. What each one does, in full:
 | `automationRelease()` | The agent is **idle**: the prompt is editable and Send free until its next call, which takes them back by itself — after waiting for a send you started meanwhile to be answered, and putting what you had typed aside; the next release (or the end) puts it back. The crackle stops while released. Push-to-talk, Browser, Geo location, Weather and Thunderbird release between requests, so you can use the window while they wait. |
 | `automationWorker(ThreadFactory)` | A single worker thread for an agent's turns that calls `automationRelease()` whenever its queue runs empty. |
 | `automationRememberWindow(Window, Path)` | On the event thread, before the window is shown: puts an agent's window where the `window=` line of its settings file says it was — false when there is none, or it is off every screen — and from then on rewrites that line whenever the window settles after a move or resize, keeping every other line. |
+| `automationRememberWindow(Window, Path, int, int, int, int)` | The same, and with nothing remembered, opens the window in its dashboard slot: column, row, width and height in grid cells (32×27) from the top left of the screen's usable area; false when the slot does not fit the screen. |
 | `automationWindowLine(Path)` | That `window=` line, with its newline, or `""` — for an agent that rewrites its settings file to keep it. |
 
 The "reference" a send returns is a pair of timestamps, because a timestamp already *is* the

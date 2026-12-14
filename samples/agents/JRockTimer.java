@@ -676,7 +676,8 @@ public final class JRockTimer {
         window.pack();
         window.setMinimumSize(new java.awt.Dimension(WINDOW_MIN_W, WINDOW_MIN_H));
         // Where it was last left, if it was (see JRock.automationRememberWindow).
-        if (!JRock.automationRememberWindow(window, ownDirectory().resolve(SETTINGS))) {
+        if (!JRock.automationRememberWindow(window, ownDirectory().resolve(SETTINGS),
+                33, 16, 17, 15)) {
             window.setLocationRelativeTo(null);
         }
         window.setVisible(true);

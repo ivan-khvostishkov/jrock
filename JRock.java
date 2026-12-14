@@ -5786,6 +5786,32 @@ public class JRock {
     }
 
     /**
+     * As automationRememberWindow(window, settings), and with nothing remembered, opens
+     * the window in its SLOT of the agents' dashboard: a place and a size in grid cells
+     * (CELL_W x CELL_H), counted from the top left of the screen's usable area. The six
+     * agents' slots tile a 1600 x 900 screen - 50 x 31 cells above a taskbar - two rows:
+     *
+     *     Browser 18x16      | Thunderbird 18x16 | Push-to-talk 14x16
+     *     Geo location 15x15 | Weather 18x15     | Timer 17x15
+     *
+     * False, and the window left where it is, when the slot does not fit this screen.
+     */
+    public static boolean automationRememberWindow(java.awt.Window window, Path settings,
+                                                   int cellX, int cellY,
+                                                   int cellsW, int cellsH) {
+        if (automationRememberWindow(window, settings)) return true;
+        java.awt.Rectangle usable = java.awt.GraphicsEnvironment
+                .getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        java.awt.Dimension min = window.getMinimumSize();
+        java.awt.Rectangle slot = new java.awt.Rectangle(
+                usable.x + cellX * CELL_W, usable.y + cellY * CELL_H,
+                Math.max(cellsW * CELL_W, min.width), Math.max(cellsH * CELL_H, min.height));
+        if (!usable.contains(slot)) return false;
+        window.setBounds(slot);
+        return true;
+    }
+
+    /**
      * The "window=..." line of an agent's settings file, with its newline, or "" - for
      * an agent rewriting its settings file to keep, so its own settings do not forget
      * where the window was.
@@ -6364,6 +6390,10 @@ public class JRock {
         /** Restores an agent's window from its settings file and remembers it there. */
         boolean automationRememberWindow(java.awt.Window window, Path settings);
 
+        /** The same, opening the window in its dashboard slot (in grid cells) the first time. */
+        boolean automationRememberWindow(java.awt.Window window, Path settings,
+                                         int cellX, int cellY, int cellsW, int cellsH);
+
         /** The "window=..." line of an agent's settings file, or "". */
         String automationWindowLine(Path settings);
     }
@@ -6451,6 +6481,10 @@ public class JRock {
                 java.util.concurrent.ThreadFactory threads) { return JRock.automationWorker(threads); }
         @Override public boolean automationRememberWindow(java.awt.Window window, Path settings) {
             return JRock.automationRememberWindow(window, settings);
+        }
+        @Override public boolean automationRememberWindow(java.awt.Window window, Path settings,
+                int cellX, int cellY, int cellsW, int cellsH) {
+            return JRock.automationRememberWindow(window, settings, cellX, cellY, cellsW, cellsH);
         }
         @Override public String automationWindowLine(Path settings) {
             return JRock.automationWindowLine(settings);

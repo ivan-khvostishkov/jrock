@@ -316,7 +316,7 @@ public final class JRockBrowser {
     // display scaling, and even the text that happened to be in a label while the window
     // was being built. pack() still asks for the size of what is in this window, and it
     // opens at whichever of the two is larger.
-    private static final int WINDOW_MIN_CELLS_W = 20;
+    private static final int WINDOW_MIN_CELLS_W = 18;
     private static final int WINDOW_MIN_CELLS_H = 16;
     private static final int WINDOW_MIN_W = WINDOW_MIN_CELLS_W * JRock.CELL_W;
     private static final int WINDOW_MIN_H = WINDOW_MIN_CELLS_H * JRock.CELL_H;
@@ -2346,7 +2346,7 @@ public final class JRockBrowser {
         java.awt.Font small = base.deriveFont(java.awt.Font.PLAIN, 12f);
         java.awt.Font fixed = new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12);
 
-        askField = new javax.swing.JTextField(28);
+        askField = new javax.swing.JTextField(14);
         askField.setFont(small);
         askField.setToolTipText("An address on one of the hosts on the list, or words to search for");
         javax.swing.JButton page = new javax.swing.JButton("Read page");
@@ -2377,9 +2377,11 @@ public final class JRockBrowser {
                 + "its browser profile is");
         help.addActionListener(e -> showHelp());
 
-        javax.swing.JPanel buttons = new javax.swing.JPanel(new java.awt.FlowLayout(
-                java.awt.FlowLayout.LEFT, 6, 0));
+        // TWO ROWS OF FOUR, not one of seven: a row of seven made the window 640 wide,
+        // and it is one of six agent windows that share a 1600 x 900 screen.
+        javax.swing.JPanel buttons = new javax.swing.JPanel(new java.awt.GridLayout(2, 4, 6, 4));
         buttons.setOpaque(false);
+        buttons.setBorder(javax.swing.BorderFactory.createEmptyBorder(6, 0, 0, 0));
         buttons.add(page);
         buttons.add(search);
         buttons.add(look);
@@ -2390,10 +2392,12 @@ public final class JRockBrowser {
 
         javax.swing.JPanel askRow = new javax.swing.JPanel(new java.awt.BorderLayout(8, 0));
         askRow.setOpaque(false);
-        askRow.add(new javax.swing.JLabel("Address or search:"), java.awt.BorderLayout.WEST);
+        javax.swing.JLabel askLabel = new javax.swing.JLabel("Address/search:");
+        askLabel.setToolTipText("An address to read, or words to search for");
+        askRow.add(askLabel, java.awt.BorderLayout.WEST);
         askRow.add(askField, java.awt.BorderLayout.CENTER);
 
-        result = new javax.swing.JTextArea(14, 58);
+        result = new javax.swing.JTextArea(9, 40);
         result.setFont(fixed);
         result.setEditable(false);
         result.setLineWrap(true);
@@ -2459,7 +2463,7 @@ public final class JRockBrowser {
 
         javax.swing.JPanel content = new javax.swing.JPanel(new java.awt.BorderLayout());
         content.setBackground(BACKGROUND);
-        content.setBorder(javax.swing.BorderFactory.createEmptyBorder(16, 16, 12, 16));
+        content.setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 12, 8, 12));
         content.add(north, java.awt.BorderLayout.NORTH);
         content.add(scroll, java.awt.BorderLayout.CENTER);
         content.add(listening, java.awt.BorderLayout.SOUTH);
@@ -2469,7 +2473,8 @@ public final class JRockBrowser {
         window.setMinimumSize(new java.awt.Dimension(WINDOW_MIN_W, WINDOW_MIN_H));
         // Where it was last left, if it was (see JRock.automationRememberWindow); the
         // first time, beside JRock's window rather than on top of it.
-        if (!JRock.automationRememberWindow(window, ownDirectory().resolve(SETTINGS))) {
+        if (!JRock.automationRememberWindow(window, ownDirectory().resolve(SETTINGS),
+                0, 0, 18, 16)) {
             java.awt.Window jrock = JRock.automationWindow();
             if (jrock != null) {
                 java.awt.Rectangle at = jrock.getBounds();
