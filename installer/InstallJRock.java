@@ -2441,6 +2441,9 @@ public final class InstallJRock {
         next.addActionListener(e -> {
             Step step = steps.get(at);
             next.setEnabled(false);
+            // What this press does is written under a line naming the step, as the
+            // window's first line names it - written with the first thing it logs.
+            pendingHeader = separator(at, step.title);
             String problem = null;
             try {
                 problem = step.onNext.get();
@@ -2526,12 +2529,33 @@ public final class InstallJRock {
     // --check and a run from a terminal read, and what is left when there is no window
     // at all (the log is null until one is built).
     private static void say(String line) {
+        String header;
+        synchronized (InstallJRock.class) {
+            header = pendingHeader;
+            pendingHeader = null;
+        }
+        String text = header == null ? line
+                : header + System.lineSeparator() + line;
         javax.swing.SwingUtilities.invokeLater(() -> {
             if (log == null) return;
-            log.append(line + System.lineSeparator());
+            log.append(text + System.lineSeparator());
             log.setCaretPosition(log.getDocument().getLength());
         });
-        System.out.println(line);
+        // The console gets the same line in plain ASCII: a Windows console in its own
+        // code page prints a box-drawing character as "?".
+        System.out.println(text.replace('\u2500', '-').replace('\u00b7', '-'));
+    }
+
+    // THE STEP A LINE BELONGS TO: set when a page's button is pressed, written above the
+    // first line that press logs - and only then, so a step that did nothing leaves no
+    // empty heading. Lines from work the step left running come under it too, until the
+    // next press names the next step.
+    private static volatile String pendingHeader;
+
+    // "── 3 of 6 · Agents and flows ──", as the window's first line says it.
+    private static String separator(int index, String title) {
+        return "\u2500\u2500 " + (index + 1) + " of " + steps.size() + "   \u00b7   " + title
+                + " \u2500\u2500";
     }
 
     // ---- Small widgets ---------------------------------------------------------
