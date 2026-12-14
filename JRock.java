@@ -6223,6 +6223,9 @@ public class JRock {
 
         /** The agent is idle: the prompt and Send are the operator's until its next call. */
         String automationRelease();
+
+        /** A worker thread for an agent's turns that releases the prompt when it runs out of work. */
+        java.util.concurrent.ExecutorService automationWorker(java.util.concurrent.ThreadFactory threads);
     }
 
     /**
@@ -6304,6 +6307,8 @@ public class JRock {
         }
         @Override public void automationEnd(String note) { JRock.automationEnd(note); }
         @Override public String automationRelease() { return JRock.automationRelease(); }
+        @Override public java.util.concurrent.ExecutorService automationWorker(
+                java.util.concurrent.ThreadFactory threads) { return JRock.automationWorker(threads); }
     };
 
     // The window's own parts, published by createAndShowGui once all of them exist.
