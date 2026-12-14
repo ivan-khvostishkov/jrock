@@ -133,9 +133,9 @@ public final class JRockPushToTalk {
     private static final int FETCHES_MAX = 5;
 
     // What the status line says between turns, and while listening, lever off and on.
-    // No middle dots as separators: next to "Ctrl" one reads as a full stop.
-    private static final String READY =
-            "Hold to talk, or hold Ctrl. Ctrl+Shift for hands-free.";
+    // No middle dots as separators: next to "Ctrl" one reads as a full stop. Not a word
+    // about Ctrl+Shift: the hands-free switch just above says it, "Hands-free (Ctrl+Shift)".
+    private static final String READY = "Hold to talk, or hold Ctrl.";
     private static final String LISTENING_HELD = "Listening\u2026  let go to send";
     private static final String LISTENING_HANDS_FREE =
             "Hands-free: just talk, it sends when you stop. Ctrl or the button ends it.";
