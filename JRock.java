@@ -10486,20 +10486,46 @@ public class JRock {
         if (parent == null || !parent.isShowing() || !dialog.isShowing()) return;
         if (parent.getWidth() < 50 || parent.getHeight() < 50) return;  // a hidden owner
         wrapButtonRows(dialog);
+        // The wrapping button row is a few pixels taller than the row it replaced, and
+        // the dialog was packed before it: grown to what it now wants, or Configure's
+        // scroll pane comes up those few pixels short and shows scroll bars for them.
+        java.awt.Dimension wants = dialog.getPreferredSize();
+        if (wants.width > dialog.getWidth() || wants.height > dialog.getHeight()) {
+            dialog.setSize(Math.max(wants.width, dialog.getWidth()),
+                    Math.max(wants.height, dialog.getHeight()));
+            dialog.validate();
+        }
         // THE PART OF THE PARENT THAT IS ON THE SCREEN, not the parent: a window can hang
         // off the bottom of the screen or sit under the taskbar, and a dialog fitted to
         // all of it put its OK and Cancel down there, out of reach.
-        java.awt.Rectangle p = parent.getBounds().intersection(usableScreen(parent));
-        if (p.width < 200 || p.height < 150) p = usableScreen(parent);
+        java.awt.Rectangle screen = usableScreen(parent);
+        java.awt.Rectangle p = parent.getBounds().intersection(screen);
+        if (p.width < 200 || p.height < 150) p = screen;
         java.awt.Rectangle d = dialog.getBounds();
-        int w = Math.min(d.width, p.width);
-        if (w != d.width) {
-            dialog.setSize(w, d.height);
+        // A DIALOG IS NOT MADE SMALLER THAN IT WANTS TO BE while the screen has room for
+        // it: one that does not fit its window - a small agent window, a display scaled to
+        // 125% - opens at its full size over that window, centred on it and kept on the
+        // screen, rather than shrunk inside it to scroll bars. Only a dialog bigger than
+        // the screen is made smaller (and Configure then scrolls).
+        if (d.width > p.width || d.height > p.height) {
+            int w = Math.min(d.width, screen.width);
+            if (w != d.width) {
+                dialog.setSize(w, d.height);
+                dialog.validate();
+                // Narrower, the wrapped rows may want more height than it had.
+                d.height = Math.max(d.height, dialog.getPreferredSize().height);
+            }
+            int h = Math.min(d.height, screen.height);
+            int x = p.x + (p.width - w) / 2;
+            int y = p.y + (p.height - h) / 2;
+            x = Math.max(screen.x, Math.min(x, screen.x + screen.width - w));
+            y = Math.max(screen.y, Math.min(y, screen.y + screen.height - h));
+            dialog.setBounds(x, y, w, h);
             dialog.validate();
-            // Narrower, the wrapped rows may want more height than it had.
-            d.height = Math.max(d.height, dialog.getPreferredSize().height);
+            return;
         }
-        int h = Math.min(d.height, p.height);
+        int w = d.width;
+        int h = d.height;
         int x = Math.max(p.x, Math.min(d.x, p.x + p.width - w));
         int y = Math.max(p.y, Math.min(d.y, p.y + p.height - h));
         if (x != d.x || y != d.y || w != d.width || h != d.height) {
