@@ -1295,7 +1295,7 @@ from inside the running application, and different for every way of launching it
 | `record-transcribe$` | transcribe a recording into the prompt | `false`: include it as audio |
 | `record-always-on$` | [Mic always on](#mic-always-on) §30 | `false` |
 | `duplex$` | full or half duplex: whether the microphone hears while JRock speaks | full |
-| `speaker-transmit-only$` / `speaker-volume$` / `transmit-max-seconds$` | the speaker as a transmitter: volume 0 except while narrating, the volume then, the most seconds on air | `false`, `80`, no limit |
+| `speaker-transmit-only$` / `speaker-volume$` / `transmit-max-seconds$` / `receive-limit$` | the speaker as a transmitter: volume 0 except while narrating, the volume then, the most seconds on air, and whether that limit stops recordings too | `false`, `80`, no limit, `false` |
 | `clock$` | the **Clock** tick | `true` |
 | `operator$` | your name on your header lines, and in the clock | not set, and nothing is sent |
 | `history$` / `history-limit$` | the **Append** tick, and how many messages back (`-1` unlimited) | `false`, and unlimited |
@@ -5023,12 +5023,20 @@ rather than repeated on every row.
   left as it is, said once in the log. While JRock speaks, a yellow **Speaker** dot blinks beside
   the red **Mic** one in the bottom bar.
   - **Volume while narrating** — a slider and the same number typed, 0–100 %. Default 80.
-  - **Max narration (transmit)** — the longest a narration plays before it is cut, as standards
-    set the most time on air: *No limit*, *PMR446, latched PTT – CEPT ERC/DEC(98)25 – 180 s*,
+  - **Max time on air** — the longest a narration plays before it is cut, as standards set the
+    most time on air: *No limit*, *PMR446, latched PTT – CEPT ERC/DEC(98)25 – 180 s*,
     *PMR446, VOX – ETSI EN 303 405 – 180 s*, or any number of seconds typed in. Counted in the
     audio played, not on the clock, and the log says when a narration was cut.
+  - **Apply to receiving too: a recording stops after it** — the same limit on the way in: a
+    recording started by Ctrl+Space, an agent, or another agent through
+    [push-to-talk's port](#the-first-agent-push-to-talk-jrockpushtotalkjava) §19 stops after
+    that many seconds, and what it got goes on as if the button had been let go. Not *Mic
+    always on*'s own recordings, which end on silence. A hard stop for a client — or a person —
+    that holds the button for ever and does not respect the standard, and a cap on what
+    speech-to-text is paid for. Works with or without the speaker tick.
 
-  Kept per folder as `speaker-transmit-only$`, `speaker-volume$` and `transmit-max-seconds$`.
+  Kept per folder as `speaker-transmit-only$`, `speaker-volume$`, `transmit-max-seconds$` and
+  `receive-limit$`.
 
 In the browser the tab holds the **Narrate with** row alone: the page speaks through whatever
 it already plays sound on, so there is no device to pick, and it hands back no audio, so there

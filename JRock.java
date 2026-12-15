@@ -1380,6 +1380,11 @@ public class JRock {
     private static final String CONFIG_SPEAKER_TRANSMIT = "speaker-transmit-only";
     private static final String CONFIG_SPEAKER_VOLUME = "speaker-volume";
     private static final String CONFIG_TRANSMIT_MAX = "transmit-max-seconds";
+    // THE SAME LIMIT ON THE WAY IN: a recording started by a key, an agent or another
+    // agent's port - anything but Mic always on, which ends on silence - stops after
+    // transmitMaxSeconds. A hard stop for a client or a person who would hold the button
+    // for ever, and a cap on what speech-to-text is paid for.
+    private static final String CONFIG_RECEIVE_LIMIT = "receive-limit";
     // The same for the one microphone Ctrl+Space records from.
     private static final String CONFIG_RECORD_DEVICE = "record-device";
     // Whether a recording is transcribed into the prompt rather than included: true or
@@ -1604,6 +1609,7 @@ public class JRock {
             speakerVolume = volume == null ? SPEAKER_VOLUME_DEFAULT
                     : Math.min(100, parseHistoryLimit(volume, SPEAKER_VOLUME_DEFAULT));
             transmitMaxSeconds = parseHistoryLimit(settings.get(CONFIG_TRANSMIT_MAX), 0);
+            receiveLimitOn = "true".equalsIgnoreCase(settings.get(CONFIG_RECEIVE_LIMIT));
             speakerToIdle();
             windowBounds = trimmed(settings.get(CONFIG_WINDOW));
             clockOn = !"false".equalsIgnoreCase(settings.get(CONFIG_CLOCK));
@@ -1694,6 +1700,7 @@ public class JRock {
         }
         if (halfDuplex) appendSetting(text, CONFIG_DUPLEX, "half");   // full: left out
         appendSetting(text, CONFIG_SPEAKER_VOLUME, String.valueOf(speakerVolume));
+        if (receiveLimitOn) appendSetting(text, CONFIG_RECEIVE_LIMIT, "true");
         if (transmitMaxSeconds > 0) {
             appendSetting(text, CONFIG_TRANSMIT_MAX, String.valueOf(transmitMaxSeconds));
         }
@@ -9141,6 +9148,7 @@ public class JRock {
         javax.swing.JPanel volumeRow = null;
         javax.swing.JComboBox<String> transmitMaxF = null;
         javax.swing.JSlider volumeSlider = null;
+        javax.swing.JCheckBox receiveLimitF = null;
         if (narrateDeviceChoosable() && deviceF != null) {
             transmitF = new javax.swing.JCheckBox(
                     "Speaker on only while narrating (transmitting)", speakerTransmitOnly);
@@ -9178,15 +9186,25 @@ public class JRock {
             transmitMaxF.setSelectedItem(transmitLimitItem(transmitMaxSeconds));
             transmitMaxF.setToolTipText("The longest a narration plays before it is cut - the "
                     + "most time on air a standard allows, or a number of seconds typed in");
+            receiveLimitF = new javax.swing.JCheckBox(
+                    "Apply to receiving too: a recording stops after it", receiveLimitOn);
+            receiveLimitF.setName("receiveLimit");
+            receiveLimitF.setFont(receiveLimitF.getFont().deriveFont(java.awt.Font.PLAIN));
+            receiveLimitF.setToolTipText("A recording started by Ctrl+Space, an agent or "
+                    + "another agent's port stops after this many seconds - not Mic always "
+                    + "on's, which end on silence. A hard stop for a button held for ever, "
+                    + "and a cap on what speech-to-text costs.");
             javax.swing.JCheckBox tick = transmitF;
+            javax.swing.JCheckBox receiveTick = receiveLimitF;
             javax.swing.JComboBox<String> max = transmitMaxF;
             Runnable enable = () -> {
                 boolean on = tick.isSelected();
                 slider.setEnabled(on);
                 number.setEnabled(on);
-                max.setEnabled(on);
+                max.setEnabled(on || receiveTick.isSelected());
             };
             transmitF.addActionListener(e -> enable.run());
+            receiveLimitF.addActionListener(e -> enable.run());
             enable.run();
         }
 
@@ -9515,7 +9533,8 @@ public class JRock {
         if (transmitF != null) {
             addRow(audio, c, row++, "", transmitF);
             addRow(audio, c, row++, "Volume while narrating:", volumeRow);
-            addRow(audio, c, row++, "Max narration (transmit):", transmitMaxF);
+            addRow(audio, c, row++, "Max time on air:", transmitMaxF);
+            addRow(audio, c, row++, "", receiveLimitF);
         }
         if (crackleF != null) {
             // The tone and the button that plays it, on one row: a sound setting whose
@@ -9778,6 +9797,7 @@ public class JRock {
             speakerTransmitOnly = transmitF.isSelected();
             speakerVolume = volumeSlider.getValue();
             transmitMaxSeconds = transmitLimitOf(transmitMaxF.getEditor().getItem());
+            receiveLimitOn = receiveLimitF.isSelected();
             if (narration == null) speakerToIdle();
         }
 
@@ -12526,6 +12546,7 @@ public class JRock {
     static final java.awt.Color SPEAKER_LIT = new java.awt.Color(0xF9A825);
     private static volatile int speakerVolume = SPEAKER_VOLUME_DEFAULT;   // percent
     private static volatile int transmitMaxSeconds = 0;                   // 0: no limit
+    private static volatile boolean receiveLimitOn = false;  // see CONFIG_RECEIVE_LIMIT
     // What was last said about a device whose volume cannot be reached, so it is said
     // once and not at every narration.
     private static volatile String speakerUnreachable;
@@ -13772,6 +13793,11 @@ public class JRock {
                 long checkAt = System.currentTimeMillis() + 2000;
                 long dataAt = System.currentTimeMillis();
                 boolean gone = false;
+                // The limit on receiving (see CONFIG_RECEIVE_LIMIT): not for Mic always
+                // on's own recordings (ears), which end on silence. Counted in audio.
+                int limit = ears == null && receiveLimitOn ? transmitMaxSeconds : 0;
+                long limitBytes = limit <= 0 ? Long.MAX_VALUE : (long) limit * second;
+                boolean cut = false;
                 while (!mine.stop) {
                     int n;
                     try {
@@ -13793,6 +13819,13 @@ public class JRock {
                     }
                     dataAt = now;
                     bytes.write(buf, 0, n);
+                    if (bytes.size() >= limitBytes) {
+                        log.gray("Recording stopped at " + limit + " s: the most time on air "
+                                + "set in Configure > Audio (" + transmitLimitItem(limit)
+                                + "), applied to receiving too.");
+                        cut = true;
+                        break;
+                    }
                     if (ears != null) {
                         ears.feed(buf, n, format.getChannels());
                         if (ears.quietMs >= RECORD_SILENCE_MS) {
@@ -13809,7 +13842,7 @@ public class JRock {
                 // The stop comes as the last word is still being said, so the recording
                 // goes on for RECORD_TAIL_MS more: without it the word is cut off, and a
                 // recognizer hears half a word as another one.
-                if (!gone) {
+                if (!gone && !cut) {
                     int tail = (int) ((long) second * RECORD_TAIL_MS / 1000)
                             / format.getFrameSize() * format.getFrameSize();
                     byte[] rest = new byte[tail];
