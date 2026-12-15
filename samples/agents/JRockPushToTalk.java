@@ -1024,7 +1024,18 @@ public final class JRockPushToTalk {
     }
 
     private static String mailRequest(String about) {
-        String asked = about.toLowerCase(java.util.Locale.ROOT).trim();
+        // "#search invoice" as well as "search invoice": the agent's own words, echoed.
+        String asked = about.toLowerCase(java.util.Locale.ROOT).trim().replaceFirst("^#", "");
+        // SEARCHING, first: the words after it go as they are - and they may hold "from"
+        // or a number that would otherwise be read as a sender or a span of days.
+        java.util.regex.Matcher search = java.util.regex.Pattern
+                .compile("(?:search|find|look for)\\s*(?:for)?\\s*:?\\s*(.+)").matcher(asked);
+        if (search.matches()) return "#search " + search.group(1).trim();
+        // A RANGE OF DAYS, to look further back than the newest forty of a span.
+        java.util.regex.Matcher range = java.util.regex.Pattern
+                .compile(".*?(\\d{4}-\\d{2}-\\d{2})\\s*(?:to|until|-|\u2013|and)?\\s*(\\d{4}-\\d{2}-\\d{2}).*")
+                .matcher(asked);
+        if (range.matches()) return "#mail " + range.group(1) + " " + range.group(2);
         java.util.regex.Matcher with = java.util.regex.Pattern
                 .compile("(?:with|from|to)\\s+(.+)").matcher(asked);
         java.util.regex.Matcher days = java.util.regex.Pattern

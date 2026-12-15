@@ -3508,7 +3508,7 @@ Thunderbird has already written down, which is why **every answer says how fresh
 | `#calendars` `#tentative` `#optional` `#busy` `#free` | which calendars, and what is accepted or free | no |
 | `#new <date> <time> <name>` | writes `jrock-event-nnn.ics` and opens a compose window | no |
 | `#move` `#propose` `#rename` | the same, for an event that exists | no |
-| `#mail` `#unanswered` `#with` `#senders` `#mailboxes` | the listings, out of Thunderbird's index | no |
+| `#mail` `#search` `#unanswered` `#with` `#senders` `#mailboxes` | the listings and the search, out of Thunderbird's index | no |
 | `#message <who>` `#read` | one message as Markdown in `TBFiles/mail/`, its attachments in `TBFiles/attachments/` | **yes** — its own JRock reads it first |
 | `#reply <id> <text>` | a compose window, addressed off the message and never from speech | no |
 | `#note` | what it last said, for the asker to read aloud | no |
@@ -3653,7 +3653,9 @@ So *"have I answered that?"* is a **fact out of the index** rather than a guess 
 | | |
 |---|---|
 | `#mail` | what arrived today — time, who, subject, which account and folder, and which are unread — and never fewer than the latest 10 messages, however old |
-| `#mail 3` | the same over three days, grouped by day |
+| `#mail 3` | the same over three days, grouped by day. **Forty at the most** — a busy mailbox fills that in a day or two — so when a span holds more, the answer says how many there were (*NOT ALL OF IT: 312 messages arrived in this span…*) and names the two ways further back, below |
+| `#mail 2026-11-01 2026-11-15` | what arrived over **those days** — how to page back past the newest forty, a week or a month at a time |
+| `#search invoice telekom` | **every message with all of those words** in its subject, sender, recipients or text, **every date there is**, newest first, with how many match |
 | `#unanswered` | received in the last fortnight with no reply sent, newest first (`#unanswered 30` for longer) |
 | `#with acme` | the last mail each way with somebody, and how much there has been — matched on the address **and** on the name in the address book |
 | `#senders 5` | who wrote in the last five days, with how many each and when they last did |

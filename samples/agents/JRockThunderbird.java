@@ -49,6 +49,10 @@
 //          #new 2026-12-24 Christmas Eve  the same, for a whole day
 //          #move a3f91c 2026-10-20 14:30  move an appointment of your own - and only
 //                                         your own - by the id its line carries
+//          #search <words>                mail with every one of the words in its subject,
+//                                         sender, recipients or text - every date there is
+//          #mail <yyyy-mm-dd> <yyyy-mm-dd>  what arrived over those days: further back than
+//                                         the newest forty of a span
 //          #mail [days]                   what arrived today, or over that many days -
 //                                         and at least the latest 10, however old
 //          #unanswered [days]             received, with no reply sent (default 14)
@@ -397,7 +401,14 @@ public final class JRockThunderbird {
             case "#free":
                 return markEvent(line.substring(what.length()).trim(), zone, false);
             case "#mail":
+                // "#mail 2026-11-01 2026-11-15": the mail of those days, to look further
+                // back than the newest MAIL_LIMIT a span of days holds.
+                if (parts.length >= 3 && parts[1].matches("\\d{4}-\\d{2}-\\d{2}")) {
+                    return mailBetween(parts[1], parts[2], zone);
+                }
                 return mail(daysIn(parts, 1, 0), zone);
+            case "#search":
+                return searchMail(line.substring(what.length()).trim(), zone);
             case "#message":
             case "#read":
                 return message(line.substring(what.length()).trim(), zone);
@@ -419,7 +430,7 @@ public final class JRockThunderbird {
                         + "#tentative [days] or "
                         + "#new <date> [time] [+busy] <name>, #move <id> <date> [time], "
                         + "#rename <id> <name>, #busy <id> or #free <id> about "
-                        + "the calendar, or #mail [days], "
+                        + "the calendar, or #mail [days], #mail <from> <to>, #search <words>, "
                         + "#unanswered [days], #with <somebody>, #senders [days], "
                         + "#message <id or words>, #reply <id> <text> or #mailboxes "
                         + "about the mail.");
@@ -2735,6 +2746,18 @@ public final class JRockThunderbird {
         String heading = days == 0 ? "Mail that arrived today, "
                 + LocalDate.now(zone).format(LONG_DAY)
                 : "Mail that arrived since " + from.format(LONG_DAY);
+        // HOW MANY THE SPAN REALLY HOLDS, when the list could not show them all: a busy
+        // mailbox fills MAIL_LIMIT in a day or two, and a model shown forty messages from
+        // yesterday took them for the whole month and told the operator so. Said with the
+        // two ways further back, in the words of the requests themselves.
+        String more = "";
+        if (inSpan == MAIL_LIMIT) {
+            List<String[]> counted = query(mailDatabase(),
+                    "SELECT count(*) FROM messages m WHERE m.deleted = 0 AND m.folderID IN ("
+                    + idsOf(folders, true) + ") AND m.date >= " + since);
+            long total = counted.isEmpty() ? 0 : number(counted.get(0)[0]);
+            if (total > MAIL_LIMIT) more = moreMailNote(total);
+        }
         if (rows.isEmpty()) {
             return heading + ":\nNothing arrived.\n" + mailFooter();
         }
@@ -2766,7 +2789,125 @@ public final class JRockThunderbird {
                     .append("0".equals(row[4].trim()) ? "  (unread)" : "")
                     .append(row.length > 5 ? "  id " + messageId(row[5]) : "");
         }
+        return out.append('\n').append(more).append(mailFooter()).toString();
+    }
+
+    // What to say under a list that is not all of it: how many there were, and the two
+    // ways to the rest.
+    private static String moreMailNote(long total) {
+        return "\nNOT ALL OF IT: " + total + " messages arrived in this span, and only the "
+                + "newest " + MAIL_LIMIT + " are listed above - older ones are in the index "
+                + "all the same. To find one, search for it by words from its subject, its "
+                + "sender or its text (#search <words>, all of the mail, every date), or list "
+                + "a range of days further back (#mail <yyyy-mm-dd> <yyyy-mm-dd>).\n";
+    }
+
+    // The mail of a range of days, newest first: how a model pages back past the newest
+    // MAIL_LIMIT - a week at a time, a month at a time.
+    private static String mailBetween(String fromText, String toText, ZoneId zone) {
+        LocalDate from, to;
+        try {
+            from = LocalDate.parse(fromText);
+            to = LocalDate.parse(toText);
+        } catch (java.time.format.DateTimeParseException ex) {
+            throw new Stop("#mail wants two dates as yyyy-mm-dd: #mail 2026-11-01 2026-11-15.");
+        }
+        if (to.isBefore(from)) { LocalDate t = from; from = to; to = t; }
+        List<MailFolder> folders = mailFolders();
+        long since = from.atStartOfDay(zone).toInstant().toEpochMilli() * MICROS;
+        long until = to.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() * MICROS;
+        String in = " FROM messages m LEFT JOIN messagesText_content t ON t.docid = m.id"
+                + " WHERE m.deleted = 0 AND m.folderID IN (" + idsOf(folders, true) + ")"
+                + " AND m.date >= " + since + " AND m.date < " + until;
+        List<String[]> rows = query(mailDatabase(),
+                "SELECT m.date, m.folderID, t.c3author, t.c1subject,"
+                + " json_extract(m.jsonAttributes,'$.\"" + READ + "\"'), m.headerMessageID"
+                + in + " ORDER BY m.date DESC LIMIT " + MAIL_LIMIT);
+        String heading = "Mail that arrived from " + from.format(LONG_DAY) + " to "
+                + to.format(LONG_DAY);
+        if (rows.isEmpty()) return heading + ":\nNothing arrived.\n" + mailFooter();
+        String more = "";
+        if (rows.size() == MAIL_LIMIT) {
+            List<String[]> counted = query(mailDatabase(), "SELECT count(*)" + in);
+            long total = counted.isEmpty() ? 0 : number(counted.get(0)[0]);
+            if (total > MAIL_LIMIT) more = moreMailNote(total);
+        }
+        StringBuilder out = new StringBuilder(heading + " (" + rows.size()
+                + (rows.size() == MAIL_LIMIT ? " shown" : "") + ", newest first):");
+        listMail(out, rows, byId(folders), zone);
+        return out.append('\n').append(more).append(mailFooter()).toString();
+    }
+
+    // SEARCHING THE MAIL BY WORDS, every date there is: each word must be somewhere in a
+    // message - its subject, its sender, its recipients or its text - in any letter
+    // case. A model asked about "the invoice from Acme in October" looks for it rather
+    // than scrolling through the newest forty and concluding it does not exist.
+    private static String searchMail(String words, ZoneId zone) {
+        List<String> terms = new ArrayList<>();
+        for (String w : words.toLowerCase(Locale.ROOT).split("\\s+")) {
+            String t = w.replaceAll("^[\"'(]+|[\"'),.;:!?]+$", "");
+            if (t.length() >= 2) terms.add(t);
+        }
+        if (terms.isEmpty()) {
+            throw new Stop("#search wants words to look for, as #search invoice acme.");
+        }
+        List<MailFolder> folders = mailFolders();
+        StringBuilder where = new StringBuilder(" FROM messages m"
+                + " JOIN messagesText_content t ON t.docid = m.id"
+                + " WHERE m.deleted = 0 AND m.folderID IN (" + idsOf(folders, true) + ")");
+        for (String t : terms) {
+            String like = "'%" + t.replace("'", "''") + "%'";
+            where.append(" AND (lower(IFNULL(t.c1subject,'')) LIKE ").append(like)
+                 .append(" OR lower(IFNULL(t.c3author,'')) LIKE ").append(like)
+                 .append(" OR lower(IFNULL(t.c4recipients,'')) LIKE ").append(like)
+                 .append(" OR lower(IFNULL(t.c0body,'')) LIKE ").append(like).append(")");
+        }
+        List<String[]> rows = query(mailDatabase(),
+                "SELECT m.date, m.folderID, t.c3author, t.c1subject,"
+                + " json_extract(m.jsonAttributes,'$.\"" + READ + "\"'), m.headerMessageID"
+                + where + " ORDER BY m.date DESC LIMIT " + MAIL_LIMIT);
+        String heading = "Mail with " + String.join(", ", terms)
+                + " in its subject, sender, recipients or text, every date";
+        if (rows.isEmpty()) {
+            return heading + ":\nNothing matches. Try fewer words, or other words for it.\n"
+                    + mailFooter();
+        }
+        long total = rows.size();
+        if (rows.size() == MAIL_LIMIT) {
+            List<String[]> counted = query(mailDatabase(), "SELECT count(*)" + where);
+            total = counted.isEmpty() ? rows.size() : number(counted.get(0)[0]);
+        }
+        StringBuilder out = new StringBuilder(heading + " (" + total + " match"
+                + (total == 1 ? "" : "es")
+                + (total > rows.size() ? ", the newest " + rows.size() + " shown" : "")
+                + ", newest first):");
+        listMail(out, rows, byId(folders), zone);
+        if (total > rows.size()) {
+            out.append("\nMore match than are listed: add a word, or name the days "
+                    + "(#mail <yyyy-mm-dd> <yyyy-mm-dd>).");
+        }
         return out.append('\n').append(mailFooter()).toString();
+    }
+
+    // The rows as #mail lists them: a heading per day, then time, sender, subject,
+    // folder, unread and the id to read one by.
+    private static void listMail(StringBuilder out, List<String[]> rows,
+                                 Map<Integer, MailFolder> where, ZoneId zone) {
+        LocalDate day = null;
+        for (String[] row : rows) {
+            ZonedDateTime at = when(row[0], zone);
+            if (!at.toLocalDate().equals(day)) {
+                day = at.toLocalDate();
+                out.append("\n").append(day.format(DAY)).append(':');
+            }
+            MailFolder folder = where.get(number(row[1]));
+            out.append("\n  ").append(at.format(CLOCK)).append("  ").append(who(row[2]))
+                    .append("\n      ").append(subjectOf(row[3]))
+                    .append(folder == null ? "" : "  [" + folder.account + " / "
+                            + folder.name + "]")
+                    .append("0".equals(row[4].trim()) ? "  (unread)" : "")
+                    .append(row.length > 5 ? "  id " + messageId(row[5]) : "");
+        }
     }
 
     // What arrived and has had no reply: Gloda's own "replied to" flag, which Thunderbird
