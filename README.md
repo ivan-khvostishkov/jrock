@@ -1294,6 +1294,7 @@ from inside the running application, and different for every way of launching it
 | `record-device$` | the one microphone | nothing set — [Ctrl+Space](#recording-from-the-microphone-ctrlspace) §30 lists them |
 | `record-transcribe$` | transcribe a recording into the prompt | `false`: include it as audio |
 | `record-always-on$` | [Mic always on](#mic-always-on) §30 | `false` |
+| `speaker-transmit-only$` / `speaker-volume$` / `transmit-max-seconds$` | the speaker as a transmitter: volume 0 except while narrating, the volume then, the most seconds on air | `false`, `80`, no limit |
 | `clock$` | the **Clock** tick | `true` |
 | `operator$` | your name on your header lines, and in the clock | not set, and nothing is sent |
 | `history$` / `history-limit$` | the **Append** tick, and how many messages back (`-1` unlimited) | `false`, and unlimited |
@@ -4989,6 +4990,21 @@ rather than repeated on every row.
   into the prompt by Windows speech recognition instead of being included as `@audio`.
 - **Mic always on: record when speech is heard** — under both (see
   [**Mic always on**](#mic-always-on) §30).
+- **Speaker on only while narrating (transmitting)** (Windows) — the mirror of *Mic always on*:
+  the *Narrate on* device is kept at **volume 0**, and turned up only while a narration plays,
+  then back to 0 when it finishes, is stopped or is cut. Made for a speaker output wired into a
+  radio whose **VOX** keys the transmitter on any sound: between answers nothing reaches it — not
+  the crackle, not a system beep. It works on the device's own volume and mute (Java Sound's
+  *Port* for it), so it applies to everything played there; a device with no such control is
+  left as it is, said once in the log. While JRock speaks, a yellow **Speaker** dot blinks beside
+  the red **Mic** one in the bottom bar.
+  - **Volume while narrating** — a slider and the same number typed, 0–100 %. Default 80.
+  - **Max narration (transmit)** — the longest a narration plays before it is cut, as standards
+    set the most time on air: *No limit*, *PMR446, latched PTT – CEPT ERC/DEC(98)25 – 180 s*,
+    *PMR446, VOX – ETSI EN 303 405 – 180 s*, or any number of seconds typed in. Counted in the
+    audio played, not on the clock, and the log says when a narration was cut.
+
+  Kept per folder as `speaker-transmit-only$`, `speaker-volume$` and `transmit-max-seconds$`.
 
 In the browser the tab holds the **Narrate with** row alone: the page speaks through whatever
 it already plays sound on, so there is no device to pick, and it hands back no audio, so there

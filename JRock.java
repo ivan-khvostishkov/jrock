@@ -1370,6 +1370,16 @@ public class JRock {
     // The voice Narrate reads in, by its Windows name - or absent, which is "whichever
     // one speaks the language of the text".
     private static final String CONFIG_NARRATE_VOICE = "narrate-voice";
+    // THE SPEAKER AS A TRANSMITTER (Configure > Audio): the Narrate on device kept at
+    // volume 0, and turned up to speakerVolume only while a narration plays - the mirror
+    // of Mic always on, which listens all the time; this speaks only when it has
+    // something to say. For a speaker output wired into a radio, whose VOX keys the
+    // transmitter on any sound at all: between answers nothing reaches it, not the
+    // crackle, not a system beep. transmitMaxSeconds then cuts a narration at the
+    // longest time on air a standard allows (see TRANSMIT_LIMITS); 0 is no limit.
+    private static final String CONFIG_SPEAKER_TRANSMIT = "speaker-transmit-only";
+    private static final String CONFIG_SPEAKER_VOLUME = "speaker-volume";
+    private static final String CONFIG_TRANSMIT_MAX = "transmit-max-seconds";
     // The same for the one microphone Ctrl+Space records from.
     private static final String CONFIG_RECORD_DEVICE = "record-device";
     // Whether a recording is transcribed into the prompt rather than included: true or
@@ -1588,6 +1598,12 @@ public class JRock {
             recordDevice = (mic == null) ? "" : mic.trim();
             recordTranscribe = "true".equalsIgnoreCase(settings.get(CONFIG_RECORD_TRANSCRIBE));
             micAlwaysOn = "true".equalsIgnoreCase(settings.get(CONFIG_RECORD_ALWAYS_ON));
+            speakerTransmitOnly = "true".equalsIgnoreCase(settings.get(CONFIG_SPEAKER_TRANSMIT));
+            String volume = settings.get(CONFIG_SPEAKER_VOLUME);
+            speakerVolume = volume == null ? SPEAKER_VOLUME_DEFAULT
+                    : Math.min(100, parseHistoryLimit(volume, SPEAKER_VOLUME_DEFAULT));
+            transmitMaxSeconds = parseHistoryLimit(settings.get(CONFIG_TRANSMIT_MAX), 0);
+            speakerToIdle();
             windowBounds = trimmed(settings.get(CONFIG_WINDOW));
             clockOn = !"false".equalsIgnoreCase(settings.get(CONFIG_CLOCK));
             operatorName = trimmed(settings.get(CONFIG_OPERATOR));
@@ -1671,6 +1687,13 @@ public class JRock {
         }
         if (micAlwaysOnAvailable()) {
             appendSetting(text, CONFIG_RECORD_ALWAYS_ON, String.valueOf(micAlwaysOn));
+        }
+        if (speakerTransmitOnly) {
+            appendSetting(text, CONFIG_SPEAKER_TRANSMIT, "true");
+        }
+        appendSetting(text, CONFIG_SPEAKER_VOLUME, String.valueOf(speakerVolume));
+        if (transmitMaxSeconds > 0) {
+            appendSetting(text, CONFIG_TRANSMIT_MAX, String.valueOf(transmitMaxSeconds));
         }
         appendSetting(text, CONFIG_WINDOW, windowBounds);             // blank: left out
         appendSetting(text, CONFIG_CLOCK, String.valueOf(clockOn));
@@ -4843,6 +4866,41 @@ public class JRock {
                 mic.repaint();
             }).start();
             extendSide.add(mic);
+        }
+        // AND THE SPEAKER, while JRock is speaking: a yellow dot, blinking, and
+        // "Speaker" - the transmit side of the Mic beside it. With "Speaker on only while
+        // narrating" this is exactly when the speaker is up; without it, when a narration
+        // plays.
+        if (narrateDeviceChoosable()) {
+            javax.swing.JLabel speaker = new javax.swing.JLabel("Speaker");
+            speaker.setName("speakerIndicator");
+            speaker.setFont(speaker.getFont().deriveFont(java.awt.Font.PLAIN));
+            speaker.setToolTipText("JRock is speaking - narrating on the Narrate on device");
+            boolean[] lit = { true };
+            speaker.setIcon(new javax.swing.Icon() {
+                @Override public void paintIcon(java.awt.Component c, java.awt.Graphics g,
+                                                int x, int y) {
+                    if (!lit[0]) return;
+                    java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
+                    g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING,
+                            java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.setColor(SPEAKER_LIT);
+                    g2.fillOval(x, y + 1, 9, 9);
+                    g2.dispose();
+                }
+                @Override public int getIconWidth() { return 9; }
+                @Override public int getIconHeight() { return 11; }
+            });
+            speaker.setIconTextGap(5);
+            speaker.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 0, 0, 10));
+            speaker.setVisible(false);
+            new javax.swing.Timer(500, e -> {
+                boolean on = narration != null;
+                lit[0] = !lit[0] || !speaker.isVisible();
+                if (on != speaker.isVisible()) speaker.setVisible(on);
+                speaker.repaint();
+            }).start();
+            extendSide.add(speaker);
         }
         extendSide.add(javax.swing.Box.createHorizontalStrut(10));
         appendCountLabel = new javax.swing.JLabel(appendCount());
@@ -9048,6 +9106,61 @@ public class JRock {
                     + " s of quiet ends it. Start with a word to be heard by.");
         }
 
+        // The speaker as a transmitter (see CONFIG_SPEAKER_TRANSMIT): the tick, the volume
+        // while narrating - a slider and the same number typed - and the most time on air.
+        javax.swing.JCheckBox transmitF = null;
+        javax.swing.JPanel volumeRow = null;
+        javax.swing.JComboBox<String> transmitMaxF = null;
+        javax.swing.JSlider volumeSlider = null;
+        if (narrateDeviceChoosable() && deviceF != null) {
+            transmitF = new javax.swing.JCheckBox(
+                    "Speaker on only while narrating (transmitting)", speakerTransmitOnly);
+            transmitF.setName("speakerTransmitOnly");
+            transmitF.setFont(transmitF.getFont().deriveFont(java.awt.Font.PLAIN));
+            transmitF.setToolTipText("The Narrate on device stays at volume 0 and goes up "
+                    + "only while JRock narrates - for a speaker output wired into a radio "
+                    + "keyed by its VOX. The mirror of Mic always on.");
+            javax.swing.JSlider slider = new javax.swing.JSlider(0, 100, speakerVolume);
+            slider.setName("speakerVolume");
+            slider.setOpaque(false);
+            javax.swing.JSpinner number = new javax.swing.JSpinner(
+                    new javax.swing.SpinnerNumberModel(speakerVolume, 0, 100, 1));
+            number.setName("speakerVolumeNumber");
+            slider.addChangeListener(e -> {
+                if (!number.getValue().equals(slider.getValue())) number.setValue(slider.getValue());
+            });
+            number.addChangeListener(e -> {
+                int v = ((Number) number.getValue()).intValue();
+                if (slider.getValue() != v) slider.setValue(v);
+            });
+            volumeRow = new javax.swing.JPanel(new BorderLayout(8, 0));
+            volumeRow.add(slider, BorderLayout.CENTER);
+            javax.swing.JPanel numberPart = new javax.swing.JPanel(new BorderLayout(4, 0));
+            numberPart.add(number, BorderLayout.CENTER);
+            numberPart.add(new javax.swing.JLabel("%"), BorderLayout.EAST);
+            volumeRow.add(numberPart, BorderLayout.EAST);
+            volumeSlider = slider;
+            String[] items = new String[TRANSMIT_LIMITS.length];
+            for (int i = 0; i < items.length; i++) items[i] = TRANSMIT_LIMITS[i][0];
+            transmitMaxF = new javax.swing.JComboBox<>(items);
+            transmitMaxF.setEditable(true);
+            transmitMaxF.setName("transmitMax");
+            transmitMaxF.setFont(transmitMaxF.getFont().deriveFont(java.awt.Font.PLAIN));
+            transmitMaxF.setSelectedItem(transmitLimitItem(transmitMaxSeconds));
+            transmitMaxF.setToolTipText("The longest a narration plays before it is cut - the "
+                    + "most time on air a standard allows, or a number of seconds typed in");
+            javax.swing.JCheckBox tick = transmitF;
+            javax.swing.JComboBox<String> max = transmitMaxF;
+            Runnable enable = () -> {
+                boolean on = tick.isSelected();
+                slider.setEnabled(on);
+                number.setEnabled(on);
+                max.setEnabled(on);
+            };
+            transmitF.addActionListener(e -> enable.run());
+            enable.run();
+        }
+
         // Image resolution: a fixed list, so not editable - unlike the model, an
         // arbitrary number here has no meaning worth supporting.
         javax.swing.JComboBox<Integer> dpiF = new javax.swing.JComboBox<>();
@@ -9370,6 +9483,11 @@ public class JRock {
         javax.swing.JPanel audio = new javax.swing.JPanel(new java.awt.GridBagLayout());
         row = 0;
         if (deviceF != null) addRow(audio, c, row++, "Narrate on:", deviceF);
+        if (transmitF != null) {
+            addRow(audio, c, row++, "", transmitF);
+            addRow(audio, c, row++, "Volume while narrating:", volumeRow);
+            addRow(audio, c, row++, "Max narration (transmit):", transmitMaxF);
+        }
         if (crackleF != null) {
             // The tone and the button that plays it, on one row: a sound setting whose
             // only honest documentation is the sound.
@@ -9625,6 +9743,12 @@ public class JRock {
         }
         if (transcribeF != null) recordTranscribe = transcribeF.isSelected();
         if (alwaysOnF != null) micAlwaysOn = alwaysOnF.isSelected();
+        if (transmitF != null) {
+            speakerTransmitOnly = transmitF.isSelected();
+            speakerVolume = volumeSlider.getValue();
+            transmitMaxSeconds = transmitLimitOf(transmitMaxF.getEditor().getItem());
+            if (narration == null) speakerToIdle();
+        }
 
         // Autobackup: the idle timer reads this when it next fires, so a change here
         // applies to the spell of inactivity that starts the moment this dialog closes.
@@ -12362,6 +12486,139 @@ public class JRock {
 
     // Reads text - already through narrationText - aloud on the configured device, on
     // a thread of its own, and returns at once. The menu item's and automationNarrate's.
+    // ---- The speaker as a transmitter -------------------------------------------
+    // See CONFIG_SPEAKER_TRANSMIT. Desktop only: in the browser the page speaks with the
+    // browser's own voice and JRock reaches no device to turn up or down.
+    private static volatile boolean speakerTransmitOnly = false;
+    static final int SPEAKER_VOLUME_DEFAULT = 80;
+    // The Speaker indicator's dot: amber, the colour of transmitting beside Mic's red.
+    static final java.awt.Color SPEAKER_LIT = new java.awt.Color(0xF9A825);
+    private static volatile int speakerVolume = SPEAKER_VOLUME_DEFAULT;   // percent
+    private static volatile int transmitMaxSeconds = 0;                   // 0: no limit
+    // What was last said about a device whose volume cannot be reached, so it is said
+    // once and not at every narration.
+    private static volatile String speakerUnreachable;
+
+    // THE LONGEST TIME ON AIR, as standards set it, named by the standard. The
+    // dropdown in Configure offers these; any other number of seconds can be typed.
+    //   PMR446, licence-free in Europe: a radio whose push-to-talk can be latched on
+    //   must stop transmitting after 180 s at the most (CEPT ERC/DEC(98)25), and
+    //   equipment without push-to-talk, keyed by VOX, likewise (ETSI EN 303 405).
+    static final String[][] TRANSMIT_LIMITS = {
+            { "No limit", "0" },
+            { "PMR446, latched PTT - CEPT ERC/DEC(98)25 - 180 s", "180" },
+            { "PMR446, VOX - ETSI EN 303 405 - 180 s", "180" },
+    };
+
+    // A limit as the dropdown holds it - one of TRANSMIT_LIMITS, or a typed number of
+    // seconds - back to seconds; anything else is no limit.
+    static int transmitLimitOf(Object item) {
+        String text = item == null ? "" : item.toString().trim();
+        for (String[] one : TRANSMIT_LIMITS) {
+            if (one[0].equals(text)) return Integer.parseInt(one[1]);
+        }
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(\\d{1,5})").matcher(text);
+        return m.find() ? Integer.parseInt(m.group(1)) : 0;
+    }
+
+    // The dropdown's item for a number of seconds: the standard's own name when one says
+    // exactly that, else the number.
+    static String transmitLimitItem(int seconds) {
+        for (String[] one : TRANSMIT_LIMITS) {
+            if (Integer.parseInt(one[1]) == seconds) return one[0];
+        }
+        return seconds + " s";
+    }
+
+    // The volume and mute of an output device, through Java Sound's Port for it: the
+    // device's own level, the one the system's volume mixer shows - so it applies to
+    // everything played on it, the crackle and a system sound as much as Narrate.
+    // level 0..1; 0 also mutes. False when the device has no such control JRock can
+    // reach (a driver without one, or no device of that name).
+    static boolean setOutputLevel(String device, float level) {
+        if (device == null || device.isEmpty()) return false;
+        boolean done = false;
+        for (javax.sound.sampled.Mixer.Info info : javax.sound.sampled.AudioSystem.getMixerInfo()) {
+            String name = info.getName();
+            if (!name.startsWith("Port ")) continue;
+            String port = name.substring(5).trim();
+            // Windows cuts a mixer's name at 31 characters, so the two are matched by
+            // whichever is the beginning of the other.
+            if (port.isEmpty() || !(device.startsWith(port) || port.startsWith(device))) continue;
+            javax.sound.sampled.Mixer mixer = javax.sound.sampled.AudioSystem.getMixer(info);
+            java.util.List<javax.sound.sampled.Line.Info> lines = new ArrayList<>();
+            lines.addAll(java.util.Arrays.asList(mixer.getTargetLineInfo()));
+            lines.addAll(java.util.Arrays.asList(mixer.getSourceLineInfo()));
+            for (javax.sound.sampled.Line.Info li : lines) {
+                if (!(li instanceof javax.sound.sampled.Port.Info)) continue;
+                try {
+                    javax.sound.sampled.Line line = mixer.getLine(li);
+                    line.open();
+                    try {
+                        done |= applyLevel(line.getControls(), level);
+                    } finally {
+                        line.close();
+                    }
+                } catch (javax.sound.sampled.LineUnavailableException | RuntimeException skip) {
+                    // a port that cannot be opened: try the next one
+                }
+            }
+        }
+        return done;
+    }
+
+    private static boolean applyLevel(javax.sound.sampled.Control[] controls, float level) {
+        boolean done = false;
+        for (javax.sound.sampled.Control c : controls) {
+            if (c instanceof javax.sound.sampled.CompoundControl) {
+                done |= applyLevel(((javax.sound.sampled.CompoundControl) c).getMemberControls(), level);
+            } else if (c instanceof javax.sound.sampled.FloatControl
+                    && c.getType() == javax.sound.sampled.FloatControl.Type.VOLUME) {
+                javax.sound.sampled.FloatControl v = (javax.sound.sampled.FloatControl) c;
+                v.setValue(v.getMinimum() + (v.getMaximum() - v.getMinimum()) * level);
+                done = true;
+            } else if (c instanceof javax.sound.sampled.BooleanControl
+                    && c.getType() == javax.sound.sampled.BooleanControl.Type.MUTE) {
+                ((javax.sound.sampled.BooleanControl) c).setValue(level <= 0f);
+                done = true;
+            }
+        }
+        return done;
+    }
+
+    // The speaker down to 0 between narrations, when that is the setting - and up to the
+    // narration volume when it is not, so turning the setting off gives the speaker back.
+    // Off the event thread: a driver can take a moment to answer.
+    static void speakerToIdle() {
+        if (isCheerpJ()) return;
+        String device = narrateDevice;
+        boolean transmit = speakerTransmitOnly;
+        float level = transmit ? 0f : speakerVolume / 100f;
+        if (device.isEmpty() || (!transmit && speakerUnreachable == null
+                && !speakerWasGated)) return;   // never touched it: leave it as it is
+        Thread t = new Thread(() -> {
+            boolean ok = setOutputLevel(device, level);
+            speakerWasGated = transmit && ok;
+            if (!ok && transmit) speakerUnreachableNote(device);
+        }, "jrock-speaker-idle");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    // Whether JRock has turned this device down, and so owes it its volume back.
+    private static volatile boolean speakerWasGated = false;
+
+    private static void speakerUnreachableNote(String device) {
+        if (device.equals(speakerUnreachable)) return;
+        speakerUnreachable = device;
+        Ui live = ui;
+        if (live != null) {
+            live.log.gray("Speaker on only while narrating: \"" + device + "\" has no "
+                    + "volume control JRock can reach, so it is left as it is - the "
+                    + "narrations still play, and the time limit still applies.");
+        }
+    }
+
     private static void narrate(JFrame frame, LogView log, String text) {
         if (isCheerpJ()) {
             narrateInBrowser(log, text);
@@ -12406,6 +12663,13 @@ public class JRock {
                                 javax.sound.sampled.SourceDataLine.class, NARRATE_FORMAT));
                 line.open(NARRATE_FORMAT, NARRATE_CHECK_BYTES / 4);   // half a second
                 mine.line = line;
+                // On air: the speaker up for as long as this plays (see speakerToIdle).
+                boolean transmit = speakerTransmitOnly;
+                int limit = transmit ? transmitMaxSeconds : 0;
+                if (transmit) {
+                    if (setOutputLevel(device, speakerVolume / 100f)) speakerWasGated = true;
+                    else speakerUnreachableNote(device);
+                }
 
                 file = Files.createTempFile("jrock-narrate-", ".txt");
                 Files.write(file, text.getBytes(StandardCharsets.UTF_8));
@@ -12427,6 +12691,12 @@ public class JRock {
                 long played = 0;
                 long nextCheck = NARRATE_CHECK_BYTES;
                 boolean gone = false;
+                boolean cut = false;
+                // The limit counted in audio, not on the clock: what goes on air is the
+                // samples, and a slow voice does not get extra time for being slow.
+                long limitBytes = limit <= 0 ? Long.MAX_VALUE
+                        : (long) limit * (long) NARRATE_FORMAT.getFrameRate()
+                          * NARRATE_FORMAT.getFrameSize();
                 java.io.InputStream pcm = p.getInputStream();
                 // Whole 16-bit samples only: an odd byte out of a read is held back and
                 // goes out in front of the next one, rather than shifting every sample
@@ -12440,12 +12710,18 @@ public class JRock {
                     held = have - whole;
                     if (held > 0) buf[0] = buf[whole];
                     played += whole;
+                    if (played >= limitBytes) { cut = true; break; }
                     if (played >= nextCheck) {
                         nextCheck += NARRATE_CHECK_BYTES;
                         if (outputMixer(device) == null) { gone = true; break; }
                     }
                 }
-                if (narration == mine && !gone) line.drain();
+                if (narration == mine && !gone && !cut) line.drain();
+                if (cut) {
+                    log.gray("Narration cut at " + limit + " s: the most time on air set in "
+                            + "Configure > Audio (" + transmitLimitItem(limit) + ").");
+                    return;
+                }
                 messages.join(2000);
                 if (narration != mine) return;   // a stop, already reported
                 if (gone) {
@@ -12470,6 +12746,8 @@ public class JRock {
             } finally {
                 stopNarration(mine);
                 if (narration == mine) narration = null;
+                // Off air: the speaker back to 0, finished, stopped or cut.
+                if (speakerTransmitOnly && narration == null) setOutputLevel(device, 0f);
                 if (file != null) {
                     try { Files.deleteIfExists(file); } catch (IOException ignored) { }
                 }
