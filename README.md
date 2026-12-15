@@ -1294,6 +1294,7 @@ from inside the running application, and different for every way of launching it
 | `record-device$` | the one microphone | nothing set — [Ctrl+Space](#recording-from-the-microphone-ctrlspace) §30 lists them |
 | `record-transcribe$` | transcribe a recording into the prompt | `false`: include it as audio |
 | `record-always-on$` | [Mic always on](#mic-always-on) §30 | `false` |
+| `duplex$` | full or half duplex: whether the microphone hears while JRock speaks | full |
 | `speaker-transmit-only$` / `speaker-volume$` / `transmit-max-seconds$` | the speaker as a transmitter: volume 0 except while narrating, the volume then, the most seconds on air | `false`, `80`, no limit |
 | `clock$` | the **Clock** tick | `true` |
 | `operator$` | your name on your header lines, and in the clock | not set, and nothing is sent |
@@ -4990,6 +4991,21 @@ rather than repeated on every row.
   into the prompt by Windows speech recognition instead of being included as `@audio`.
 - **Mic always on: record when speech is heard** — under both (see
   [**Mic always on**](#mic-always-on) §30).
+- **Duplex: Full / Half** — whether the microphone hears you while JRock speaks.
+  **Full**, the default: it does, and speech heard over a narration stops it — how you interrupt
+  it, but on a speakerphone that cannot cancel its own echo, also how JRock **interrupts itself**,
+  its own voice coming back in through the microphone. **Half**: one way at a time, as on a
+  radio — while JRock speaks the microphone hears nothing, and for half a second after, for the
+  room's echo to die away; to speak over it, start a recording (Ctrl+Space), which stops the
+  narration first, as pressing a radio's button ends what it was receiving. Kept per folder as
+  `duplex$` (`half`; full is left out).
+
+  It is a choice of how to talk, and worth making deliberately. A voice conversation is two
+  directions on one channel; consumer assistants that are "always listening" get away with it
+  because the hardware under them cancels their own voice, and when it cannot, they hear
+  themselves. A speakerphone, a radio, a microphone across the room does not do that for you.
+  Half duplex is the honest setting for those, and the step before a real push-to-talk button,
+  which says exactly when you are talking.
 - **Speaker on only while narrating (transmitting)** (Windows) — the mirror of *Mic always on*:
   the *Narrate on* device is kept at **volume 0**, and turned up only while a narration plays,
   then back to 0 when it finishes, is stopped or is cut. Made for a speaker output wired into a

@@ -1598,6 +1598,7 @@ public class JRock {
             recordDevice = (mic == null) ? "" : mic.trim();
             recordTranscribe = "true".equalsIgnoreCase(settings.get(CONFIG_RECORD_TRANSCRIBE));
             micAlwaysOn = "true".equalsIgnoreCase(settings.get(CONFIG_RECORD_ALWAYS_ON));
+            halfDuplex = "half".equalsIgnoreCase(trimmed(settings.get(CONFIG_DUPLEX)));
             speakerTransmitOnly = "true".equalsIgnoreCase(settings.get(CONFIG_SPEAKER_TRANSMIT));
             String volume = settings.get(CONFIG_SPEAKER_VOLUME);
             speakerVolume = volume == null ? SPEAKER_VOLUME_DEFAULT
@@ -1691,6 +1692,7 @@ public class JRock {
         if (speakerTransmitOnly) {
             appendSetting(text, CONFIG_SPEAKER_TRANSMIT, "true");
         }
+        if (halfDuplex) appendSetting(text, CONFIG_DUPLEX, "half");   // full: left out
         appendSetting(text, CONFIG_SPEAKER_VOLUME, String.valueOf(speakerVolume));
         if (transmitMaxSeconds > 0) {
             appendSetting(text, CONFIG_TRANSMIT_MAX, String.valueOf(transmitMaxSeconds));
@@ -9106,6 +9108,33 @@ public class JRock {
                     + " s of quiet ends it. Start with a word to be heard by.");
         }
 
+        // Full or half duplex (see CONFIG_DUPLEX): two buttons, because it is a choice
+        // between two ways of talking, not a feature switched on or off.
+        javax.swing.JRadioButton fullDuplexF = null, halfDuplexF = null;
+        javax.swing.JPanel duplexRow = null;
+        if (micF != null) {
+            fullDuplexF = new javax.swing.JRadioButton("Full: hear me while JRock speaks", !halfDuplex);
+            halfDuplexF = new javax.swing.JRadioButton("Half: mic off while JRock speaks", halfDuplex);
+            fullDuplexF.setName("fullDuplex");
+            halfDuplexF.setName("halfDuplex");
+            for (javax.swing.JRadioButton b : new javax.swing.JRadioButton[] { fullDuplexF, halfDuplexF }) {
+                b.setFont(b.getFont().deriveFont(java.awt.Font.PLAIN));
+            }
+            fullDuplexF.setToolTipText("The microphone listens while JRock speaks, and speaking "
+                    + "over it stops it - for a headset, or a speakerphone that cancels its "
+                    + "own echo");
+            halfDuplexF.setToolTipText("One way at a time, as on a radio: while JRock speaks "
+                    + "the microphone hears nothing, so its own voice cannot interrupt it - "
+                    + "for a speakerphone without echo cancelling. Ctrl+Space still speaks "
+                    + "over it, stopping it first.");
+            javax.swing.ButtonGroup duplexGroup = new javax.swing.ButtonGroup();
+            duplexGroup.add(fullDuplexF);
+            duplexGroup.add(halfDuplexF);
+            duplexRow = new javax.swing.JPanel(new java.awt.GridLayout(2, 1, 0, 2));
+            duplexRow.add(fullDuplexF);
+            duplexRow.add(halfDuplexF);
+        }
+
         // The speaker as a transmitter (see CONFIG_SPEAKER_TRANSMIT): the tick, the volume
         // while narrating - a slider and the same number typed - and the most time on air.
         javax.swing.JCheckBox transmitF = null;
@@ -9522,6 +9551,7 @@ public class JRock {
             addRow(audio, c, row++, "", where("__JRock/wav/transcribe-<date>-<time>.wav"));
         }
         if (alwaysOnF != null) addRow(audio, c, row++, "", alwaysOnF);
+        if (duplexRow != null) addRow(audio, c, row++, "Duplex:", duplexRow);
 
         javax.swing.JTabbedPane fields = new javax.swing.JTabbedPane();
         fields.setName("configureTabs");
@@ -9743,6 +9773,7 @@ public class JRock {
         }
         if (transcribeF != null) recordTranscribe = transcribeF.isSelected();
         if (alwaysOnF != null) micAlwaysOn = alwaysOnF.isSelected();
+        if (halfDuplexF != null) halfDuplex = halfDuplexF.isSelected();
         if (transmitF != null) {
             speakerTransmitOnly = transmitF.isSelected();
             speakerVolume = volumeSlider.getValue();
@@ -12863,6 +12894,7 @@ public class JRock {
     }
 
     private static void stopNarration(Narration n) {
+        narrationEndedAt = System.currentTimeMillis();
         if (n.inBrowser) {
             try {
                 browserNarrateStop();
@@ -13104,8 +13136,19 @@ public class JRock {
     // Ctrl+Space, or the prompt menu's item: stops the recording running, or starts one.
     private static void toggleRecording(JFrame frame, JTextArea input, LogView log,
                                         boolean extend) {
-        if (recording != null) stopRecording(log);
-        else startRecording(frame, input, log, extend);
+        if (recording != null) {
+            stopRecording(log);
+            return;
+        }
+        // Half duplex: one way at a time, so speaking means JRock stops first - as
+        // pressing the button on a radio ends what it was receiving.
+        Narration playing = narration;
+        if (halfDuplex && playing != null) {
+            narration = null;   // first, so its thread knows it was a stop
+            stopNarration(playing);
+            log.gray("Narration stopped: you started recording (half duplex - one way at a time).");
+        }
+        startRecording(frame, input, log, extend);
     }
 
     // ---- Mic always on ------------------------------------------------------
@@ -13116,6 +13159,27 @@ public class JRock {
     // to be heard by. Per folder, as record-always-on$ in the config.
     private static final String CONFIG_RECORD_ALWAYS_ON = "record-always-on";
     private static volatile boolean micAlwaysOn = false;
+
+    // FULL OR HALF DUPLEX (Configure > Audio). Full, the default and how it has always
+    // been: the microphone listens while JRock speaks, and speech heard over a narration
+    // stops it - which is how one interrupts it, and also, on a speakerphone that cannot
+    // cancel its own echo, how JRock interrupts ITSELF, its own voice coming back in
+    // through the microphone. Half: one way at a time, as on a radio - while JRock speaks
+    // the microphone hears nothing, and for HALF_DUPLEX_TAIL_MS after, for the room's echo
+    // to die away; to speak over it, start a recording (Ctrl+Space), which stops the
+    // narration first. Kept per folder as duplex$, "half" or "full".
+    private static final String CONFIG_DUPLEX = "duplex";
+    private static volatile boolean halfDuplex = false;
+    private static final long HALF_DUPLEX_TAIL_MS = 500;
+    // When the last narration ended, stopped or was cut (see stopNarration).
+    private static volatile long narrationEndedAt = 0;
+
+    // Whether the microphone is to hear nothing right now: half duplex, and JRock
+    // speaking or only just done.
+    static boolean receiveMuted() {
+        return halfDuplex && (narration != null
+                || System.currentTimeMillis() - narrationEndedAt < HALF_DUPLEX_TAIL_MS);
+    }
     // The line the listener has open, or null when it is not listening; and the one a
     // recording has, until it is closed - which after a stop is RECORD_TAIL_MS later.
     private static volatile javax.sound.sampled.TargetDataLine listenLine;
@@ -13240,6 +13304,14 @@ public class JRock {
                             Thread.sleep(20);
                             continue;
                         }
+                        // Half duplex, JRock speaking: read and thrown away, the pre-roll
+                        // too, so not a syllable of its own voice can start a recording.
+                        if (receiveMuted()) {
+                            ears.reset();
+                            ringAt = 0;
+                            ringFull = false;
+                            continue;
+                        }
                         ears.feed(buf, n, format.getChannels());
                         for (int at = 0; at < n; ) {
                             int take = Math.min(ring.length - ringAt, n - at);
@@ -13354,6 +13426,15 @@ public class JRock {
         private int speechMs;
         String heard;                     // "speech", once it is heard
         int quietMs;                      // since the last loud chunk in the voice band
+
+        // Back to having heard nothing, as at the start - the room's floor kept, since it
+        // was learned from the room and not from whatever was being ignored.
+        void reset() {
+            filled = 0;
+            speechMs = 0;
+            heard = null;
+            quietMs = 0;
+        }
 
         Ears(double sampleRate) {
             rate = sampleRate;

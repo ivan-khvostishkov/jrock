@@ -62,6 +62,37 @@ class JRockEarsTest {
         assertThat(ears.quietMs).isBetween(1500, 2100);
     }
 
+    @Test
+    @DisplayName("After a reset, what was heard before is gone (half duplex: JRock's own voice)")
+    void forgetsOnReset() {
+        JRock.Ears ears = hear(room(1.0), voice(1.0, 0.1));
+        assertThat(ears.heard).isEqualTo("speech");
+        ears.reset();
+        assertThat(ears.heard).isNull();
+        assertThat(ears.quietMs).isZero();
+    }
+
+    @Test
+    @DisplayName("Half duplex: the microphone hears nothing while JRock speaks, and a moment after")
+    void halfDuplexMutesWhileSpeaking() throws Exception {
+        java.lang.reflect.Field half = JRock.class.getDeclaredField("halfDuplex");
+        java.lang.reflect.Field ended = JRock.class.getDeclaredField("narrationEndedAt");
+        half.setAccessible(true);
+        ended.setAccessible(true);
+        try {
+            half.set(null, false);
+            ended.set(null, System.currentTimeMillis());
+            assertThat(JRock.receiveMuted()).describedAs("full duplex: always hearing").isFalse();
+            half.set(null, true);
+            assertThat(JRock.receiveMuted()).describedAs("half duplex, just after a narration").isTrue();
+            ended.set(null, System.currentTimeMillis() - 5_000);
+            assertThat(JRock.receiveMuted()).describedAs("half duplex, long after").isFalse();
+        } finally {
+            half.set(null, false);
+            ended.set(null, 0L);
+        }
+    }
+
     // ---- The sounds, as samples in -1..1 ------------------------------------
 
     // A room: faint noise, -60 dBFS or so.
