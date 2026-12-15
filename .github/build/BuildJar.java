@@ -52,6 +52,10 @@ public class BuildJar {
     private static final String SRC_ZIP    = "jrock-src.zip";
     private static final String MAIN_CLASS = "JRock";
     private static final String PROVENANCE = JAR + ".txt";
+    // THE PUBLISHED BUILD'S PROVENANCE, as it travels in jrock-src.zip: under a name of its
+    // own, so that rebuilding in the unpacked folder - which writes jrock.jar.txt - leaves
+    // it standing, and this file then compares the two (see compareWithOriginal).
+    private static final String ORIGINAL = JAR + ".original.txt";
     // This file, packed into the source zip so the zip rebuilds itself: where it sits in
     // the repository, or beside JRock.java when run from an unpacked source zip.
     private static final String[] SELF = { ".github/build/BuildJar.java", "BuildJar.java" };
@@ -122,6 +126,7 @@ public class BuildJar {
         System.out.println();
         System.out.print(provenance);
         System.out.println();
+        compareWithOriginal(provenance);
 
         // Zip the source file too, with what rebuilds it - this file and the jar's
         // provenance - and nothing else. The samples are not in it: they ship loose beside
@@ -138,10 +143,10 @@ public class BuildJar {
             if (selfFile != null) {
                 zipEntries.add(new Object[] { "BuildJar.java", Files.readAllBytes(selfFile) });
             }
-            zipEntries.add(new Object[] { PROVENANCE, Files.readAllBytes(Paths.get(PROVENANCE)) });
+            zipEntries.add(new Object[] { ORIGINAL, Files.readAllBytes(Paths.get(PROVENANCE)) });
             return zipEntries;
         });
-        System.out.println("Wrote " + SRC_ZIP + " (" + SRC + ", BuildJar.java, " + PROVENANCE + ")");
+        System.out.println("Wrote " + SRC_ZIP + " (" + SRC + ", BuildJar.java, " + ORIGINAL + ")");
     }
 
     // ---- Provenance: jrock.jar.txt ---------------------------------------------------
@@ -261,7 +266,9 @@ public class BuildJar {
         t.append("     It compiles JRock.java into out/ first, as").append(nl);
         t.append("       ").append(COMPILE).append(nl);
         t.append("     does (run that yourself if you prefer; the result is the same).").append(nl);
-        t.append("  3. The SHA-256 and MD5 it prints must be the two above.").append(nl);
+        t.append("  3. The SHA-256 and MD5 it prints must be the two above. Unpacked from").append(nl);
+        t.append("     jrock-src.zip, this file is there as " + ORIGINAL + ", and the").append(nl);
+        t.append("     rebuild compares the two itself: MATCHES, or what differs.").append(nl);
         return t.toString();
     }
 
@@ -417,6 +424,43 @@ public class BuildJar {
                 zos.closeEntry();
             }
         }
+    }
+
+    // A rebuild in an unpacked jrock-src.zip, next to the published build's provenance:
+    // says outright whether the jar is the same, and if not, which of what went into it
+    // differs - the source, the classes, the JDK - so nobody has to read two files side
+    // by side to find out. Nothing to do in the repository, where there is no original.
+    private static void compareWithOriginal(String mine) throws IOException {
+        Path original = Paths.get(ORIGINAL);
+        if (!Files.isRegularFile(original)) return;
+        String theirs = new String(Files.readAllBytes(original),
+                java.nio.charset.StandardCharsets.UTF_8);
+        String[] keys = { "SHA-256:", "MD5:", "Size:", "Source:", "Classes:",
+                "Vendor version:", "Runtime version:" };
+        System.out.println("Compared with " + ORIGINAL + " (the published build):");
+        boolean same = valueOf(theirs, "SHA-256:").equals(valueOf(mine, "SHA-256:"))
+                && !valueOf(mine, "SHA-256:").isEmpty();
+        System.out.println(same
+                ? "  MATCHES - the same jar, byte for byte."
+                : "  DIFFERS - not the same jar. What went into it:");
+        for (String key : keys) {
+            String a = valueOf(theirs, key), b = valueOf(mine, key);
+            if (a.isEmpty() && b.isEmpty()) continue;
+            boolean eq = a.equals(b);
+            if (same && eq) continue;
+            System.out.println("    " + key + (eq ? " same  " + b
+                    : " published " + (a.isEmpty() ? "(none)" : a) + ", this build " + b));
+        }
+        System.out.println();
+    }
+
+    // The rest of the first line starting with key, trimmed; "" when there is none.
+    private static String valueOf(String text, String key) {
+        for (String line : text.split("\\R")) {
+            String t = line.trim();
+            if (t.startsWith(key)) return t.substring(key.length()).trim();
+        }
+        return "";
     }
 
     private static String hex(byte[] bytes) {

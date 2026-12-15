@@ -6333,8 +6333,9 @@ For robustness the build runs on **three operating systems** and publishes three
 Each archive contains the **same bit-perfect `jrock.jar`** plus its checksum files
 (`jrock.jar.sha256`, `jrock.jar.md5`), its provenance (`jrock.jar.txt`), the
 [installer](#the-installer-installerinstalljrockjava) §34 (`InstallJRock.java`), the zipped
-source (`jrock-src.zip`, which holds `JRock.java`, `BuildJar.java` and `jrock.jar.txt` — what
-rebuilds the jar, and nothing else) and `samples/` loose beside it, so the prompts, the agents
+source (`jrock-src.zip`, which holds `JRock.java`, `BuildJar.java` and the published build's
+provenance as `jrock.jar.original.txt` — what rebuilds the jar and what to check it against, and
+nothing else) and `samples/` loose beside it, so the prompts, the agents
 and the flows can all be read without unpacking anything. `java InstallJRock.java` is what puts the jar and each sample in a folder
 where it runs; by hand, `-cp` has to name the jar wherever you keep it. Because the
 build is reproducible, the `jrock.jar` inside all three archives is identical.
@@ -6366,10 +6367,20 @@ prints the same text when it runs. To reproduce the jar yourself:
    BuildJar; and a plain `javac -d out JRock.java` writes different class files. The entries' timestamps are
    written in UTC whatever your clock's time zone, so a jar built in Berlin matches one built on
    GitHub's UTC runners.
-3. The SHA-256 and MD5 it prints must be the ones in `jrock.jar.txt` and below. If they are not,
-   compare your `jrock.jar.txt` with the published one: the `Source:` line (the hash of
-   `JRock.java`, line endings counted as LF) says whether you built the same source, `Classes:`
-   how many class files went in, and the fingerprints whether it was the same JDK.
+3. **It compares for you.** In the zip the published build's provenance is
+   `jrock.jar.original.txt`, a name of its own, so your build — which writes its own
+   `jrock.jar.txt` beside it — leaves it standing, and BuildJar ends with the comparison:
+
+   ```
+   Compared with jrock.jar.original.txt (the published build):
+     MATCHES - the same jar, byte for byte.
+   ```
+
+   or `DIFFERS`, followed by what went into the jar, published against yours: the `SHA-256`
+   and `MD5`, the `Size`, the `Source:` line (the hash of `JRock.java`, line endings counted as
+   LF — whether you built the same source), `Classes:` (how many class files went in) and the
+   JDK's vendor and runtime version. A source that differs only in a comment can still give the
+   same jar — the comparison then says MATCHES and shows the two Source lines anyway.
 
 The fingerprints and the signature section are per platform — each platform's JDK is a download
 of its own — so `jrock.jar.txt`, and with it `jrock-src.zip`, differs between the three
