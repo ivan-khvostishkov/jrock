@@ -1380,10 +1380,12 @@ public class JRock {
     private static final String CONFIG_SPEAKER_TRANSMIT = "speaker-transmit-only";
     private static final String CONFIG_SPEAKER_VOLUME = "speaker-volume";
     private static final String CONFIG_TRANSMIT_MAX = "transmit-max-seconds";
-    // THE SAME LIMIT ON THE WAY IN: a recording started by a key, an agent or another
-    // agent's port - anything but Mic always on, which ends on silence - stops after
-    // transmitMaxSeconds. A hard stop for a client or a person who would hold the button
-    // for ever, and a cap on what speech-to-text is paid for.
+    // THE SAME LIMIT ON THE WAY IN: every recording stops after transmitMaxSeconds - one
+    // started by a key, an agent or another agent's port, and Mic always on's too, which
+    // otherwise ends only on silence. Counted over the whole of it, the seconds kept from
+    // before the speech included, so it is also the longest a recording's WAV can be. A
+    // hard stop for a client or a person who would hold the button, or keep talking, for
+    // ever, and a cap on what speech-to-text is paid for.
     private static final String CONFIG_RECEIVE_LIMIT = "receive-limit";
     // The same for the one microphone Ctrl+Space records from.
     private static final String CONFIG_RECORD_DEVICE = "record-device";
@@ -9190,10 +9192,10 @@ public class JRock {
                     "Apply to receiving too: a recording stops after it", receiveLimitOn);
             receiveLimitF.setName("receiveLimit");
             receiveLimitF.setFont(receiveLimitF.getFont().deriveFont(java.awt.Font.PLAIN));
-            receiveLimitF.setToolTipText("A recording started by Ctrl+Space, an agent or "
-                    + "another agent's port stops after this many seconds - not Mic always "
-                    + "on's, which end on silence. A hard stop for a button held for ever, "
-                    + "and a cap on what speech-to-text costs.");
+            receiveLimitF.setToolTipText("Every recording stops after this many seconds - "
+                    + "Ctrl+Space, an agent, another agent's port, and Mic always on's too - "
+                    + "so no recording, and no WAV, is longer. A hard stop for a button held "
+                    + "for ever, and a cap on what speech-to-text costs.");
             javax.swing.JCheckBox tick = transmitF;
             javax.swing.JCheckBox receiveTick = receiveLimitF;
             javax.swing.JComboBox<String> max = transmitMaxF;
@@ -13793,9 +13795,10 @@ public class JRock {
                 long checkAt = System.currentTimeMillis() + 2000;
                 long dataAt = System.currentTimeMillis();
                 boolean gone = false;
-                // The limit on receiving (see CONFIG_RECEIVE_LIMIT): not for Mic always
-                // on's own recordings (ears), which end on silence. Counted in audio.
-                int limit = ears == null && receiveLimitOn ? transmitMaxSeconds : 0;
+                // The limit on receiving (see CONFIG_RECEIVE_LIMIT), for every recording,
+                // Mic always on's too. Counted in audio, the pre-roll included: bytes holds
+                // it already, so this is the length of the WAV.
+                int limit = receiveLimitOn ? transmitMaxSeconds : 0;
                 long limitBytes = limit <= 0 ? Long.MAX_VALUE : (long) limit * second;
                 boolean cut = false;
                 while (!mine.stop) {

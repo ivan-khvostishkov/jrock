@@ -5027,13 +5027,15 @@ rather than repeated on every row.
     most time on air: *No limit*, *PMR446, latched PTT – CEPT ERC/DEC(98)25 – 180 s*,
     *PMR446, VOX – ETSI EN 303 405 – 180 s*, or any number of seconds typed in. Counted in the
     audio played, not on the clock, and the log says when a narration was cut.
-  - **Apply to receiving too: a recording stops after it** — the same limit on the way in: a
-    recording started by Ctrl+Space, an agent, or another agent through
-    [push-to-talk's port](#the-first-agent-push-to-talk-jrockpushtotalkjava) §19 stops after
-    that many seconds, and what it got goes on as if the button had been let go. Not *Mic
-    always on*'s own recordings, which end on silence. A hard stop for a client — or a person —
-    that holds the button for ever and does not respect the standard, and a cap on what
-    speech-to-text is paid for. Works with or without the speaker tick.
+  - **Apply to receiving too: a recording stops after it** — the same limit on the way in:
+    **every** recording stops after that many seconds — one started by Ctrl+Space, an agent, or
+    another agent through [push-to-talk's port](#the-first-agent-push-to-talk-jrockpushtotalkjava) §19,
+    and *Mic always on*'s too, which would otherwise end only on silence — and what it got goes
+    on as if the button had been let go. Counted over the whole recording, the seconds kept from
+    before the speech included, so it is also **the longest a recording's WAV can be**. A hard
+    stop for a client — or a person — that holds the button, or keeps talking, for ever and does
+    not respect the standard, and a cap on what speech-to-text is paid for. Works with or
+    without the speaker tick.
 
   Kept per folder as `speaker-transmit-only$`, `speaker-volume$`, `transmit-max-seconds$` and
   `receive-limit$`.
