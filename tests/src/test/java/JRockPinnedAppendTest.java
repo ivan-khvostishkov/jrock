@@ -81,7 +81,7 @@ class JRockPinnedAppendTest extends JRockGuiFixture {
         JCheckBox append = checkBox("Append");
         assertThat(selected(append)).describedAs("Append, as a fresh folder has it").isFalse();
         assertThat(text(append)).describedAs("the box says Append, nothing more").isEqualTo("Append");
-        assertThat(count()).describedAs("the count beside it: no Append limit set").isEqualTo("\u221e");
+        assertThat(count()).describedAs("the count beside it: no Append limit set").isEqualTo("all messages");
 
         // Two standalone exchanges: no Append, so no date in their headers.
         sendAndAwait("Question-one", 1);
@@ -107,15 +107,15 @@ class JRockPinnedAppendTest extends JRockGuiFixture {
         awaitLogLine("Append pinned: the last 2 messages", REPLY_TIMEOUT_SECONDS);
         assertThat(selected(append)).describedAs("the box, pinned: not ticked").isFalse();
         assertThat(icon(append)).describedAs("the box, pinned: the dash drawn on it").isTrue();
-        assertThat(count()).describedAs("the count, pinned at 2").isEqualTo("2+");
+        assertThat(count()).describedAs("the count, pinned at 2").isEqualTo("2+ messages");
 
         // The standalone Question-two goes along, Question-one does not.
         sendAndAwait("Question-three", 3);
         assertThat(requests.get(2)).contains("Question-two").contains("Answer-2")
                 .doesNotContain("Question-one");
-        assertThat(logPane().text()).contains("(Append 2+: 2 earlier messages)");
+        assertThat(logPane().text()).contains("(Append 2+ messages: 2 earlier messages)");
         assertThat(field("appendPinned").get(null)).isEqualTo(4);
-        assertThat(count()).describedAs("the count, one exchange later").isEqualTo("4+");
+        assertThat(count()).describedAs("the count, one exchange later").isEqualTo("4+ messages");
 
         // And the pin grows: two and three now, still not one.
         sendAndAwait("Question-four", 4);
@@ -127,7 +127,7 @@ class JRockPinnedAppendTest extends JRockGuiFixture {
         clickOn(append);
         awaitLogLine("Append pinned: off", REPLY_TIMEOUT_SECONDS);
         assertThat(field("appendPinned").get(null)).isEqualTo(-1);
-        assertThat(count()).describedAs("the count, out of the pin").isEqualTo("\u221e");
+        assertThat(count()).describedAs("the count, out of the pin").isEqualTo("all messages");
         assertThat(selected(append)).isFalse();
         assertThat(icon(append)).isFalse();
         sendAndAwait("Question-five", 5);

@@ -854,17 +854,20 @@ bill, and a guess is not one.
 
   ```
   Append pinned: the last 2 messages, standalone ones too, go with the next one, and each exchange adds two. Click Append to leave it.
-  Calling [xai.grok-4.3] at /v1/chat/completions (Append 2+: 2 earlier messages) ...
+  Calling [xai.grok-4.3] at /v1/chat/completions (Append 2+ messages: 2 earlier messages) ...
   ```
 
   **The count is beside the box, on its left, with no brackets**: the box says just **Append**,
-  and the number to its left says how much goes — **`2 + 10`** for an Append limit of 2 messages
-  and 10 extra answers from Configure, **`2`** with no extra answers, **`∞`** with no limit — and
-  **`5+`** while pinned, the `+` saying it grows: after the next exchange it is `7+`. The pinned
+  and the words to its left say how much goes — **`2 messages + 10 answers`** for an Append limit
+  of 2 messages and 10 extra answers from Configure, **`3 messages`** with no extra answers,
+  **`10 answers`** with a limit of 0, **`all messages`** with no limit — and **`5+ messages`**
+  while pinned, the `+` saying it grows: after the next exchange it is `7+ messages`. In a window
+  too narrow for the words the figures stand in — `2 + 10`, `5+`, `∞` — with the words in the
+  tooltip. The pinned
   number is this session's own and is exactly what goes; the plain one is a limit, and how many
   messages a send really carries is worked out from the log as it stands when the send goes — a
   log reloaded or edited outside JRock can hold fewer — so the `Calling` line says what it came
-  to: `(Append 2 + 10: 12 earlier messages)`.
+  to: `(Append 2 messages + 10 answers: 12 earlier messages)`.
 
   **A click on the box, or Ctrl+E, leaves it**, to the empty box; Shift+click or Ctrl+Shift+E
   again changes the number. It is not kept in the config — it is a choice about this log, and
@@ -4845,7 +4848,7 @@ session report again, so what changed is visible in the log rather than taken on
   negative number cannot be entered. An `#include` already sent in a message the limit leaves
   out is sent again, since the model does not see that message. Kept in
   `__JRock/jrock-config.txt`, per folder, like the model it usually depends on. The count left of
-  the Append box shows it: **`4`**, or **`∞`** with no limit.
+  the Append box shows it: **`4 messages`**, or **`all messages`** with no limit.
   **+ extra answers**, on the same line: with a limit set (0 included), this many more of the
   **assistant's answers** from before it go too — the answers alone, without the operator
   messages they answered, in their order and word for word. Limit **10** and **20** extra sends
@@ -4854,8 +4857,8 @@ session report again, so what changed is visible in the log rather than taken on
   said, with only the new prompt asked. It is for voice chats, where a request is mostly the cost
   of a recording and says little, while the model should still remember what *it* said exactly —
   no summary, no compaction. **None** is the default; greyed out with no limit, which sends
-  every answer anyway. The count beside Append shows both, **`10 + 20`**, and so does the
-  Calling line: `(Append 10 + 20: 30 earlier messages)`.
+  every answer anyway. The count beside Append shows both, **`10 messages + 20 answers`**, and so
+  does the Calling line: `(Append 10 messages + 20 answers: 30 earlier messages)`.
 - **Log display limit** — how many lines of the log the **window** keeps showing; the oldest go
   from the top as new ones arrive. **A message counts as one line** — it is one entry in the
   log, a reference to its file — so none is ever cut in half. It is a **speed** setting only: a

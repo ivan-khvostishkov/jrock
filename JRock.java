@@ -4952,6 +4952,24 @@ public class JRock {
             int room = buttonBar.getWidth()
                     - buttonBar.getInsets().left - buttonBar.getInsets().right;
             if (room <= 0) return;                  // not laid out yet
+            // THE APPEND COUNT IN WORDS WHILE THEY FIT next to Send - the Enter tick goes
+            // first - and in figures when they do not (see appendCountShort).
+            javax.swing.JLabel count = appendCountLabel;
+            if (count != null) {
+                java.awt.FontMetrics fm = count.getFontMetrics(count.getFont());
+                java.awt.Insets in = count.getInsets();
+                int others = extendSide.getPreferredSize().width - count.getPreferredSize().width;
+                int words = fm.stringWidth(appendCount()) + in.left + in.right;
+                int need = others + words + send.getPreferredSize().width + ENTER_STRUT;
+                boolean shortNow = appendCountShortNow
+                        ? need + CELL_W > room          // a cell of hysteresis
+                        : need > room;
+                if (shortNow != appendCountShortNow) {
+                    appendCountShortNow = shortNow;
+                    showAppendState(extendMode);
+                    buttonBar.revalidate();
+                }
+            }
             int taken = extendSide.getPreferredSize().width
                     + send.getPreferredSize().width + ENTER_STRUT;
             int enter = enterTick.getPreferredSize().width;
@@ -7629,13 +7647,32 @@ public class JRock {
         return "Append";
     }
 
-    // THE COUNT, LEFT OF THE BOX, with no brackets: "2 + 10" - the Append limit and the
-    // extra answers, from Configure - "2" with no extra answers, "\u221e" with no limit,
-    // and "5+" while pinned, growing with each exchange.
+    // THE COUNT, LEFT OF THE BOX, in words, so it says what it counts: "2 messages + 10
+    // answers" - the Append limit and the extra answers, from Configure - "3 messages"
+    // with no extra answers, "10 answers" with a limit of 0, "all messages" with no limit,
+    // and "5+ messages" while pinned, growing with each exchange.
     static String appendCount() {
+        if (appendPinned >= 0) return appendPinned + "+ " + messages(appendPinned);
+        if (historyLimit < 0) return "all messages";
+        String answers = historyExtra + (historyExtra == 1 ? " answer" : " answers");
+        if (historyLimit == 0) return historyExtra > 0 ? answers : "no messages";
+        return historyLimit + " " + messages(historyLimit)
+                + (historyExtra > 0 ? " + " + answers : "");
+    }
+
+    // The same in figures, for a bottom bar too narrow for the words (see fitEnter):
+    // "2 + 10", "5+", "\u221e". The tooltip still says it in full.
+    static String appendCountShort() {
         if (appendPinned >= 0) return appendPinned + "+";
         if (historyLimit < 0) return "\u221e";
         return historyLimit + (historyExtra > 0 ? " + " + historyExtra : "");
+    }
+
+    // Whether the bar is showing the figures rather than the words. EDT.
+    private static boolean appendCountShortNow = false;
+
+    private static String messages(int n) {
+        return n == 1 ? "message" : "messages";
     }
 
     // The label that shows it, beside the Append box (see appendCount). EDT.
@@ -7647,12 +7684,12 @@ public class JRock {
         if (box == null) return;
         box.setText(appendLabel());
         if (appendCountLabel != null) {
-            appendCountLabel.setText(appendCount());
+            appendCountLabel.setText(appendCountShortNow ? appendCountShort() : appendCount());
             appendCountLabel.setToolTipText(appendPinned >= 0 ? pinnedTip(appendPinned)
-                    : "How many earlier messages Append sends: the Append limit in "
-                      + "Configure" + (historyExtra > 0 && historyLimit >= 0
-                              ? ", and after the +, the extra answers before them" : "")
-                      + ". \u221e is all of them.");
+                    : "How many earlier messages Append sends with each one: the Append "
+                      + "limit in Configure" + (historyExtra > 0 && historyLimit >= 0
+                              ? ", and after the +, the assistant's answers from before them"
+                              : "") + ".");
         }
         if (appendPinned >= 0) {
             box.setSelected(false);
