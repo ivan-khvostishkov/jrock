@@ -965,8 +965,8 @@ bill, and a guess is not one.
   request never reads as $0.00.
 - **Past costs at startup.** The session report adds up every cost line already in
   `__JRock/jrock-log.txt` and says so in one line — `Past costs in this log: $1.2345 over 87
-  priced requests` — which is every session since the log was last cleared. **Clear log**
-  clears the lines it counts, so the total starts again from $0; requests to a model with no
+  priced requests` — which is every session since the last **New log**, which
+  renames the lines it counts aside, so the total starts again from $0; requests to a model with no
   card price are not in it.
 - **A line arriving never takes your place in the log.** Appending follows the end of the
   transcript only when **nothing is selected**: a selection is somebody about to copy a path, a
@@ -1169,7 +1169,7 @@ The folder holds:
 - `__JRock/messages/` — one **append-only** file per human/assistant message
   (`<datetime>-operator.txt`, `<datetime>-assistant.txt`), plus a `<datetime>-clock.txt` for
   each clock that was sent (see [**Clock**](#clock) §09). These are never modified or deleted (not
-  even by Clear log). `cat`-ing the operator's and the assistant's in order reproduces the
+  even by New log). `cat`-ing the operator's and the assistant's in order reproduces the
   dialog-only transcript.
 - `__JRock/bedrock-key.txt` and `__JRock/jrock-config.txt` — the API key, and the endpoint, model and
   images DPI (see [**Settings files**](#settings-files) §11).
@@ -1243,9 +1243,11 @@ Nothing has been sent here; the log is still the startup report.*
 The main log is a bit-perfect copy of the pane, except that each role header is followed by an
 `@<datetime>` include-style reference to the message's own file under `__JRock/messages/`.
 
-**Clear log...** (it asks first) empties `jrock-log.txt` and the window but never touches `__JRock/messages/`, so
-paid-for inputs/outputs are preserved. If the log has changed since it was last exported with
-**Ctrl+Shift+S** (Save log as a copy), Clear log first asks for confirmation and suggests saving.
+**New log** empties the window and starts a new `jrock-log.txt` without losing anything: the old
+file is renamed, in one atomic step, to `__JRock/jrock-log-<yyyyMMdd>-<HHmmss>-<millis>.txt` (stamped
+like the message files), gray lines and all, and stays there for you to review and delete. The
+log says which name it got. `__JRock/messages/` is not touched either, so nothing needs saving
+first and nothing is asked.
 
 ## Settings files
 
@@ -5708,8 +5710,7 @@ waiting for.*
   what it selected) walks up the files and addresses the log names the same way. It
   is greyed out until the model has answered. When text is selected in the log, Save and Print
   act on the **selection only**, and the menu says so (*Save selected text as...*, *Print
-  selected text...*). A partial export doesn't count as saving the log, so Clear log still
-  warns about unsaved changes. Two more items, *Export selected Markdown as RTF...* and
+  selected text...*). A partial export doesn't count as saving the log. Two more items, *Export selected Markdown as RTF...* and
   *Export selected Markdown with images as DOCX...*, need a selection to mean anything and are
   greyed out without one — and they act on the **log's** selection, the prompt's own menu having
   the same two items for the prompt's (see [**Markdown
@@ -6026,8 +6027,8 @@ makes `Ctrl+H` a backspace inside a text area. `Ctrl+Space` and
 `Ctrl+N` are bound only where the machine can record and narrate, and the window's own list
 leaves out whichever it cannot do.
 
-Deliberately **without** a shortcut: Clear log (destructive, and one keystroke from the log it
-clears), Backup log, Load from backup, Merge two-sided scans, the page header and footer, and
+Deliberately **without** a shortcut: New log (one keystroke from the log it would put
+aside), Backup log, Load from backup, Merge two-sided scans, the page header and footer, and
 *What is in the JRock folder*.
 
 ## The installer (`installer/InstallJRock.java`)

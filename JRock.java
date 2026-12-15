@@ -3037,14 +3037,33 @@ public class JRock {
             SwingUtilities.invokeLater(() -> { view = v; rebuild(); });
         }
 
-        // Clears the on-screen log AND the main log file, but never touches logs/.
-        void clear() {
+        // Starts a new log: the old file is RENAMED, not emptied - to jrock-log-<stamp>.txt
+        // beside it, stamped like the files in messages/ - and only then is the window
+        // cleared and an empty jrock-log.txt written. Nothing is lost: the gray lines
+        // (costs, errors, what was included) stay in the renamed file for the user to
+        // read and delete when they like, as the messages stay in messages/.
+        //
+        // One atomic rename, under the same lock as every log write, so the file is
+        // either the old log under its old name or the old log under its new one. If it
+        // cannot be renamed, NOTHING is cleared and the reason is said in the log.
+        // Calls done with the renamed file's name, or with null when there was no file
+        // to keep (an empty log). On the EDT.
+        void clear(java.util.function.Consumer<Path> done) {
             SwingUtilities.invokeLater(() -> {
+                Path kept;
+                try {
+                    kept = archiveLogFile(savedTo());
+                } catch (IOException ex) {
+                    gray("Log not cleared: could not rename " + shown(savedTo())
+                            + " aside (" + ex.getMessage() + ")");
+                    return;
+                }
                 entries.clear();
                 pane.setText("");
                 onScreen.clear();
                 logCopySaved = true;   // nothing left to save
-                atomicWriteQuietly(savedTo(), "");  // overwrite main log with empty
+                atomicWriteQuietly(savedTo(), "");  // the new, empty log
+                done.accept(kept);
             });
         }
 
@@ -3933,7 +3952,7 @@ public class JRock {
         log.gray("Past costs in this log: $"
                 + (priced == 0 ? "0" : usd(pastCosts[0], shapeFor(pastCosts[0])))
                 + " over " + priced + " priced request" + (priced == 1 ? "" : "s")
-                + " (model-card prices; Clear log starts it again from $0)");
+                + " (model-card prices; New log starts it again from $0)");
         log.gray("Messages also stored in __JRock/messages/ directory.");
         syncPromptCache(log);
 
@@ -4209,7 +4228,7 @@ public class JRock {
         
         LogView log = new LogView(output);
 
-        // Top bar: [Configure] [__JRock/ v] on the left; [Dialog only] [Clear log] on the
+        // Top bar: [Configure] [__JRock/ v] on the left; [Dialog only] [New log] on the
         // right.
         JButton configure = new JButton("Configure");
         configure.setToolTipText("Working directory, API key, endpoint, model");
@@ -4277,16 +4296,16 @@ public class JRock {
                 + "lost by hiding any of it - click round to the empty box and it is all "
                 + "back, and __JRock/jrock-log.txt has it either way (Ctrl+D).");
 
-        JButton clear = new JButton("Clear log...");
+        JButton clear = new JButton("New log");
         clear.addActionListener(e -> clearLogConfirmed(frame, log));
-        clear.setToolTipText("Empty the log window and __JRock/jrock-log.txt; the messages "
-                + "themselves are kept");
-        explains(clear, "Clear log...", "Empties this window and __JRock/jrock-log.txt, to "
-                + "start a session with a clean page. It does not touch the per-message "
-                + "files in __JRock/messages/: every message you sent and every answer you "
-                + "were charged for is still there, so clearing the log costs you "
-                + "nothing. If the log has changed since you last saved a copy of it "
-                + "(Ctrl+Shift+S), you are asked first.");
+        clear.setToolTipText("Start a clean log; the old __JRock/jrock-log.txt is renamed to "
+                + "jrock-log-<date>-<time>.txt, not deleted");
+        explains(clear, "New log", "Empties this window and starts a new "
+                + "__JRock/jrock-log.txt, for a session with a clean page. The old log is "
+                + "not deleted: it is renamed, in one atomic step, to "
+                + "__JRock/jrock-log-<date>-<time>.txt - stamped like the message files - "
+                + "with every gray line in it, for you to read and delete when you like. "
+                + "The per-message files in __JRock/messages/ are not touched either.");
 
         javax.swing.JPanel topRight = new javax.swing.JPanel(
                 new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 6, 4));
@@ -5005,7 +5024,7 @@ public class JRock {
         });
 
         // Ctrl+Shift+S: save a COPY of the current log to a file the user chooses.
-        // Marks the log as exported so Clear log won't warn about unsaved changes.
+        // Marks the log as exported (see LogView.markLogCopySaved).
         //
         // It was Ctrl+L, and L read as LOAD - sitting next to Ctrl+O, which really does
         // load. Worse, it broke the one pattern: Ctrl+S is named after the verb (save)
@@ -11001,7 +11020,7 @@ public class JRock {
             + "start.\n\n"
             + "messages/ - one file per message: <date>-<time>-operator.txt, "
             + "-assistant.txt, and -clock.txt for each clock sent. Append-only - nothing "
-            + "here is ever changed or deleted, not even by Clear log - so what you paid "
+            + "here is ever changed or deleted, not even by New log - so what you paid "
             + "for stays yours.\n\n"
             + "bedrock-key.txt - the API key, on a line of its own, so it can be locked "
             + "down or deleted without touching anything else.\n\n"
@@ -11271,7 +11290,7 @@ public class JRock {
     // savePromptAs). If text is selected in the log pane, only that selection is
     // written - saving an excerpt is the common case for a long transcript, and the
     // selection is right there on screen saying which part. On success the log is
-    // marked as exported so Clear log won't warn - but ONLY for a full save: a
+    // marked as exported - but ONLY for a full save: a
     // partial export is not a copy of the log.
     private static void saveLogAs(JFrame frame, LogView log) {
         String selection = log.selectedText();
@@ -14270,21 +14289,15 @@ public class JRock {
         return copy;
     }
 
-    // Clears the log after confirming when there are unsaved changes. If the log
-    // hasn't been exported (Ctrl+Shift+S) since it last changed, warns and advises the
-    // user to cancel and save first; only clears on explicit confirmation.
+    // Starts a new log. No question asked: the old one is not deleted but renamed aside
+    // (see LogView.clear), so there is nothing to lose and nothing to save first.
     private static void clearLogConfirmed(JFrame frame, LogView log) {
-        if (!log.isEmpty() && !log.isLogCopySaved()) {
-            int choice = javax.swing.JOptionPane.showConfirmDialog(frame,
-                    "The log has changed since it was last saved.\n\n"
-                        + "Clear it anyway? To keep a copy, cancel and save the log "
-                        + "first with Ctrl+Shift+S.",
-                    "Clear log without saving?",
-                    javax.swing.JOptionPane.OK_CANCEL_OPTION,
-                    javax.swing.JOptionPane.WARNING_MESSAGE);
-            if (choice != javax.swing.JOptionPane.OK_OPTION) return;
-        }
-        log.clear();
+        log.clear(kept -> {
+            if (kept != null) {
+                log.gray("New log started. The previous one is kept as "
+                        + shown(kept) + " - delete it when you no longer need it.");
+            }
+        });
     }
 
     // What "text file" means in the Include dialog: .txt plus the plain-text formats
@@ -24676,6 +24689,45 @@ public class JRock {
     private static final Object WRITE_LOCK = new Object();
     private static final int WRITE_ATTEMPTS = 5;
     private static final long WRITE_RETRY_MS = 40;
+
+    // Renames a log aside to <name>-<stamp>.txt in its own folder, the stamp being the
+    // one message files are named with (STAMP_FMT), and returns the new path; null when
+    // there is no file, or only an empty one (which is deleted rather than kept - a
+    // folder of empty logs is clutter). An atomic move, retried like a write is, and
+    // never over an existing file: a name that is taken gets "-2", "-3"...
+    private static Path archiveLogFile(Path log) throws IOException {
+        synchronized (WRITE_LOCK) {
+            if (!Files.exists(log)) return null;
+            if (Files.size(log) == 0) {
+                Files.deleteIfExists(log);
+                return null;
+            }
+            String name = log.getFileName().toString();
+            String base = name.endsWith(".txt") ? name.substring(0, name.length() - 4) : name;
+            String stem = base + "-" + LocalDateTime.now().format(STAMP_FMT);
+            Path dir = log.toAbsolutePath().getParent();
+            Path to = dir.resolve(stem + ".txt");
+            for (int n = 2; Files.exists(to); n++) to = dir.resolve(stem + "-" + n + ".txt");
+            IOException last = null;
+            for (int attempt = 1; attempt <= WRITE_ATTEMPTS; attempt++) {
+                try {
+                    return Files.move(log, to, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+                } catch (java.nio.file.AtomicMoveNotSupportedException amnse) {
+                    return Files.move(log, to);   // same folder: a rename either way
+                } catch (IOException moveEx) {
+                    last = moveEx;   // a scanner or sync holding it a moment; see below
+                    if (attempt < WRITE_ATTEMPTS) {
+                        try { Thread.sleep(WRITE_RETRY_MS); }
+                        catch (InterruptedException ie) {
+                            Thread.currentThread().interrupt();
+                            break;
+                        }
+                    }
+                }
+            }
+            throw last;
+        }
+    }
 
     private static void atomicWriteQuietly(Path target, String text) {
         synchronized (WRITE_LOCK) {
