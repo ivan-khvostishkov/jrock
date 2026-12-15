@@ -3881,11 +3881,13 @@ java -cp jrock.jar JRockBrowser.java --shot zdnet.com    # the photographs, and 
 java -cp jrock.jar JRockBrowser.java --links zdnet --wanted "the innovation section"
 ```
 
-- **Fifteen hosts, five parts of hosts and one page, and nothing else, ever.** The hosts:
+- **Twenty hosts, five parts of hosts and one page, and nothing else, ever.** The hosts:
   `duckduckgo.com`, `businessinsider.com`, `zdnet.com`, `techcrunch.com`, `scmp.com`,
   `arstechnica.com`, `theverge.com`, `artificialintelligence-news.com`,
   `analyticsindiamag.com`, `venturebeat.com`, `marktechpost.com`, `testingcatalog.com`,
-  `news9live.com`, `officechai.com`, `latestly.com` — a list
+  `news9live.com`, `officechai.com`, `latestly.com`; the parcel tracker `parcelsapp.com`; and
+  the shops `ebay.de`, `vinted.de`, `kleinanzeigen.de`, `imdb.com` and `shop.deutschepost.de`
+  (searched with `#find`, below) — a list
   in the agent's own source, not a setting, not a line in a request, and not something a model
   can add to. The web is the one thing an agent reaches that nobody in the room controls, so
   what it may reach is written down where it can be read.
@@ -4025,7 +4027,31 @@ java -cp jrock.jar JRockBrowser.java --links zdnet --wanted "the innovation sect
 | `#follow the AI link on https://www.zdnet.com/news/` | the matching link on that page, found in its DOM |
 | `#links on https://www.zdnet.com/` | what else can be opened there, in words |
 | `#parcel 5500148972` | where a parcel is: the tracking page on parcelsapp.com, waited for and read |
+| `#find ebay sold sony wh-1000xm4` | a search inside a shop: `ebay`, `ebay sold` (what things went for), `vinted`, `kleinanzeigen`, `imdb`, `deutsche post` |
+| `#page imdb watchlist`, `#page imdb recommendations` | the operator's own IMDb pages, once they have signed in in the browser's window |
 | `#hosts` | the list |
+
+### What does it cost (`#find`)
+
+Second-hand prices to buy or to sell at, whether a particular model is offered at all, a
+film, and what a parcel or a letter costs to send. `#find <shop> <words>` opens the shop's
+own search results for the words, and the page is read off its photograph like any other:
+
+- `ebay` — eBay Germany's listings, which are what sellers **ask**;
+- `ebay sold` — eBay's sold and completed listings, which are what things **went for**: the
+  price to sell at;
+- `vinted`, `kleinanzeigen` — second-hand, mostly private sellers;
+- `imdb` — films and series. Sign in to your own IMDb account once in the browser's window,
+  and `#page imdb watchlist` and `#page imdb recommendations` are then yours;
+- `deutsche post` — the Deutsche Post shop (`shop.deutschepost.de`): parcels, letters,
+  stamps, with their prices and size and weight limits. Its own search is a script rather
+  than an address, so this one is a DuckDuckGo search restricted to the shop, whose results
+  `#follow` then opens.
+
+The search addresses are in a table in the agent (`SHOPS`), as DuckDuckGo's is: a shop's search
+address is the most stable thing it has. Nothing is bought, and nothing is clicked — a
+consent wall or a sign-in is answered by you in the window, once. Push-to-talk asks for it as
+*I need the web: find ebay sold sony wh-1000xm4*.
 
 ### Where is my parcel (`#parcel`)
 

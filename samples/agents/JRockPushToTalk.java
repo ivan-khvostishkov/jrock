@@ -1080,6 +1080,10 @@ public final class JRockPushToTalk {
         for (String[] shape : new String[][] {
                 { "follow", "#follow" }, { "open", "#follow" }, { "click", "#follow" },
                 { "search", "#search" }, { "links", "#links" }, { "site", "#page" },
+                // A search INSIDE a shop - "find ebay sold sony wh-1000xm4" - for what a
+                // thing costs, new or second-hand, or whether a model is offered at all.
+                { "find", "#find" }, { "shop", "#find" }, { "prices", "#find" },
+                { "price", "#find" },
                 { "page", "#page" }, { "hosts", "#hosts" },
                 // Documentation, which is a walk through a product's own labels rather
                 // than a page or a search: "docs how do I set a baseline grid in

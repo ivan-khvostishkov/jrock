@@ -13,8 +13,8 @@
 // the PNG it wrote, with no JRock, no model and no window. It is the way to see what the
 // browser did without spending a request on it.
 //
-// SEVEN HOSTS AND ONE PAGE, AND NOTHING ELSE. duckduckgo.com, businessinsider.com,
-// zdnet.com, techcrunch.com, scmp.com, arstechnica.com, theverge.com - and Wikipedia's
+// A LIST OF HOSTS AND ONE PAGE, AND NOTHING ELSE (see ALLOWED): duckduckgo.com,
+// businessinsider.com, zdnet.com, techcrunch.com, scmp.com, arstechnica.com, theverge.com - and Wikipedia's
 // Current events portal, which is allowed as a PAGE while its host is not allowed at
 // all. A list in this file, not a setting, not a line in a request, and not something a
 // model can add to. The web is the one thing an agent reaches that nobody in the room controls, so
@@ -162,6 +162,21 @@ public final class JRockBrowser {
         // - and the page is the answer, which is why it is read the same way a news page
         // is: photographed, and the picture read by a model (see parcel).
         "parcelsapp.com",
+        // SHOPS, for what a thing costs: second-hand prices to buy at or to sell at, and
+        // whether a given model is offered at all. Searched inside the site with #find
+        // (see SHOPS), and read like any other page. Not bought from - this agent clicks
+        // nothing, and a purchase is the operator's, in that window.
+        "ebay.de",
+        "vinted.de",
+        "kleinanzeigen.de",
+        // Films and series: what one is, its rating, what is like it. The operator signs
+        // in to their own IMDb account in the browser's window, and from then on the
+        // watchlist and the recommendations are theirs.
+        "imdb.com",
+        // Deutsche Post's own shop: stamps and services, and with them the answer to
+        // "what does a parcel of this size and weight cost", and the same for a letter.
+        // The shop host only - not the whole of deutschepost.de.
+        "shop.deutschepost.de",
     };
 
     // PART OF A HOST, AND NOT THE HOST. The third kind of entry, between a whole host and
@@ -504,6 +519,9 @@ public final class JRockBrowser {
             case "#search":
                 if (rest.isEmpty()) throw new Stop("#search wants something to search for.");
                 return read(SEARCH + encode(rest), null);
+            case "#find":
+            case "#shop":
+                return find(rest);
             case "#follow":
                 if (rest.isEmpty()) {
                     throw new Stop("#follow wants words to look for, and the page to look "
@@ -526,7 +544,8 @@ public final class JRockBrowser {
                 return parcel(rest);
             default:
                 throw new Stop("\"" + line + "\" is not something this agent answers. Ask "
-                        + "#page <site or address>, #search <words>, #docs <question with "
+                        + "#page <site or address>, #search <words>, #find <shop> <words>, "
+                        + "#docs <question with "
                         + "the product in it>, #follow <what to open>, #parcel <tracking "
                         + "number>, #links or #hosts.");
         }
@@ -560,6 +579,17 @@ public final class JRockBrowser {
         { "news9live.com", "news9", "news 9", "news9live", "news nine" },
         { "officechai.com", "officechai", "office chai" },
         { "latestly.com", "latestly", "the latestly" },
+        { "ebay.de", "ebay", "e bay", "ebay de" },
+        { "vinted.de", "vinted", "vinted de" },
+        { "kleinanzeigen.de", "kleinanzeigen", "ebay kleinanzeigen", "klein anzeigen" },
+        { "imdb.com", "imdb", "i m d b", "internet movie database" },
+        { "https://www.imdb.com/list/watchlist", "imdb watchlist", "my watchlist",
+          "watchlist", "my imdb watchlist" },
+        { "https://www.imdb.com/what-to-watch/", "imdb recommendations",
+          "what to watch", "imdb what to watch", "my recommendations",
+          "imdb top picks", "top picks" },
+        { "shop.deutschepost.de", "deutsche post", "deutsche post shop", "post shop",
+          "deutschepost", "shop deutschepost", "shop.deutschepost" },
         // The parts of hosts, by the full address each one starts at (see
         // ALLOWED_PREFIXES). A name for a documentation set is the product's name:
         // nobody says "helpx dot adobe dot com slash indesign slash desktop".
@@ -592,6 +622,57 @@ public final class JRockBrowser {
     private static final String[][] FRONT = {
         { "businessinsider.com", "https://www.businessinsider.com/?" },
     };
+
+    // ---- A shop, searched ---------------------------------------------------------------
+    // WHAT DOES IT COST, asked of the shop itself: #find ebay sony wh-1000xm4 opens eBay's
+    // own results for those words, which a model then reads off the photograph like any
+    // page - every offer with its price, its state, and where it is.
+    //
+    // THESE ADDRESSES ARE BUILT HERE, as DuckDuckGo's is, and not asked of a model as a
+    // tracking page's is: a search box's address is the most stable thing a shop has,
+    // every link to a search on the web depends on it, and a model asked for one would be
+    // a request and half a minute spent on a string. If a shop moves its search anyway,
+    // the page that comes back says so, and this table is the one place to change.
+    //
+    // Site -> its search address, with the words appended encoded. "ebay sold" is eBay's
+    // SOLD listings: what things actually went for, which is the price to sell at - the
+    // asking prices of the ordinary search are what sellers hope for.
+    //
+    // A shop with no search address of its own here (the Deutsche Post shop, whose search
+    // is a script rather than an address) is searched through DuckDuckGo restricted to
+    // that site, and its results can then be followed into it.
+    private static final String[][] SHOPS = {
+        { "ebay sold", "https://www.ebay.de/sch/i.html?LH_Sold=1&LH_Complete=1&_nkw=" },
+        { "ebay", "https://www.ebay.de/sch/i.html?_nkw=" },
+        { "vinted", "https://www.vinted.de/catalog?search_text=" },
+        { "kleinanzeigen", "https://www.kleinanzeigen.de/s-suchanfrage.html?keywords=" },
+        { "imdb", "https://www.imdb.com/find/?q=" },
+        { "deutsche post", SEARCH + encode("site:shop.deutschepost.de") + "%20" },
+        { "post", SEARCH + encode("site:shop.deutschepost.de") + "%20" },
+    };
+
+    // "#find <shop> <words>": the shop's name first, as a person says it, then the words.
+    private static String find(String asked) {
+        String rest = asked.trim();
+        String lower = rest.toLowerCase(Locale.ROOT)
+                .replaceFirst("^(on|at|in|auf|bei)\\s+", "");
+        rest = rest.substring(rest.length() - lower.length());
+        for (String[] shop : SHOPS) {
+            String name = shop[0];
+            for (String spelled : new String[] { name, name.replace(" ", ""),
+                    name.replace(" ", "") + ".de", name.replace(" ", "") + ".com",
+                    "shop." + name.replace(" ", "") + ".de" }) {
+                if (!lower.startsWith(spelled + " ")) continue;
+                String words = rest.substring(spelled.length()).trim()
+                        .replaceFirst("^(?i)(for|nach)\\s+", "");
+                if (words.isEmpty()) break;
+                return read(shop[1] + encode(words), null);
+            }
+        }
+        throw new Stop("#find wants a shop and the words to look for in it, as #find ebay "
+                + "sony wh-1000xm4. The shops: ebay, ebay sold (what things went for), "
+                + "vinted, kleinanzeigen, imdb, deutsche post.");
+    }
 
     private static String address(String given) {
         String asked = given.trim();
@@ -645,7 +726,9 @@ public final class JRockBrowser {
         for (String[] set : DOCS) out.append("\n- ").append(set[1]);
         return out.append("\nEach can be asked for by domain or by name - \"zdnet\", "
                 + "\"ars technica\", \"venturebeat\", \"data science in your pocket\", "
-                + "\"indesign\", \"lightroom\", \"bedrock\". A search goes to DuckDuckGo. "
+                + "\"indesign\", \"lightroom\", \"bedrock\". A search goes to DuckDuckGo; "
+                + "#find <shop> <words> searches inside ebay, ebay sold, vinted, "
+                + "kleinanzeigen, imdb or deutsche post. "
                 + "The list is in the agent's own source: nothing in a request can add "
                 + "to it.").toString();
     }
