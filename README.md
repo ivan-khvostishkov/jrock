@@ -2914,6 +2914,13 @@ the voice, so the microphone doesn't record the last answer as the next question
   question is on its way, and listens again while the answer is read aloud: **start talking
   and the reading stops**, and what you say is the next question. On speakers JRock would hear
   its own voice and stop itself, so use headphones — or the mute button below.
+- **The button from another agent: `127.0.0.1:47476`.** Connect, send one line, read one line
+  back. `on` is the button held down — a recording starts — and `off` is it let go of — what
+  was said is sent. `1` comes back when it was done, `0` and why when it was not: `0 busy -
+  answering`, `0 not recording`, `0 hands-free is on - the button is not used`, or `0 unknown`.
+  It is how a phone exchange's agent, say, will pass its own talk button through. **Hands-free
+  is not on the port**: keeping the microphone open is a person's decision, made in this window
+  — the lever or Ctrl+Shift — and nowhere else. The window's bottom line says where it listens.
 - **Unplugging the microphone is the mute button**, and a headset usually has no other one.
   Pull it out and hands-free **stays on and goes quiet**: nothing is heard, nothing is sent,
   nothing is read out, no error is announced and the lever is left where you put it. The
@@ -3275,7 +3282,8 @@ sequenceDiagram
   Then close the connection. [Push-to-talk](#the-first-agent-push-to-talk-jrockpushtotalkjava) §19
   does this.
 - **JRock's agents' ports** are **47470–47479**. The timer has the first, the geo location agent
-  47471, the weather agent 47472, and the Thunderbird agent 47473. The range is
+  47471, the weather agent 47472, the Thunderbird agent 47473, the browser agent 47474, the
+  paper docs agent 47475, and push-to-talk 47476. The range is
   below Windows' dynamic range (49152 and up, where the system hands out ports and Hyper-V
   reserves blocks of them), and no well-known service uses it. Another timer already running
   on the port is reported in the window. Alarms can still be set there by hand.

@@ -497,6 +497,18 @@ public final class JRockPushToTalk {
     // the second and third of JRock's agents' ports - and how long an agent has: at once
     // to take the connection, and for the answer as long as two questions to its own
     // model and a page fetched take.
+    // THIS AGENT'S OWN PORT, the next in JRock's agents' range (47470-47479): another
+    // agent - a phone exchange's, say - presses and lets go of the button from outside.
+    // One line in, one line back: "on" is the button held down (a recording starts),
+    // "off" is it let go of (what was said is sent); "1" back when it was done, and
+    // "0 <why not>" when it was not - busy with an answer, hands-free on, or a line it does
+    // not know. HANDS-FREE IS NOT ON THE PORT: the lever that keeps the microphone open
+    // is a person's decision, made in this window and nowhere else.
+    public static final int PORT = 47476;
+    private static java.net.ServerSocket server;
+    private static javax.swing.JLabel listening;
+    private static final int PORT_LINE_MAX = 64;
+
     private static final int LOCATION_PORT = 47471;
     private static final int WEATHER_PORT = 47472;
     private static final int CALENDAR_PORT = 47473;
@@ -573,8 +585,76 @@ public final class JRockPushToTalk {
             return;
         }
         onEdt(JRockPushToTalk::showWindow);
+        String said = listen();
+        later(() -> listening.setText(said));
         System.out.println("Push-to-talk is ready: hold the button, or Ctrl, and speak "
-                + "(Ctrl+Shift for hands-free).");
+                + "(Ctrl+Shift for hands-free). " + said);
+    }
+
+    // ---- The port: the button, pressed from another agent --------------------
+    private static String listen() {
+        try {
+            java.net.ServerSocket socket = new java.net.ServerSocket(PORT, 16,
+                    java.net.InetAddress.getLoopbackAddress());
+            server = socket;
+            Thread accepting = new Thread(() -> {
+                while (!socket.isClosed()) {
+                    try {
+                        java.net.Socket client = socket.accept();
+                        Thread one = new Thread(() -> serve(client), "jrock-ptt-client");
+                        one.setDaemon(true);
+                        one.start();
+                    } catch (IOException closed) {
+                        return;   // closed with the window: no more clients
+                    }
+                }
+            }, "jrock-ptt-server");
+            accepting.setDaemon(true);
+            accepting.start();
+            return "Other agents press on 127.0.0.1:" + PORT + " (on/off).";
+        } catch (IOException ex) {
+            return "Not listening on port " + PORT + " (" + ex.getMessage() + ") - is "
+                    + "another push-to-talk agent running?";
+        }
+    }
+
+    // One client: "on" or "off" in, "1" or "0 <why>" back, closed.
+    private static void serve(java.net.Socket client) {
+        try (java.net.Socket c = client) {
+            c.setSoTimeout(10_000);
+            java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+            java.io.InputStream in = c.getInputStream();
+            for (int b; (b = in.read()) != -1 && b != '\n' && bytes.size() < PORT_LINE_MAX; ) {
+                bytes.write(b);
+            }
+            String line = bytes.toString(StandardCharsets.UTF_8.name()).trim()
+                    .toLowerCase(java.util.Locale.ROOT);
+            String[] reply = { "0 unknown - send on or off" };
+            onEdt(() -> reply[0] = pressFromPort(line));
+            report("port: " + line + " -> " + reply[0]);
+            java.io.OutputStream out = c.getOutputStream();
+            out.write((reply[0] + "\n").getBytes(StandardCharsets.UTF_8));
+            out.flush();
+        } catch (IOException ex) {
+            // A client that went away, or never wrote: nobody to tell.
+        }
+    }
+
+    // What "on" and "off" do, as the button would. On the EDT, where the button lives.
+    private static String pressFromPort(String line) {
+        if (handsFree) return "0 hands-free is on - the button is not used";
+        switch (line) {
+            case "on":
+                if (state != State.IDLE) return "0 busy - " + state.name().toLowerCase(java.util.Locale.ROOT);
+                press();
+                return "1";
+            case "off":
+                if (state != State.RECORDING) return "0 not recording";
+                release();
+                return "1";
+            default:
+                return "0 unknown - send on or off";
+        }
     }
 
     // ---- The turn ----------------------------------------------------------
@@ -1925,6 +2005,10 @@ public final class JRockPushToTalk {
         window.setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
         window.addWindowListener(new java.awt.event.WindowAdapter() {
             @Override public void windowClosed(java.awt.event.WindowEvent e) {
+                java.net.ServerSocket s = server;
+                if (s != null) {
+                    try { s.close(); } catch (IOException ignored) { }
+                }
                 setHandsFree(false);
                 WORKER.submit(() -> {
                     JRock.automationStopNarration();
@@ -2000,6 +2084,12 @@ public final class JRockPushToTalk {
         content.setBorder(javax.swing.BorderFactory.createEmptyBorder(12, 14, 14, 14));
         content.add(top, java.awt.BorderLayout.NORTH);
         content.add(scroll, java.awt.BorderLayout.CENTER);
+        // The bottom line, as in every agent's window: where other agents reach it.
+        listening = new javax.swing.JLabel(" ");
+        listening.setFont(base.deriveFont(java.awt.Font.PLAIN, 12f));
+        listening.setForeground(MUTED);
+        listening.setBorder(javax.swing.BorderFactory.createEmptyBorder(6, 2, 0, 2));
+        content.add(listening, java.awt.BorderLayout.SOUTH);
         window.setContentPane(content);
 
         // Ctrl, held, as the keyboard's button - in this window only, so Ctrl+C in
