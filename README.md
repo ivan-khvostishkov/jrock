@@ -6041,8 +6041,9 @@ installed with the prompt files its own source names.*
 script that starts them, and - in the log at the bottom - the actual command line behind every
 right-click entry.*
 
-**The log at the bottom, *What was done*, is in steps**: before the first thing a page's button
-did, a line naming the page as the window's own first line does — `── 2 of 9 · Where
+**The log at the bottom, *What was done*, is in steps**: before the first thing a page did — its
+Next, or a button on it such as page 1's *Stop them all now* — a line naming the page as the
+window's own first line does — `── 2 of 9 · Where
 everything goes ──` — so each line below it is plainly that step's. A page whose button did
 nothing has no heading.
 

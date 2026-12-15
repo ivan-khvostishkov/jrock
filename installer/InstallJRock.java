@@ -2533,6 +2533,12 @@ public final class InstallJRock {
         synchronized (InstallJRock.class) {
             header = pendingHeader;
             pendingHeader = null;
+            // Whatever wrote it - Next, a button on the page, anything else - a line from
+            // a page whose heading is not above it yet gets the heading first.
+            if (header == null && headedStep != at && steps != null && at < steps.size()) {
+                header = separator(at, steps.get(at).title);
+            }
+            if (header != null) headedStep = at;
         }
         String text = header == null ? line
                 : header + System.lineSeparator() + line;
@@ -2551,6 +2557,8 @@ public final class InstallJRock {
     // empty heading. Lines from work the step left running come under it too, until the
     // next press names the next step.
     private static volatile String pendingHeader;
+    // The page whose heading the log has last written, so a second line from it gets none.
+    private static volatile int headedStep = -1;
 
     // "── 3 of 6 · Agents and flows ──", as the window's first line says it.
     private static String separator(int index, String title) {
@@ -2705,7 +2713,13 @@ public final class InstallJRock {
     // A button that does something on this page rather than opening a link or going on.
     private static javax.swing.JComponent action(String label, Runnable what) {
         javax.swing.JButton button = new javax.swing.JButton(label);
-        button.addActionListener(e -> what.run());
+        // A button on a page is that page's work as much as its Next is: what it logs
+        // comes under the page's line too - "Stop them all now" on page 1 is how the
+        // log's first lines can be page 1's (see pendingHeader).
+        button.addActionListener(e -> {
+            pendingHeader = separator(at, steps.get(at).title);
+            what.run();
+        });
         javax.swing.JPanel holder = new javax.swing.JPanel(new java.awt.FlowLayout(
                 java.awt.FlowLayout.LEFT, 0, 2));
         holder.setOpaque(false);
