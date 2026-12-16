@@ -114,8 +114,11 @@ import java.util.List;
 
 public class JRock {
 
-    // Application version.
-    private static final String VERSION = "6.0.1";
+    // Application version. THE SAME NUMBER is in jrock-web/index.html (WEB_VERSION and
+    // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
+    // change goes out under a new one - the patch for a fix, the minor for a feature - so
+    // whoever is looking at the page or the window knows which build it is.
+    private static final String VERSION = "6.1.0";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
