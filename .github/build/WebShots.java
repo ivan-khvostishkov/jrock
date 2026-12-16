@@ -333,7 +333,7 @@ public final class WebShots {
     // ---- the page, served from this repository ------------------------------
 
     /**
-     * The two files the page needs, on a port of the OS's choosing.
+     * The files the page needs, on a port of the OS's choosing.
      *
      * <p>Served rather than opened as {@code file://} because the page fetches the jar
      * with {@code fetch()} and hashes it, and a file URL is a different origin to itself
@@ -344,8 +344,20 @@ public final class WebShots {
                 new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         site.createContext("/", exchange -> {
             String path = exchange.getRequestURI().getPath();
-            Path file = path.endsWith("jrock.jar") ? jar : page;
-            String type = file == jar ? "application/java-archive" : "text/html";
+            // The jar, the page, and the files beside the page - the manifest, the
+            // service worker and the icons - each with its own type: a manifest or a
+            // worker served as the page is a "syntax error" and a refused worker.
+            String name = path.substring(path.lastIndexOf('/') + 1);
+            Path beside = page.getParent().resolve(name);
+            Path file = path.endsWith("jrock.jar") ? jar
+                    : !name.isEmpty() && !name.contains("..") && Files.isRegularFile(beside)
+                      ? beside : page;
+            String type = file == jar ? "application/java-archive"
+                    : name.endsWith(".json") ? "application/manifest+json"
+                    : name.endsWith(".js") ? "text/javascript"
+                    : name.endsWith(".png") ? "image/png"
+                    : name.endsWith(".ico") ? "image/x-icon"
+                    : "text/html";
             byte[] body = Files.readAllBytes(file);
             exchange.getResponseHeaders().set("Content-Type", type);
             // NO CROSS-ORIGIN ISOLATION HEADERS, and that is the experiment this

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>JRock 6.1.0 in the browser</title>
+  <title>JRock 6.1.1 in the browser</title>
 
   <!-- The tab's icon, and a phone home screen's: the same rounded teal "JR" tile the
        program's own window wears, drawn by .github/build/Favicon.java from the same
@@ -57,6 +57,13 @@
       min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
     header .brand { color: var(--brand); text-decoration: none; }
+    /* CHEERPJ'S WINDOW TITLE BAR, in JRock's colours. It is not painted into the canvas
+       but is a <div class="cjTitleBar"> of CheerpJ's over it, in CheerpJ's own blue
+       (#5C99D6) - so it is the page's to style, like any other element. The same
+       brighter teal as the installed app's title bar (theme-color), so the two bars
+       read as one. The text and the buttons in it (upload, maximise, close) stay
+       CheerpJ's; only the colour is ours. */
+    .cjTitleBar { background-color: #1aa3a5 !important; }
     /* Which build this page is: the same number as jrock.jar's, beside the title. */
     header .version { color: var(--muted); font-weight: 400; font-size: 12px; margin-left: 6px; }
     header a.brand:hover { text-decoration: underline; }
@@ -239,7 +246,7 @@
 
 <body>
   <header>
-    <h1><a class="brand" href="https://github.com/ivan-khvostishkov/jrock" target="_blank" rel="noopener">JRock</a> in the browser<span class="version" id="webVersion">v6.1.0</span></h1>
+    <h1><a class="brand" href="https://github.com/ivan-khvostishkov/jrock" target="_blank" rel="noopener">JRock</a> in the browser<span class="version" id="webVersion">v6.1.1</span></h1>
     <span class="spacer"></span>
     <button id="filesBtn" class="secondary">Files...</button>
     <button id="runBtn" disabled>Run JRock</button>
@@ -787,7 +794,7 @@
       // THE PAGE'S VERSION, the same as jrock.jar's (VERSION in JRock.java) and sw.js's -
       // checked by JRockWebVersionTest, so the three cannot drift apart. It is in the
       // header, and in the browser tab's title.
-      var WEB_VERSION = "6.1.0";
+      var WEB_VERSION = "6.1.1";
       document.title = "JRock " + WEB_VERSION + " in the browser";
 
       if ("serviceWorker" in navigator && window.isSecureContext) {
