@@ -10608,6 +10608,19 @@ public class JRock {
             javax.swing.plaf.metal.MetalLookAndFeel.setCurrentTheme(new FlatTheme());
             javax.swing.UIManager.setLookAndFeel(new javax.swing.plaf.metal.MetalLookAndFeel());
             javax.swing.UIManager.put("ClassLoader", JRock.class.getClassLoader());
+            // EXPERIMENT: does CheerpJ's title bar read any of these?
+            if (isCheerpJ()) {
+                javax.swing.plaf.ColorUIResource teal = new javax.swing.plaf.ColorUIResource(0x1A, 0xA3, 0xA5);
+                for (String k : new String[] { "activeCaption", "inactiveCaption",
+                        "activeCaptionBorder", "InternalFrame.activeTitleBackground",
+                        "RootPane.activeTitleBackground", "TitledBorder.titleColor" }) {
+                    javax.swing.UIManager.put(k, teal);
+                }
+                System.out.println("EXPERIMENT SystemColor.activeCaption=" + java.awt.SystemColor.activeCaption
+                        + " desktop activeCaption=" + java.awt.Toolkit.getDefaultToolkit()
+                                .getDesktopProperty("win.frame.activeCaptionColor")
+                        + " toolkit=" + java.awt.Toolkit.getDefaultToolkit().getClass().getName());
+            }
             // The title bars stay the operating system's (see above).
             JFrame.setDefaultLookAndFeelDecorated(false);
             javax.swing.JDialog.setDefaultLookAndFeelDecorated(false);

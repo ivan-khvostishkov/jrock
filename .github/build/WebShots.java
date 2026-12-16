@@ -264,6 +264,15 @@ public final class WebShots {
         } else {
             dev.awaitCanvas();
         }
+        // EXPERIMENT: how CheerpJ builds the window's title bar in the page.
+        System.out.println("DOM under #display-wrap: " + dev.evaluate("(function(){"
+                + "function d(e,depth){var s='';for(var i=0;i<depth;i++)s+='  ';"
+                + "var cs=getComputedStyle(e);"
+                + "s+=e.tagName+(e.id?'#'+e.id:'')+(e.className&&e.className.baseVal===undefined?'.'+String(e.className).trim().replace(/ +/g,'.'):'')"
+                + "+' bg='+cs.backgroundColor+' '+e.offsetWidth+'x'+e.offsetHeight"
+                + "+(e.children.length?'':' text='+JSON.stringify((e.textContent||'').slice(0,40)))+'\\n';"
+                + "for(var j=0;j<e.children.length&&depth<8;j++)s+=d(e.children[j],depth+1);return s;}"
+                + "return d(document.getElementById('display-wrap'),0);})()"));
         shoot(dev, "web-01-jrock-in-a-browser-tab");
     }
 
