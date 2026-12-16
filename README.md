@@ -4984,7 +4984,10 @@ rather than repeated on every row.
   model is thinking**, and **while an agent is at work** — between the requests of one turn, a
   page being photographed, a scan converted — or *(none)*. An idle agent that has
   [released the prompt](#the-automation-api) is quiet, and an agent's crackle pauses while the
-  microphone is open or a voice is reading out, so it is neither recorded nor talked over. Seconds pass between a question and its answer; in a window
+  microphone is open or a voice is reading out, so it is neither recorded nor talked over. **It is
+  not narration**: it plays whatever *Speaker on only while narrating* says, and always at **100 %**
+  of the device's volume, whatever *Speaker volume* is — it is a quiet sound to begin with, and
+  this dropdown is what turns it on and off. Seconds pass between a question and its answer; in a window
   being watched that is plain enough, but hands-free, across a room, silence says nothing about
   whether the question was even heard. **Seven tones, and they are notes** — *C, D, E, F, G, A,
   B flat*, one octave from middle C — because the choice is there for a reason worth stating: one
@@ -5041,8 +5044,22 @@ rather than repeated on every row.
   empty one is a stub the width of its arrow sitting beside a field four times its size, and a
   menu is as wide as the voice names in it. In the browser the page keeps its own voices in
   memory and the list costs nothing.
+- **Record from** shows, at its right, the rate the microphone itself records at — *device: 48 kHz*
+  — read from the device's default format in Windows' Sound settings: asking for more than that
+  only upsamples.
+- **Record at** — the sample rate a recording is asked for: 8, 11.025, **16** (the default),
+  22.05, 24, 32, 44.1 or 48 kHz. Lower is fewer bytes, so fewer tokens for an `@audio`, and less of
+  the top of the voice — 8 kHz is a telephone. Kept per folder as `record-rate$` (16 kHz is left
+  out).
 - **Transcribe recordings into the prompt** (Windows) — under Record from: a recording is typed
-  into the prompt by Windows speech recognition instead of being included as `@audio`.
+  into the prompt by Windows speech recognition instead of being included as `@audio`. The
+  dropdown beside it names the engine — *System: Windows speech recognition*, the only one for
+  now — so it is plain where the text comes from.
+- **Click when a recording starts and stops** — a radio's click on the *Narrate on* device when
+  the microphone starts recording (Ctrl+Space, an agent, or *Mic always on* hearing speech), and
+  its squelch tail when it stops, so you know it is listening without looking. Like the crackle,
+  not narration: at 100 %, whatever the speaker settings. On by default; `record-cues$` is
+  `false` when it is off.
 - **Mic always on: record when speech is heard** — under both (see
   [**Mic always on**](#mic-always-on) §30).
 - **Duplex: Full / Half** — whether the microphone hears you while JRock speaks.
@@ -5066,10 +5083,13 @@ rather than repeated on every row.
   radio whose **VOX** keys the transmitter on any sound: between answers nothing reaches it — not
   the crackle, not a system beep. It works on the device's own volume and mute (Java Sound's
   *Port* for it), so it applies to everything played there; a device with no such control is
-  left as it is, said once in the log. While JRock speaks, a yellow **Speaker** dot blinks beside
-  the red **Mic** one in the bottom bar.
-  - **Volume while narrating** — a slider and the same number typed, 0–100 %. Default 80.
-  - **Max time on air** — the longest a narration plays before it is cut, as standards set the
+  left as it is, said once in the log. While JRock speaks, a yellow **Speaker** dot blinks to the
+  left of the red **Mic** one in the bottom bar, so the Mic does not move; in half duplex the Mic
+  is not shown while JRock speaks — it hears nothing then — and the Speaker stands in its place.
+  - **Speaker volume** — a slider and the same number typed, 0–100 %. Default 80. **The speaker's
+    volume in either mode**: with the tick, the level while narrating; without it, the device's
+    level all the time.
+  - **Max time on air** (at the bottom of the tab) — the longest a narration plays before it is cut, as standards set the
     most time on air: *No limit*, *PMR446, latched PTT – CEPT ERC/DEC(98)25 – 180 s*,
     *PMR446, VOX – ETSI EN 303 405 – 180 s*, or any number of seconds typed in. Counted in the
     audio played, not on the clock, and the log says when a narration was cut.

@@ -1392,6 +1392,13 @@ public class JRock {
     // Whether a recording is transcribed into the prompt rather than included: true or
     // false, and absent is false.
     private static final String CONFIG_RECORD_TRANSCRIBE = "record-transcribe";
+    // The sample rate recordings are asked for, in Hz (see RECORD_RATES) - absent is
+    // RECORD_RATE_DEFAULT. Lower is fewer bytes, so fewer tokens for an @audio, at the
+    // price of the high end of the voice.
+    private static final String CONFIG_RECORD_RATE = "record-rate";
+    // The radio clicks at the start and the end of a recording (see playCue): true or
+    // false, and absent is true.
+    private static final String CONFIG_RECORD_CUES = "record-cues";
     // Where the window opens and how big it is: "x,y,width,height" in the virtual desktop
     // space, as it was last left - or absent, which is JRock's own size, centred.
     //
@@ -1610,6 +1617,9 @@ public class JRock {
             String volume = settings.get(CONFIG_SPEAKER_VOLUME);
             speakerVolume = volume == null ? SPEAKER_VOLUME_DEFAULT
                     : Math.min(100, parseHistoryLimit(volume, SPEAKER_VOLUME_DEFAULT));
+            speakerVolumeSet = volume != null;
+            recordRate = recordRateOf(settings.get(CONFIG_RECORD_RATE));
+            recordCues = !"false".equalsIgnoreCase(trimmed(settings.get(CONFIG_RECORD_CUES)));
             transmitMaxSeconds = parseHistoryLimit(settings.get(CONFIG_TRANSMIT_MAX), 0);
             receiveLimitOn = "true".equalsIgnoreCase(settings.get(CONFIG_RECEIVE_LIMIT));
             speakerToIdle();
@@ -1697,6 +1707,10 @@ public class JRock {
         if (micAlwaysOnAvailable()) {
             appendSetting(text, CONFIG_RECORD_ALWAYS_ON, String.valueOf(micAlwaysOn));
         }
+        if (recordRate != RECORD_RATE_DEFAULT) {
+            appendSetting(text, CONFIG_RECORD_RATE, String.valueOf(recordRate));
+        }
+        if (!recordCues) appendSetting(text, CONFIG_RECORD_CUES, "false");
         if (speakerTransmitOnly) {
             appendSetting(text, CONFIG_SPEAKER_TRANSMIT, "true");
         }
@@ -4854,6 +4868,43 @@ public class JRock {
         sendSide.add(enterSends);
         javax.swing.JPanel extendSide = new javax.swing.JPanel(
                 new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 0, 0));
+        // THE SPEAKER, while JRock is speaking: a yellow dot, blinking, and "Speaker" - the
+        // transmit side of the Mic beside it, and TO ITS LEFT, so with Mic always on it
+        // comes and goes without moving the Mic; in half duplex it stands where the Mic
+        // was, the Mic being off while JRock speaks. With "Speaker on only while
+        // narrating" this is exactly when the speaker is up; without it, when a narration
+        // plays.
+        if (narrateDeviceChoosable()) {
+            javax.swing.JLabel speaker = new javax.swing.JLabel("Speaker");
+            speaker.setName("speakerIndicator");
+            speaker.setFont(speaker.getFont().deriveFont(java.awt.Font.PLAIN));
+            speaker.setToolTipText("JRock is speaking - narrating on the Narrate on device");
+            boolean[] lit = { true };
+            speaker.setIcon(new javax.swing.Icon() {
+                @Override public void paintIcon(java.awt.Component c, java.awt.Graphics g,
+                                                int x, int y) {
+                    if (!lit[0]) return;
+                    java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
+                    g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING,
+                            java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.setColor(SPEAKER_LIT);
+                    g2.fillOval(x, y + 1, 9, 9);
+                    g2.dispose();
+                }
+                @Override public int getIconWidth() { return 9; }
+                @Override public int getIconHeight() { return 11; }
+            });
+            speaker.setIconTextGap(5);
+            speaker.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 0, 0, 10));
+            speaker.setVisible(false);
+            new javax.swing.Timer(500, e -> {
+                boolean on = narration != null;
+                lit[0] = !lit[0] || !speaker.isVisible();
+                if (on != speaker.isVisible()) speaker.setVisible(on);
+                speaker.repaint();
+            }).start();
+            extendSide.add(speaker);
+        }
         // The microphone, whenever it is open - listening or recording, from a key, the
         // menu, an agent or Mic always on: a red dot, blinking, and "Mic". Gone when it
         // is closed. Looked at twice a second rather than told, since four different
@@ -4890,47 +4941,14 @@ public class JRock {
             mic.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 0, 0, 10));
             mic.setVisible(false);
             new javax.swing.Timer(500, e -> {
-                boolean open = micOpen();
+                // Half duplex, JRock speaking: the microphone hears nothing, so it is not
+                // shown as open - the Speaker stands in its place (see receiveMuted).
+                boolean open = micOpen() && !receiveMuted();
                 lit[0] = !lit[0] || !mic.isVisible();   // lit the moment it appears
                 if (open != mic.isVisible()) mic.setVisible(open);
                 mic.repaint();
             }).start();
             extendSide.add(mic);
-        }
-        // AND THE SPEAKER, while JRock is speaking: a yellow dot, blinking, and
-        // "Speaker" - the transmit side of the Mic beside it. With "Speaker on only while
-        // narrating" this is exactly when the speaker is up; without it, when a narration
-        // plays.
-        if (narrateDeviceChoosable()) {
-            javax.swing.JLabel speaker = new javax.swing.JLabel("Speaker");
-            speaker.setName("speakerIndicator");
-            speaker.setFont(speaker.getFont().deriveFont(java.awt.Font.PLAIN));
-            speaker.setToolTipText("JRock is speaking - narrating on the Narrate on device");
-            boolean[] lit = { true };
-            speaker.setIcon(new javax.swing.Icon() {
-                @Override public void paintIcon(java.awt.Component c, java.awt.Graphics g,
-                                                int x, int y) {
-                    if (!lit[0]) return;
-                    java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
-                    g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING,
-                            java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
-                    g2.setColor(SPEAKER_LIT);
-                    g2.fillOval(x, y + 1, 9, 9);
-                    g2.dispose();
-                }
-                @Override public int getIconWidth() { return 9; }
-                @Override public int getIconHeight() { return 11; }
-            });
-            speaker.setIconTextGap(5);
-            speaker.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 0, 0, 10));
-            speaker.setVisible(false);
-            new javax.swing.Timer(500, e -> {
-                boolean on = narration != null;
-                lit[0] = !lit[0] || !speaker.isVisible();
-                if (on != speaker.isVisible()) speaker.setVisible(on);
-                speaker.repaint();
-            }).start();
-            extendSide.add(speaker);
         }
         extendSide.add(javax.swing.Box.createHorizontalStrut(10));
         appendCountLabel = new javax.swing.JLabel(appendCount());
@@ -6881,6 +6899,7 @@ public class JRock {
             if (crackleStop) return;
             if (crackleHeld()) continue;
             javax.sound.sampled.SourceDataLine line = null;
+            boolean raised = false;
             try {
                 byte[] pcm = crackleBurst(rnd, tone);
                 line = (javax.sound.sampled.SourceDataLine) mixer.getLine(
@@ -6891,6 +6910,7 @@ public class JRock {
                 } catch (IllegalArgumentException tooSmall) {
                     line.open(CRACKLE_FORMAT);
                 }
+                raised = cueLevelUp(device);
                 line.start();
                 crackleSilent = null;
                 line.write(pcm, 0, pcm.length);
@@ -6901,6 +6921,7 @@ public class JRock {
                 return;
             } finally {
                 if (line != null) line.close();
+                cueLevelDown(device, raised);
             }
         }
     }
@@ -9161,6 +9182,67 @@ public class JRock {
                     + "Windows speech recognition and typed into the prompt, instead of "
                     + "being included as @audio");
         }
+        // WHICH ENGINE TRANSCRIBES: one today, the system's own, and a dropdown all the
+        // same so it says where the text comes from - and where another (an agent, a
+        // service) will be picked when there is one.
+        javax.swing.JComboBox<String> engineF = null;
+        if (transcribeF != null) {
+            engineF = new javax.swing.JComboBox<>(TRANSCRIBE_ENGINES);
+            engineF.setName("transcribeEngine");
+            engineF.setFont(engineF.getFont().deriveFont(java.awt.Font.PLAIN));
+            engineF.setToolTipText("What turns a recording into text: Windows' own speech "
+                    + "recognition, on this machine - nothing is sent anywhere for it.");
+            javax.swing.JComboBox<String> engine = engineF;
+            javax.swing.JCheckBox tick = transcribeF;
+            tick.addActionListener(e -> engine.setEnabled(tick.isSelected()));
+            engine.setEnabled(tick.isSelected());
+        }
+        // The rate a recording is asked for, and the one the device runs at, found off the
+        // event thread (PowerShell, a second) and shown beside the microphone.
+        javax.swing.JComboBox<String> rateF = null;
+        javax.swing.JLabel nativeRateF = null;
+        javax.swing.JCheckBox cuesF = null;
+        if (micF != null) {
+            rateF = new javax.swing.JComboBox<>();
+            for (int hz : RECORD_RATES) rateF.addItem(recordRateItem(hz));
+            rateF.setSelectedItem(recordRateItem(recordRate));
+            rateF.setName("recordRate");
+            rateF.setFont(rateF.getFont().deriveFont(java.awt.Font.PLAIN));
+            rateF.setToolTipText("The sample rate a recording is asked for. Lower is fewer "
+                    + "bytes - fewer tokens for an @audio - and less of the top of the "
+                    + "voice: 8 kHz is a telephone, 16 kHz is plenty for speech.");
+            nativeRateF = new javax.swing.JLabel(" ");
+            nativeRateF.setName("nativeRecordRate");
+            nativeRateF.setFont(nativeRateF.getFont().deriveFont(java.awt.Font.PLAIN));
+            nativeRateF.setForeground(java.awt.Color.GRAY);
+            nativeRateF.setToolTipText("The rate the microphone itself records at (its "
+                    + "default format in Windows' Sound settings). Asked for more, a "
+                    + "recording is only upsampled - nothing more is in it.");
+            javax.swing.JLabel shownRate = nativeRateF;
+            javax.swing.JComboBox<String> micBox = micF;
+            Runnable lookUp = () -> {
+                Object item = micBox.getEditor().getItem();
+                String device = item == null ? "" : item.toString().trim();
+                shownRate.setText(device.isEmpty() ? " " : "device: ...");
+                if (device.isEmpty()) return;
+                Thread t = new Thread(() -> {
+                    int hz = nativeRecordRate(device);
+                    onEdt(() -> shownRate.setText(hz <= 0 ? "device: rate unknown"
+                            : "device: " + recordRateItem(hz).replace(" (default)", "")));
+                }, "jrock-native-rate");
+                t.setDaemon(true);
+                t.start();
+            };
+            micF.addActionListener(e -> lookUp.run());
+            lookUp.run();
+            cuesF = new javax.swing.JCheckBox(
+                    "Click when a recording starts and stops", recordCues);
+            cuesF.setName("recordCues");
+            cuesF.setFont(cuesF.getFont().deriveFont(java.awt.Font.PLAIN));
+            cuesF.setToolTipText("A radio's click on the Narrate on device when the "
+                    + "microphone starts recording - a key, an agent, or speech heard - and "
+                    + "its squelch tail when it stops. At full volume, like the crackle.");
+        }
         // Under both, since it is about when the microphone records, not what from.
         javax.swing.JCheckBox alwaysOnF = null;
         if (micAlwaysOnAvailable() && micF != null) {
@@ -9255,12 +9337,9 @@ public class JRock {
             javax.swing.JCheckBox tick = transmitF;
             javax.swing.JCheckBox receiveTick = receiveLimitF;
             javax.swing.JComboBox<String> max = transmitMaxF;
-            Runnable enable = () -> {
-                boolean on = tick.isSelected();
-                slider.setEnabled(on);
-                number.setEnabled(on);
-                max.setEnabled(on || receiveTick.isSelected());
-            };
+            // THE VOLUME IS THE SPEAKER'S IN EITHER MODE, so it is never greyed out; only
+            // the time on air needs something on air to limit.
+            Runnable enable = () -> max.setEnabled(tick.isSelected() || receiveTick.isSelected());
             transmitF.addActionListener(e -> enable.run());
             receiveLimitF.addActionListener(e -> enable.run());
             enable.run();
@@ -9590,9 +9669,7 @@ public class JRock {
         if (deviceF != null) addRow(audio, c, row++, "Narrate on:", deviceF);
         if (transmitF != null) {
             addRow(audio, c, row++, "", transmitF);
-            addRow(audio, c, row++, "Volume while narrating:", volumeRow);
-            addRow(audio, c, row++, "Max time on air:", transmitMaxF);
-            addRow(audio, c, row++, "", receiveLimitF);
+            addRow(audio, c, row++, "Speaker volume:", volumeRow);
         }
         if (crackleF != null) {
             // The tone and the button that plays it, on one row: a sound setting whose
@@ -9620,15 +9697,33 @@ public class JRock {
             }
         }
         if (micF != null) {
-            addRow(audio, c, row++, "Record from:", micF);
+            // The microphone, and beside it the rate the device itself records at - the
+            // most there is to have, whatever Record at asks for.
+            javax.swing.JPanel micRow = new javax.swing.JPanel(new BorderLayout(8, 0));
+            micRow.add(micF, BorderLayout.CENTER);
+            micRow.add(nativeRateF, BorderLayout.EAST);
+            addRow(audio, c, row++, "Record from:", micRow);
+            addRow(audio, c, row++, "Record at:", rateF);
             addRow(audio, c, row++, "", where("__JRock/wav/recording-<date>-<time>.wav"));
         }
         if (transcribeF != null) {
-            addRow(audio, c, row++, "", transcribeF);
+            // The box, and which engine does it: one for now, named so it is known where
+            // the text comes from.
+            javax.swing.JPanel transcribeRow = new javax.swing.JPanel(new BorderLayout(8, 0));
+            transcribeRow.add(transcribeF, BorderLayout.CENTER);
+            transcribeRow.add(engineF, BorderLayout.EAST);
+            addRow(audio, c, row++, "", transcribeRow);
             addRow(audio, c, row++, "", where("__JRock/wav/transcribe-<date>-<time>.wav"));
         }
         if (alwaysOnF != null) addRow(audio, c, row++, "", alwaysOnF);
+        if (cuesF != null) addRow(audio, c, row++, "", cuesF);
         if (duplexRow != null) addRow(audio, c, row++, "Duplex:", duplexRow);
+        // At the bottom: the limit on time on air, both ways, is the last thing on the
+        // tab rather than in the middle of the speaker's rows.
+        if (transmitF != null) {
+            addRow(audio, c, row++, "Max time on air:", transmitMaxF);
+            addRow(audio, c, row++, "", receiveLimitF);
+        }
 
         javax.swing.JTabbedPane fields = new javax.swing.JTabbedPane();
         fields.setName("configureTabs");
@@ -9849,11 +9944,14 @@ public class JRock {
             recordDevice = (mic == null) ? "" : mic.toString().trim();
         }
         if (transcribeF != null) recordTranscribe = transcribeF.isSelected();
+        if (rateF != null) recordRate = recordRateOf(String.valueOf(rateF.getSelectedItem()));
+        if (cuesF != null) recordCues = cuesF.isSelected();
         if (alwaysOnF != null) micAlwaysOn = alwaysOnF.isSelected();
         if (halfDuplexF != null) halfDuplex = halfDuplexF.isSelected();
         if (transmitF != null) {
             speakerTransmitOnly = transmitF.isSelected();
             speakerVolume = volumeSlider.getValue();
+            speakerVolumeSet = true;
             transmitMaxSeconds = transmitLimitOf(transmitMaxF.getEditor().getItem());
             receiveLimitOn = receiveLimitF.isSelected();
             if (narration == null) speakerToIdle();
@@ -12729,16 +12827,60 @@ public class JRock {
         if (isCheerpJ()) return;
         String device = narrateDevice;
         boolean transmit = speakerTransmitOnly;
-        float level = transmit ? 0f : speakerVolume / 100f;
-        if (device.isEmpty() || (!transmit && speakerUnreachable == null
-                && !speakerWasGated)) return;   // never touched it: leave it as it is
+        float level = idleLevel();
+        // THE VOLUME IS THE SPEAKER'S IN EITHER MODE: with "on only while narrating" it
+        // is the level while narrating, and without it the level all the time. A folder
+        // whose settings have never named one leaves the device as it is.
+        if (device.isEmpty() || (!transmit && !speakerVolumeSet
+                && speakerUnreachable == null && !speakerWasGated)) return;
         Thread t = new Thread(() -> {
-            boolean ok = setOutputLevel(device, level);
+            boolean ok;
+            synchronized (LEVEL_LOCK) {
+                if (narration != null) return;   // a narration has it at its own level
+                ok = setOutputLevel(device, level);
+            }
             speakerWasGated = transmit && ok;
-            if (!ok && transmit) speakerUnreachableNote(device);
+            if (!ok) speakerUnreachableNote(device);
         }, "jrock-speaker-idle");
         t.setDaemon(true);
         t.start();
+    }
+
+    // Whether the volume was ever set for this folder (Configure, or a settings file
+    // that names one) - until it was, JRock does not touch the device's own level.
+    private static volatile boolean speakerVolumeSet = false;
+
+    // Every change of the device's level goes through this, so the crackle's and the
+    // clicks' "up to 100% and back" cannot interleave with a narration's own.
+    private static final Object LEVEL_LOCK = new Object();
+
+    // The level between narrations: 0 when the speaker is on only while narrating, the
+    // volume otherwise.
+    private static float idleLevel() {
+        return speakerTransmitOnly ? 0f : speakerVolume / 100f;
+    }
+
+    // THE CRACKLE AND THE CLICKS ARE NOT NARRATION: they play at 100% whatever the
+    // volume and whatever "on only while narrating" says - they are quiet sounds to begin
+    // with, and their own settings (Crackle while waiting, the clicks) are what turn them
+    // on and off. So the device goes up for the length of one, and back to where it was.
+    // Returns whether it was raised, which is what says it must be put back. Not while a
+    // narration plays: that has the device, at its own level.
+    private static boolean cueLevelUp(String device) {
+        if (isCheerpJ() || device.isEmpty()) return false;
+        if (!speakerTransmitOnly && (!speakerVolumeSet || speakerVolume >= 100)) return false;
+        synchronized (LEVEL_LOCK) {
+            if (narration != null) return false;
+            return setOutputLevel(device, 1f);
+        }
+    }
+
+    private static void cueLevelDown(String device, boolean raised) {
+        if (!raised) return;
+        synchronized (LEVEL_LOCK) {
+            if (narration != null) return;   // it took the device meanwhile
+            setOutputLevel(device, idleLevel());
+        }
     }
 
     // Whether JRock has turned this device down, and so owes it its volume back.
@@ -12749,7 +12891,7 @@ public class JRock {
         speakerUnreachable = device;
         Ui live = ui;
         if (live != null) {
-            live.log.gray("Speaker on only while narrating: \"" + device + "\" has no "
+            live.log.gray("Speaker volume: \"" + device + "\" has no "
                     + "volume control JRock can reach, so it is left as it is - the "
                     + "narrations still play, and the time limit still applies.");
         }
@@ -12802,8 +12944,12 @@ public class JRock {
                 // On air: the speaker up for as long as this plays (see speakerToIdle).
                 boolean transmit = speakerTransmitOnly;
                 int limit = transmit ? transmitMaxSeconds : 0;
-                if (transmit) {
-                    if (setOutputLevel(device, speakerVolume / 100f)) speakerWasGated = true;
+                if (transmit || speakerVolumeSet) {
+                    boolean up;
+                    synchronized (LEVEL_LOCK) {
+                        up = setOutputLevel(device, speakerVolume / 100f);
+                    }
+                    if (up) speakerWasGated = speakerWasGated || transmit;
                     else speakerUnreachableNote(device);
                 }
 
@@ -12883,7 +13029,9 @@ public class JRock {
                 stopNarration(mine);
                 if (narration == mine) narration = null;
                 // Off air: the speaker back to 0, finished, stopped or cut.
-                if (speakerTransmitOnly && narration == null) setOutputLevel(device, 0f);
+                if (speakerTransmitOnly && narration == null) {
+                    synchronized (LEVEL_LOCK) { setOutputLevel(device, 0f); }
+                }
                 if (file != null) {
                     try { Files.deleteIfExists(file); } catch (IOException ignored) { }
                 }
@@ -13211,6 +13359,96 @@ public class JRock {
 
     // The formats asked for, best first: 16 kHz mono is what speech needs and a third
     // of the bytes of 48 kHz; the others are for a driver that will not convert.
+    // THE RATE IS A SETTING (Configure > Audio > Record at), asked for first; the formats
+    // below are what a driver that will not convert gets instead.
+    static final int[] RECORD_RATES = { 8000, 11025, 16000, 22050, 24000, 32000, 44100, 48000 };
+    static final int RECORD_RATE_DEFAULT = 16000;
+    private static volatile int recordRate = RECORD_RATE_DEFAULT;
+
+    // A rate from the settings file or the dropdown: one of RECORD_RATES, else the default.
+    static int recordRateOf(String text) {
+        if (text == null) return RECORD_RATE_DEFAULT;
+        String digits = text.trim().replace(",", ".");
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(\\d+(?:\\.\\d+)?)\\s*(k)?")
+                .matcher(digits.toLowerCase(java.util.Locale.ROOT));
+        if (!m.find()) return RECORD_RATE_DEFAULT;
+        double v = Double.parseDouble(m.group(1));
+        int hz = (int) Math.round(m.group(2) != null ? v * 1000 : v);
+        for (int one : RECORD_RATES) if (one == hz) return hz;
+        return RECORD_RATE_DEFAULT;
+    }
+
+    static String recordRateItem(int hz) {
+        String k = hz % 1000 == 0 ? String.valueOf(hz / 1000)
+                : String.format(java.util.Locale.ROOT, "%.3f", hz / 1000.0).replaceAll("0+$", "");
+        return k + " kHz" + (hz == RECORD_RATE_DEFAULT ? " (default)" : "");
+    }
+
+    // What the microphone itself records at - the rate Windows runs the device at, its
+    // "Default Format" in the Sound control panel. Asked for higher, a recording is only
+    // upsampled: no detail is there that the device did not capture. 0 when unknown.
+    //
+    // Windows keeps it in the registry, with each capture endpoint's names beside it:
+    // PKEY_AudioEngine_DeviceFormat is a WAVEFORMATEX, stored as a VT_BLOB whose 8-byte
+    // header puts nSamplesPerSec at byte 12. Read through PowerShell, and matched by name
+    // the way the ports are (Windows cuts a mixer name at 31 characters). Elsewhere, the
+    // rates the line itself lists, when it lists any.
+    private static final String NATIVE_RATES_SCRIPT =
+            "$b='HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\MMDevices\\Audio\\Capture';"
+            + "Get-ChildItem $b -ErrorAction SilentlyContinue | ForEach-Object {"
+            + "$p=Get-ItemProperty ($_.PSPath+'\\Properties') -ErrorAction SilentlyContinue;"
+            + "if(-not $p){return};"
+            + "$f=$p.'{f19f064d-082c-4e27-bc73-6882a1bb8e4c},0';"
+            + "$d=$p.'{a45c254e-df1c-4efd-8020-67d146a850e0},2';"
+            + "$i=$p.'{b3f8fa53-0004-438e-9003-51a46e139bfc},6';"
+            + "if($f -and $f.Length -ge 16 -and $d){"
+            + "[Console]::Out.WriteLine(([BitConverter]::ToUInt32($f,12)).ToString()+\"`t\"+$d+' ('+$i+')')}}";
+
+    static int nativeRecordRate(String device) {
+        if (device == null || device.isEmpty() || isCheerpJ()) return 0;
+        if (isWindows()) {
+            try {
+                Process p = new ProcessBuilder("powershell.exe", "-NoProfile",
+                        "-NonInteractive", "-Command", NATIVE_RATES_SCRIPT)
+                        .redirectErrorStream(true).start();
+                p.getOutputStream().close();
+                String out = new String(p.getInputStream().readAllBytes(),
+                        StandardCharsets.UTF_8);
+                p.waitFor(10, java.util.concurrent.TimeUnit.SECONDS);
+                for (String line : out.split("\\r?\\n")) {
+                    int tab = line.indexOf('\t');
+                    if (tab <= 0) continue;
+                    String name = line.substring(tab + 1).trim();
+                    if (name.isEmpty()) continue;
+                    if (device.startsWith(name) || name.startsWith(device)) {
+                        try {
+                            return Integer.parseInt(line.substring(0, tab).trim());
+                        } catch (NumberFormatException ignored) {
+                            // not a number: the next line
+                        }
+                    }
+                }
+            } catch (IOException ex) {
+                // no PowerShell: the line's own list, below
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+                return 0;
+            }
+        }
+        javax.sound.sampled.Mixer mixer = inputMixer(device);
+        if (mixer == null) return 0;
+        float best = 0;
+        for (javax.sound.sampled.Line.Info li : mixer.getTargetLineInfo()) {
+            if (!(li instanceof javax.sound.sampled.DataLine.Info)) continue;
+            for (javax.sound.sampled.AudioFormat f
+                    : ((javax.sound.sampled.DataLine.Info) li).getFormats()) {
+                float r = f.getSampleRate();
+                if (r != javax.sound.sampled.AudioSystem.NOT_SPECIFIED && r > best) best = r;
+            }
+        }
+        return (int) best;
+    }
+
     private static final javax.sound.sampled.AudioFormat[] RECORD_FORMATS = {
         new javax.sound.sampled.AudioFormat(16000f, 16, 1, true, false),
         new javax.sound.sampled.AudioFormat(44100f, 16, 1, true, false),
@@ -13254,6 +13492,89 @@ public class JRock {
             log.gray("Narration stopped: you started recording (half duplex - one way at a time).");
         }
         startRecording(frame, input, log, extend);
+    }
+
+    // ---- The clicks: a recording starting and stopping ----------------------------
+    // HOW ONE KNOWS THE MICROPHONE HAS STARTED, without looking: a radio's click when a
+    // recording starts - Ctrl+Space, an agent, or Mic always on hearing speech - and its
+    // squelch tail when it stops. On the Narrate on device, at 100% like the crackle
+    // (see cueLevelUp), and like the crackle not narration. Its own setting
+    // (Configure > Audio), on unless turned off.
+    private static volatile boolean recordCues = true;
+    private static final float CUE_RATE = 22050f;
+    private static final javax.sound.sampled.AudioFormat CUE_FORMAT =
+            new javax.sound.sampled.AudioFormat(CUE_RATE, 16, 1, true, false);
+
+    // Plays the start or the stop sound, on a thread of its own; returns at once.
+    static void playCue(boolean start) {
+        String device = narrateDevice;
+        if (!recordCues || isCheerpJ() || device.isEmpty()) return;
+        Thread t = new Thread(() -> playCueOn(device, cueSound(start)), "jrock-cue");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    static void playCueOn(String device, byte[] pcm) {
+        javax.sound.sampled.Mixer mixer = outputMixer(device);
+        if (mixer == null) return;
+        javax.sound.sampled.SourceDataLine line = null;
+        boolean raised = false;
+        try {
+            line = (javax.sound.sampled.SourceDataLine) mixer.getLine(
+                    new javax.sound.sampled.DataLine.Info(
+                            javax.sound.sampled.SourceDataLine.class, CUE_FORMAT));
+            line.open(CUE_FORMAT, Math.max(pcm.length, 2048));
+            raised = cueLevelUp(device);
+            line.start();
+            line.write(pcm, 0, pcm.length);
+            line.drain();
+            line.stop();
+        } catch (javax.sound.sampled.LineUnavailableException | RuntimeException ex) {
+            // a click that cannot be played is not worth a line in the log
+        } finally {
+            if (line != null) line.close();
+            cueLevelDown(device, raised);
+        }
+    }
+
+    // The sounds themselves, made rather than shipped. START: the clack of a press-to-
+    // talk key - a sharp click with a short low thump behind it, then a rising chirp.
+    // STOP: the squelch tail a receiver makes when the carrier drops - a burst of band-
+    // limited noise that dies away, closed by a softer click.
+    static byte[] cueSound(boolean start) {
+        java.util.Random rnd = new java.util.Random(start ? 7 : 11);
+        int ms = start ? 120 : 220;
+        int n = (int) (CUE_RATE * ms / 1000);
+        double low = 0, prev = 0;
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream(n * 2);
+        for (int i = 0; i < n; i++) {
+            double t = i / (double) CUE_RATE;
+            double x = 0;
+            if (start) {
+                if (t < 0.004) x += (rnd.nextDouble() * 2 - 1) * (1 - t / 0.004);
+                x += 0.5 * Math.sin(2 * Math.PI * 180 * t) * Math.exp(-t / 0.012);
+                if (t >= 0.040 && t < 0.100) {
+                    double u = (t - 0.040) / 0.060;
+                    double phase = 2 * Math.PI * (1200 * (t - 0.040) + 300 * 0.060 * u * u);
+                    x += 0.35 * Math.sin(phase) * Math.sin(Math.PI * u);
+                }
+            } else {
+                double white = rnd.nextDouble() * 2 - 1;
+                low += (white - low) * 0.35;            // low-pass: a voice channel's top
+                double band = low - prev;                // high-pass: and its bottom
+                prev = low;
+                double env = t < 0.010 ? t / 0.010 : Math.exp(-(t - 0.010) / 0.060);
+                x += 1.6 * band * env;
+                double end = ms / 1000.0 - 0.012;
+                if (t >= end && t < end + 0.003) {
+                    x += 0.6 * (rnd.nextDouble() * 2 - 1) * (1 - (t - end) / 0.003);
+                }
+            }
+            int sample = (int) (Math.max(-1, Math.min(1, x)) * 0.30 * Short.MAX_VALUE);
+            out.write((byte) sample);
+            out.write((byte) (sample >> 8));
+        }
+        return out.toByteArray();
     }
 
     // ---- Mic always on ------------------------------------------------------
@@ -13753,7 +14074,10 @@ public class JRock {
     private static javax.sound.sampled.TargetDataLine openMicLine(javax.sound.sampled.Mixer mixer)
             throws javax.sound.sampled.LineUnavailableException {
         javax.sound.sampled.LineUnavailableException refused = null;
-        for (javax.sound.sampled.AudioFormat f : RECORD_FORMATS) {
+        java.util.List<javax.sound.sampled.AudioFormat> wanted = new ArrayList<>();
+        wanted.add(new javax.sound.sampled.AudioFormat(recordRate, 16, 1, true, false));
+        wanted.addAll(java.util.Arrays.asList(RECORD_FORMATS));
+        for (javax.sound.sampled.AudioFormat f : wanted) {
             javax.sound.sampled.DataLine.Info info = new javax.sound.sampled.DataLine.Info(
                     javax.sound.sampled.TargetDataLine.class, f);
             if (!mixer.isLineSupported(info)) continue;
@@ -13867,6 +14191,7 @@ public class JRock {
                         : "Recording from " + device + " (" + (int) format.getSampleRate()
                           + " Hz" + (format.getChannels() == 2 ? ", stereo" : "") + ")... "
                           + "Ctrl+Space again to stop.");
+                playCue(true);   // the radio's click: it has started
                 // A tenth of a second a read, so a stop is answered within one;
                 // whole frames, and the device looked for again every two seconds - by
                 // the clock, since a microphone that has gone delivers no bytes to count.
@@ -13957,6 +14282,7 @@ public class JRock {
                     // gone: closed as far as it can be
                 }
                 recordLine = null;
+                playCue(false);   // and its squelch tail: it has stopped
                 double seconds = bytes.size() / (double) second;
                 // Gone: the recording ends where the microphone went, and what it got
                 // goes to the prompt like any other - it was said, and it is all there is.
@@ -14139,6 +14465,8 @@ public class JRock {
         return isWindows() && !isCheerpJ();
     }
     private static boolean recordTranscribe = false;
+    // The engines a recording can be transcribed by - one, the system's (see transcribe).
+    static final String[] TRANSCRIBE_ENGINES = { "System: Windows speech recognition" };
 
     // The recognizer side, run like NARRATE_SCRIPT: stdout is the text, stderr says
     // which recognizer heard it ("recognizer|<name>|<culture>"). Dictation, a phrase at
