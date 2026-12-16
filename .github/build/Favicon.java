@@ -56,6 +56,9 @@ public final class Favicon {
     /** And one for a phone's home screen, which wants a plain PNG of its own. */
     private static final int TOUCH = 180;
 
+    /** And the two an installable web app's manifest names (manifest.json). */
+    private static final int[] APP = { 192, 512 };
+
     public static void main(String[] args) throws IOException {
         Path dir = Paths.get(args.length > 0 ? args[0] : "jrock-web");
         if (!Files.isDirectory(dir)) {
@@ -77,6 +80,35 @@ public final class Favicon {
         Files.write(touch, png(tile(TOUCH)));
         System.out.println("wrote " + touch + "  " + Files.size(touch) + " bytes, "
                 + TOUCH + "x" + TOUCH);
+
+        // The installed app's icons: the same tile, and a MASKABLE one - the tile with no
+        // rounded corners and the label inside the middle 80%, because Android cuts a
+        // maskable icon to its own shape and would otherwise cut into the letters.
+        for (int size : APP) {
+            Path icon = dir.resolve("icon-" + size + ".png");
+            Files.write(icon, png(tile(size)));
+            System.out.println("wrote " + icon + "  " + Files.size(icon) + " bytes");
+        }
+        Path maskable = dir.resolve("icon-maskable-512.png");
+        Files.write(maskable, png(maskable(512)));
+        System.out.println("wrote " + maskable + "  " + Files.size(maskable) + " bytes");
+    }
+
+    // A full-bleed square with the label sized for the safe zone (a circle of 80%).
+    private static BufferedImage maskable(int size) {
+        BufferedImage img = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = img.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+                RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,
+                RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g.setColor(BRAND);
+        g.fillRect(0, 0, size, size);
+        BufferedImage inner = tile((int) Math.round(size * 0.6));
+        g.drawImage(inner, (size - inner.getWidth()) / 2, (size - inner.getHeight()) / 2,
+                null);
+        g.dispose();
+        return img;
     }
 
     // The tile itself, which is makeIcon from JRock.java: a rounded brand-coloured

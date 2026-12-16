@@ -63,7 +63,9 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf dist && mkdir dist
-          cp jrock-web/index.html jrock-web/favicon.ico jrock-web/apple-touch-icon.png dist/
+          cp jrock-web/index.html jrock-web/favicon.ico jrock-web/apple-touch-icon.png \
+             jrock-web/manifest.json jrock-web/sw.js jrock-web/icon-192.png \
+             jrock-web/icon-512.png jrock-web/icon-maskable-512.png dist/
           cp jrock.jar dist/
           sha256="$(sha256sum dist/jrock.jar | cut -d' ' -f1)"
           echo "sha256=$sha256" >> "$GITHUB_OUTPUT"

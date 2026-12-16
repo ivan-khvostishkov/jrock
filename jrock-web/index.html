@@ -13,6 +13,16 @@
   <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 
+  <!-- AN APP, NOT ONLY A PAGE: the manifest and the service worker (sw.js) are what make
+       a browser offer to install it. The installed icon opens the folder it was installed
+       from - ?home installs an app that opens ?home - which the manifest alone cannot
+       say, its start_url being one fixed address; see "The installed app" in the script. -->
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0f8b8d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="JRock" />
+
   <!-- CheerpJ runtime: runs unmodified JVM bytecode as WebAssembly + JS. -->
   <script src="https://cjrtnc.leaningtech.com/4.3/loader.js"></script>
 
@@ -259,6 +269,10 @@
         Bookmark a folder to start in it:<br />
         <a class="address" id="homeLink" href="?home">?home</a><br />
         <b>Files...</b> browses, cleans up, exports and imports what this browser stores.
+      </p>
+      <p class="hint" id="installHint" hidden>
+        <button id="installBtn" type="button">Install as an app</button>
+        <span id="installWhat"></span>
       </p>
       <p class="hint">
         More questions? Write to <a href="mailto:jrock@nosocial.net">jrock@nosocial.net</a>.
@@ -727,7 +741,90 @@
       }
       if (EDITOR_SHOT) window.addEventListener("load", openEditorForShot);
 
-      var autostartDir = (function () {
+      // --- The installed app ----------------------------------------------------
+      //
+      // A manifest has ONE start_url, and an installed JRock should open the folder it
+      // was installed from: visit ?home, install, and the icon opens ?home. So the
+      // manifest starts the app at ?pwa=launch (a query with "=" in it, which is not a
+      // folder), and the folder is remembered here:
+      //
+      //   - when the app is installed (appinstalled, or the Install button) - the folder
+      //     in the address at that moment;
+      //   - and every time a folder is opened INSIDE the installed app, so it reopens
+      //     where it was last used. Which is also what makes it work on an iPhone, whose
+      //     home-screen app has storage of its own and never hears about the install:
+      //     the first launch shows this page, the ?home link on it is tapped once, and
+      //     from then on the icon opens ?home.
+      //
+      // A launch with nothing remembered is this page as it is, with Run JRock.
+      var PWA_FOLDER_KEY = "jrock-pwa-folder";
+      var STANDALONE = (window.matchMedia
+              && window.matchMedia("(display-mode: standalone)").matches)
+          || window.navigator.standalone === true;
+      function folderQuery() {
+        var query = location.search.replace(/^\?/, "");
+        return query && query.indexOf("=") < 0 ? query : "";
+      }
+      function rememberFolder(query) {
+        try {
+          if (query) localStorage.setItem(PWA_FOLDER_KEY, query);
+        } catch (e) { /* no storage: the app opens on this page instead */ }
+      }
+      var PWA_REDIRECT = (function () {
+        if (!/(^|[?&])pwa=launch(&|$)/.test(location.search)) return false;
+        var folder = null;
+        try { folder = localStorage.getItem(PWA_FOLDER_KEY); } catch (e) { /* none */ }
+        if (!folder || folder.indexOf("=") >= 0) return false;
+        location.replace(location.pathname + "?" + folder + location.hash);
+        return true;
+      })();
+      if (STANDALONE && !PWA_REDIRECT) rememberFolder(folderQuery());
+
+      if ("serviceWorker" in navigator && window.isSecureContext) {
+        navigator.serviceWorker.register("sw.js").catch(function (e) {
+          console.warn("No service worker, so no install: " + e);
+        });
+      }
+
+      // The browser's own offer, kept and put on a button of ours that says which
+      // folder the app will open - the address bar's install icon stays as well.
+      var deferredInstall = null;
+      window.addEventListener("beforeinstallprompt", function (event) {
+        event.preventDefault();
+        deferredInstall = event;
+        var hint = document.getElementById("installHint");
+        var what = document.getElementById("installWhat");
+        if (!hint || !what) return;
+        var folder = folderQuery();
+        what.textContent = folder
+            ? "- its icon opens " + decodeURIComponentSafe(folder) + " every time."
+            : "- open the folder's address first (like the ?home link above) for an "
+              + "icon that starts straight in it.";
+        hint.hidden = false;
+      });
+      window.addEventListener("appinstalled", function () {
+        rememberFolder(folderQuery());
+        var hint = document.getElementById("installHint");
+        if (hint) hint.hidden = true;
+      });
+      document.addEventListener("DOMContentLoaded", function () {
+        var button = document.getElementById("installBtn");
+        if (!button) return;
+        button.addEventListener("click", function () {
+          if (!deferredInstall) return;
+          rememberFolder(folderQuery());
+          deferredInstall.prompt();
+          deferredInstall.userChoice.then(function () {
+            deferredInstall = null;
+            document.getElementById("installHint").hidden = true;
+          });
+        });
+      });
+      function decodeURIComponentSafe(text) {
+        try { return decodeURIComponent(text); } catch (e) { return text; }
+      }
+
+      var autostartDir = PWA_REDIRECT ? null : (function () {
         var query = location.search.replace(/^\?/, "");
         if (!query || query.indexOf("=") >= 0) return null;
         var segments;
@@ -1986,6 +2083,12 @@
           if (entry.dir) {
             var inside = await file.list();
             entry.items = inside ? inside.length : 0;
+            // A project folder: one at the top with a JRock folder of its own in it,
+            // which is what a folder JRock has been run in looks like.
+            if (path === FILES_ROOT && !isProtected(entry.path)) {
+              entry.jrock = !!(await (await new JFile(entry.path + "/__JRock"))
+                  .isDirectory());
+            }
           } else {
             entry.size = Number(await file.length());
           }
@@ -2058,6 +2161,22 @@
             ? entry.items + (entry.items === 1 ? " item" : " items")
             : human(entry.size);
         row.appendChild(meta);
+
+        // JRock here!: the folder's own address, ?<name>, which starts JRock in it - as
+        // the desktop's "JRock here" in a folder's menu does. A page load rather than a
+        // start from here, because the runtime this browser loaded is not one JRock can
+        // be started in (see the hint at the end of run), and because the address is
+        // then the one to bookmark or install.
+        if (entry.jrock) {
+          var here = document.createElement("button");
+          here.textContent = "JRock here!";
+          here.title = "Start JRock in /files/" + entry.name + " (opens ?"
+              + entry.name + ")";
+          here.addEventListener("click", function () {
+            location.href = location.pathname + "?" + encodeURIComponent(entry.name);
+          });
+          row.appendChild(here);
+        }
 
         // The last cell is the Delete button, downloads/'s Empty, or the reason there
         // is neither.

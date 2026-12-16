@@ -182,6 +182,7 @@ jobs:
           mkdir jrock-web-dist
           cp jrock-web/index.html jrock-web-dist/index.html
           cp jrock-web/favicon.ico jrock-web/apple-touch-icon.png jrock-web-dist/
+          cp jrock-web/manifest.json jrock-web/sw.js jrock-web/icon-*.png jrock-web-dist/
           cp jrock.jar            jrock-web-dist/jrock.jar
 
       - name: Upload jrock-web bundle

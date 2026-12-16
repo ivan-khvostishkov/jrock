@@ -475,6 +475,16 @@ as WebAssembly), so nothing runs on a server.
   `..` segment. The page says so itself, under the Run button, with the whole address written
   out — `https://jrock.nosocial.net/?home` — as a link that is equally there to be clicked, or
   copied and bookmarked.
+- **It installs as an app, and the app opens the folder it was installed from.** The page has a
+  web app manifest and a service worker, so Chrome, Edge and Android offer to install it (the
+  address bar's install icon, or the **Install as an app** button under the Run button). Install
+  it from `https://jrock.nosocial.net/?home` and its icon opens `?home`. The manifest's own start
+  address is `?pwa=launch`; the folder is remembered in the browser when the app is installed,
+  and again every time a folder is opened inside the app, so the icon reopens where it was last
+  used. On an iPhone (*Share → Add to Home Screen*) the home-screen app keeps storage of its own
+  and never hears about the install, so its first launch shows the start page: tap the `?home`
+  link once, and the icon opens there from then on. The service worker caches nothing — every
+  request goes to the network as before, so the SHA-256 on the page is always of the jar served.
 - **`Files...` browses CheerpJ's storage, and deletes from it.** `/files` lives in the browser's
   own storage, where no Explorer, Finder or shell can reach it: a folder of four thousand message
   files and a hundred converted PDF pages is invisible from outside, slows down every file dialog
@@ -492,6 +502,9 @@ as WebAssembly), so nothing runs on a server.
   `downloads/` keeps everything JRock ever saved there across reloads, unlike `uploads/`, so its
   row has an **Empty** button — amber, not the red of **Delete**, because it clears CheerpJ's
   drop box rather than anything JRock reads — that deletes what is inside it and leaves the folder.
+  A folder at the top of `/files` with a `__JRock` folder inside it — a folder JRock has been run
+  in — gets a **JRock here!** button, as a folder does in the desktop's Explorer menu: it opens
+  the page at `?<that folder>`, which starts JRock in it.
 - **Export dump and Import dump... move the whole store to another browser.** JRock's own
   backups are of the log; this is everything the browser keeps for the page — `/files` with the
   key, the settings, every project folder and `downloads/` — in one `.jrockweb` file, as it is.
