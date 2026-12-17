@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.9.3";
+    private static final String VERSION = "6.9.4";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -11096,6 +11096,11 @@ public class JRock {
         java.awt.Rectangle screen = usableScreen(parent);
         java.awt.Rectangle p = parent.getBounds().intersection(screen);
         if (p.width < 200 || p.height < 150) p = screen;
+        // A MARGIN ALL ROUND: a dialog as big as the window it opens over, edge to edge
+        // on a phone, has no borders to see, and reads as the window itself rather than
+        // something on top of it. So a dialog is always a little smaller than both.
+        screen = inset(screen, DIALOG_MARGIN);
+        p = inset(p, DIALOG_MARGIN);
         java.awt.Rectangle d = dialog.getBounds();
         // A DIALOG IS NOT MADE SMALLER THAN IT WANTS TO BE while the screen has room for
         // it: one that does not fit its window - a small agent window, a display scaled to
@@ -11107,6 +11112,10 @@ public class JRock {
             if (w != d.width) {
                 dialog.setSize(w, d.height);
                 dialog.validate();
+                // A message's lines wrap to the narrower dialog, instead of being cut off
+                // with "..." - which cut the restore's warning off before it said what
+                // would be deleted.
+                if (wrapLongLabels(dialog, dialog)) dialog.validate();
                 // Narrower, the wrapped rows may want more height than it had.
                 d.height = Math.max(d.height, dialog.getPreferredSize().height);
             }
@@ -11127,6 +11136,41 @@ public class JRock {
             dialog.setBounds(x, y, w, h);
             dialog.validate();
         }
+    }
+
+    static final int DIALOG_MARGIN = 10;
+
+    private static java.awt.Rectangle inset(java.awt.Rectangle r, int m) {
+        if (r.width <= 4 * m || r.height <= 4 * m) return r;
+        return new java.awt.Rectangle(r.x + m, r.y + m, r.width - 2 * m, r.height - 2 * m);
+    }
+
+    // Every plain one-line label that runs past the right edge of the dialog's content
+    // is given that much less width and wraps, as HTML - a JOptionPane's message is one
+    // such label per line. True when any one was.
+    static boolean wrapLongLabels(java.awt.Container c, java.awt.Window dialog) {
+        boolean any = false;
+        for (java.awt.Component k : c.getComponents()) {
+            if (k instanceof javax.swing.JLabel) {
+                javax.swing.JLabel label = (javax.swing.JLabel) k;
+                String text = label.getText();
+                if (text == null || text.isEmpty() || text.startsWith("<html>")) continue;
+                java.awt.Container content = dialog instanceof javax.swing.RootPaneContainer
+                        ? ((javax.swing.RootPaneContainer) dialog).getContentPane() : dialog;
+                int x = javax.swing.SwingUtilities.convertPoint(label, 0, 0, content).x;
+                int room = content.getWidth() - x - 12;
+                int w = label.getPreferredSize().width;
+                if (w <= room || room < 80) continue;
+                label.setText("<html><body style='width:" + cssPx(room - browserTextSlack(room))
+                        + "px'>" + text.replace("&", "&amp;").replace("<", "&lt;")
+                                .replace(">", "&gt;")
+                        + "</body></html>");
+                any = true;
+            } else if (k instanceof java.awt.Container) {
+                any |= wrapLongLabels((java.awt.Container) k, dialog);
+            }
+        }
+        return any;
     }
 
     // The screen a window is mostly on, less its taskbar and docks.
