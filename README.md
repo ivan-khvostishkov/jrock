@@ -4905,6 +4905,9 @@ String   automationSetAppend(boolean on)
 String   automationInclude(Path file)                         // absolute; the folder decides how
 String   automationFetchUrl(String url)
 
+// The folder
+String   automationRestore(String zip, String dir)            // Load from backup, no dialogs
+
 // Sending, and what came back
 Sent     automationSend(long timeoutMillis)                   // ok() / failure() / two moments
 Path     automationMessageFile(String role, LocalDateTime stamp)   // absolute, or null
@@ -4962,6 +4965,7 @@ nothing more subtle than that. What each one does, in full:
 | `automationSetPrompt(String text)` | Replaces the prompt's text, the cursor at the end. |
 | `automationInclude(Path file)` | **Ctrl+I, from a path** — and the kind is the file's own business: its extension and this folder's include settings decide, exactly as the include dialog would. What an agent wants nearly always: a PDF as images, as xpdf HTML or as xpdf text according to *Include a PDF as*, an RTF as Markdown or as its markup, a picture with or without its reference line, each from a copy under `__JRock/includes/` or where it lies — all of which are settings of the folder, and nothing an agent should repeat in its own source. |
 | `automationFetchUrl(String url)` | [Fetch URL](#fetching-a-url) §14 (Ctrl+U), for a URL given: the page goes in at the cursor, as a link and an include. A refused URL is a returned reason, not a dialog. Fails when nothing was inserted. |
+| `automationRestore(String zip, String dir)` | [Load from backup](#keeping-the-folder-backup-restore-cleaning-up) §13, without its dialogs: the archive unpacked into `dir`, its `__JRock` folder replaced, and JRock switched into `dir` with the restored key, settings and log. A folder that is not empty is **not asked about**. Blocks until it is done; returns what went wrong, as the dialog would have said it. |
 | `automationClearPrompt()` | Empties the prompt. A send leaves it as sent, so a new request every turn clears it first. |
 | `automationSetAppend(boolean on)` | Ticks or unticks [**Append**](#the-conversation-log-and-the-prompt-cache) as clicking it does, saved in the folder's settings. **Not put back** by `automationEnd`: a flow that reads one document per send turns it off so each stands alone, and the operator ticks it again if they want to talk the results over. |
 | `automationStartRecording()` | Start recording (Ctrl+Space): records from Configure's **Record from** microphone, and returns once it is listening. No microphone set is a refusal, not a dialog. |

@@ -45,7 +45,8 @@ class JRockRestoreTest extends JRockGuiFixture {
         Path target = Files.createTempDirectory("jrock-restore-into");
         Method restore = JRock.class.getDeclaredMethod("restoreInto", javax.swing.JFrame.class,
                 javax.swing.JTextArea.class, Class.forName("JRock$LogView"),
-                java.util.function.Consumer.class, Path.class, Path.class);
+                java.util.function.Consumer.class, Path.class, Path.class,
+                java.util.function.Consumer.class);
         restore.setAccessible(true);
         Object ui = field("ui").get(null);
         java.lang.reflect.Field logField = ui.getClass().getDeclaredField("log");
@@ -55,7 +56,7 @@ class JRockRestoreTest extends JRockGuiFixture {
         GuiActionRunner.execute(new GuiTask() {
             @Override protected void executeInEDT() throws Exception {
                 restore.invoke(null, window.target(), input, log,
-                        (java.util.function.Consumer<Boolean>) open -> { }, zip, target);
+                        (java.util.function.Consumer<Boolean>) open -> { }, zip, target, null);
             }
         });
         awaitLogLine("Restored ", DIALOG_TIMEOUT_MS / 1000);
@@ -115,7 +116,8 @@ class JRockRestoreTest extends JRockGuiFixture {
     private void restore(Path zip, Path target) throws Exception {
         Method restore = JRock.class.getDeclaredMethod("restoreInto", javax.swing.JFrame.class,
                 javax.swing.JTextArea.class, Class.forName("JRock$LogView"),
-                java.util.function.Consumer.class, Path.class, Path.class);
+                java.util.function.Consumer.class, Path.class, Path.class,
+                java.util.function.Consumer.class);
         restore.setAccessible(true);
         Object ui = field("ui").get(null);
         java.lang.reflect.Field logField = ui.getClass().getDeclaredField("log");
@@ -125,7 +127,7 @@ class JRockRestoreTest extends JRockGuiFixture {
         GuiActionRunner.execute(new GuiTask() {
             @Override protected void executeInEDT() throws Exception {
                 restore.invoke(null, window.target(), input, log,
-                        (java.util.function.Consumer<Boolean>) open -> { }, zip, target);
+                        (java.util.function.Consumer<Boolean>) open -> { }, zip, target, null);
             }
         });
         awaitLogLine("Restored ", DIALOG_TIMEOUT_MS / 1000);

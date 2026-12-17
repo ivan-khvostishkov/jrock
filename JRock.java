@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.9.7";
+    private static final String VERSION = "6.10.0";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -3856,6 +3856,9 @@ public class JRock {
         adoptSettingsOfWorkingDir();
     }
 
+    // One line for the head of the next session report, or null (see sessionReport).
+    private static volatile String sessionNote;
+
     private static void initSession(LogView log, JTextArea input, String promptSourceNote) {
         // Not ready while the report is being written, and ready again when it ends.
         // The Configure dialog runs this a second time, so an automation that arrives
@@ -3901,6 +3904,14 @@ public class JRock {
             }
             showAppendState(shown.extend);   // the folder's Append limit is on the label
         }
+
+        // A RESTORE'S OWN RESULT, at the head of the report on the folder it restored:
+        // logged here, after the transcript has been put back, because a line logged
+        // when the restore finished was wiped by the transcript arriving - and a restore
+        // that worked looked like one that had done nothing.
+        String restoredNote = sessionNote;
+        sessionNote = null;
+        if (restoredNote != null) log.gray(restoredNote);
 
         // The session report begins here; the working directory is its first line.
         // A restored log already ends with its own trailing blank line.
@@ -6520,6 +6531,9 @@ public class JRock {
         /** Fetches a URL into the prompt, saved under __JRock/urls/. Null, or why not. */
         String automationFetchUrl(String url);
 
+        /** Load from backup, without its dialogs, into dir. Null, or what went wrong. */
+        String automationRestore(String zip, String dir);
+
         /** Ctrl+Enter, and waits for the answer. WHAT IT CAME TO: see Sent. */
         Sent automationSend(long timeoutMillis);
 
@@ -6623,6 +6637,9 @@ public class JRock {
         }
         @Override public String automationFetchUrl(String url) {
             return JRock.automationFetchUrl(url);
+        }
+        @Override public String automationRestore(String zip, String dir) {
+            return JRock.automationRestore(zip, dir);
         }
         @Override public Sent automationSend(long timeoutMillis) {
             return JRock.automationSend(timeoutMillis);
@@ -7407,6 +7424,40 @@ public class JRock {
             return why != null ? why : "nothing was inserted from " + url + " - the log says why.";
         }
         return null;
+    }
+
+    // Load from backup, without its dialogs: the archive at zip unpacked into the folder
+    // dir, replacing the __JRock folder there and switching JRock into dir - exactly as
+    // by hand, except that a folder that is not empty is not asked about. Returns null
+    // when it went well, or what went wrong - what the dialog would have said. Blocks
+    // until it is done.
+    public static String automationRestore(String zip, String dir) {
+        String problem = requireAutomation();
+        if (problem != null) return problem;
+        Ui live = ui;
+        if (zip == null || zip.isBlank()) return "no backup file was given.";
+        if (dir == null || dir.isBlank()) return "no folder to restore into was given.";
+        Path zipPath = Paths.get(zip.trim()).toAbsolutePath().normalize();
+        Path target = Paths.get(dir.trim()).toAbsolutePath().normalize();
+        if (!Files.isRegularFile(zipPath)) return "there is no file at " + zipPath + ".";
+        try {
+            Files.createDirectories(target);
+        } catch (IOException ex) {
+            return "could not use " + target + ": " + ex.getMessage();
+        }
+        java.util.concurrent.CompletableFuture<String> done =
+                new java.util.concurrent.CompletableFuture<>();
+        javax.swing.SwingUtilities.invokeLater(() -> restoreInto(live.frame, live.input,
+                live.log, live.sendGate, zipPath, target,
+                why -> done.complete(why == null ? "" : why)));
+        try {
+            String why = done.get(30, java.util.concurrent.TimeUnit.MINUTES);
+            return why.isEmpty() ? null : why;
+        } catch (java.util.concurrent.TimeoutException ex) {
+            return "the restore did not finish in 30 minutes.";
+        } catch (Exception ex) {
+            return "the restore failed: " + ex;
+        }
     }
 
     // Sends the prompt as it stands and waits for the reply: the Send button pressed,
@@ -12754,20 +12805,28 @@ public class JRock {
             restoreRefused(frame, "Could not use " + target + ":\n" + ex.getMessage());
             return;
         }
-        restoreInto(frame, input, log, sendGate, zip, target);
+        restoreInto(frame, input, log, sendGate, zip, target, null);
     }
 
     // The restore itself, once the archive and the folder are known: the checks that
     // refuse one, the question before overwriting, and the unpacking - in the
     // background, reporting as it goes, switching JRock into the folder when it is done.
+    //
+    // OUTCOME NULL IS THE OPERATOR AT THE WINDOW: a refusal or a failure is a dialog, and
+    // a folder that is not empty is asked about. Given one, as automationRestore does, it
+    // asks nothing and shows nothing: it is handed null when the restore went well, or
+    // what went wrong.
     static void restoreInto(JFrame frame, JTextArea input, LogView log,
                             java.util.function.Consumer<Boolean> sendGate,
-                            Path zip, Path target) {
+                            Path zip, Path target,
+                            java.util.function.Consumer<String> outcome) {
+        java.util.function.Consumer<String> refuse = outcome != null
+                ? outcome : message -> restoreRefused(frame, message);
         // The one target that cannot work: the archive sitting inside the folder about to
         // be deleted, which would take the backup with it.
         final Path root = target.resolve(BACKUP_ROOT);
         if (zip.startsWith(root.toAbsolutePath().normalize())) {
-            restoreRefused(frame, "The backup is inside " + root
+            refuse.accept("The backup is inside " + root
                     + ", which a restore deletes.\nMove it elsewhere first.");
             return;
         }
@@ -12780,7 +12839,7 @@ public class JRock {
         // adopt the contents of an older folder.
         Path legacyThere = target.resolve(LEGACY_JROCK_DIR);
         if (Files.isDirectory(legacyThere)) {
-            restoreRefused(frame, legacyThere + " is the folder name JRock used up to "
+            refuse.accept(legacyThere + " is the folder name JRock used up to "
                     + "version 5.2.0, and this version keeps its files in " + BACKUP_ROOT
                     + ".\n\nMove or delete it - or rename it to " + BACKUP_ROOT
                     + " if what is in it is worth keeping - and load the backup again.");
@@ -12789,7 +12848,7 @@ public class JRock {
 
         // Not empty means there is work in there, whether or not it is JRock's. Said
         // plainly, because "overwrite everything?" is what is actually being asked.
-        if (!isEmptyDir(target)) {
+        if (outcome == null && !isEmptyDir(target)) {
             int choice = javax.swing.JOptionPane.showConfirmDialog(frame,
                     target + " is not empty.\n\nOverwrite everything? The " + BACKUP_ROOT
                         + " folder there will be deleted and replaced by the backup's.",
@@ -12898,9 +12957,12 @@ public class JRock {
                 if (failure != null) {
                     log.gray(failure);
                     log.gray("");
-                    javax.swing.JOptionPane.showMessageDialog(frame, failure,
-                            "Restore failed", javax.swing.JOptionPane.WARNING_MESSAGE);
+                    if (outcome == null) {
+                        javax.swing.JOptionPane.showMessageDialog(frame, failure,
+                                "Restore failed", javax.swing.JOptionPane.WARNING_MESSAGE);
+                    }
                     sendGate.accept(true);
+                    if (outcome != null) outcome.accept(failure);
                     return;
                 }
                 // Switched exactly as the Configure dialog switches it: working
@@ -12908,15 +12970,20 @@ public class JRock {
                 // name, and finally the session report - which reloads the log and the
                 // prompt from the directory that has just been restored.
                 //
-                // The count goes in after initSession, not before: loading the restored
-                // log replaces everything on screen, so a line logged first would be
-                // wiped by the very restore it was reporting.
+                // The count is left for the session report (see sessionNote), which logs
+                // it once the restored log is on screen: loading that log replaces
+                // everything there, so a line logged now would be wiped by the very
+                // restore it was reporting.
                 workingDir = target;
                 System.setProperty("user.dir", target.toString());
                 applyWindowIdentity(frame);
+                sessionNote = "Restored " + files + " file(s) from " + shown(zip);
+                // Another key, another endpoint, demo mode on or off: whatever came back
+                // with the folder, the list of models is asked for again (see modelsStale).
+                modelsStale = true;
                 initSession(log, input, adoptPromptOfWorkingDir(input));
-                log.gray("Restored " + files + " file(s) from " + shown(zip));
                 sendGate.accept(true);
+                if (outcome != null) outcome.accept(null);
             }
         }.execute();
     }
