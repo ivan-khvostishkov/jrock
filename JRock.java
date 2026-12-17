@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.9.1";
+    private static final String VERSION = "6.9.2";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -9768,7 +9768,10 @@ public class JRock {
         // swaps the path and moves nothing. An asterisk marks a type that cannot be
         // included without that folder, explained once at the foot of the tab rather
         // than on every row it applies to.
-        int noteW = Math.max(150, Math.min(380,
+        // As wide as the General tab's rows leave the dialog anyway (it sizes to its
+        // widest tab), so the notes do not wrap into a narrow column beside an empty
+        // half of the tab; narrower on a smaller screen.
+        int noteW = Math.max(150, Math.min(560,
                 java.awt.Toolkit.getDefaultToolkit().getScreenSize().width - 200));
 
         javax.swing.JPanel fileTypes = new javax.swing.JPanel(new java.awt.GridBagLayout());
