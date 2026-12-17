@@ -50,6 +50,10 @@ public class BuildJar {
     private static final String JAR        = "jrock.jar";
     private static final String SRC        = "JRock.java";
     private static final String SRC_ZIP    = "jrock-src.zip";
+    // The model price list, packed beside the classes: data, not code (see JRock's
+    // "Model prices"). With its line endings as LF whatever the checkout did to them, so
+    // a Windows clone builds the same jar.
+    private static final String PRICES     = "jrock-model-prices.txt";
     private static final String MAIN_CLASS = "JRock";
     private static final String PROVENANCE = JAR + ".txt";
     // THE PUBLISHED BUILD'S PROVENANCE, as it travels in jrock-src.zip: under a name of its
@@ -103,6 +107,7 @@ public class BuildJar {
             for (String[] e : entries) {
                 zipEntries.add(new Object[] { e[0], Files.readAllBytes(Paths.get(e[1])) });
             }
+            zipEntries.add(new Object[] { PRICES, pricesLf() });
             return zipEntries;
         });
 
@@ -140,13 +145,21 @@ public class BuildJar {
         buildZip(Paths.get(SRC_ZIP), () -> {
             List<Object[]> zipEntries = new ArrayList<>();
             zipEntries.add(new Object[] { SRC, Files.readAllBytes(Paths.get(SRC)) });
+            zipEntries.add(new Object[] { PRICES, pricesLf() });
             if (selfFile != null) {
                 zipEntries.add(new Object[] { "BuildJar.java", Files.readAllBytes(selfFile) });
             }
             zipEntries.add(new Object[] { ORIGINAL, Files.readAllBytes(Paths.get(PROVENANCE)) });
             return zipEntries;
         });
-        System.out.println("Wrote " + SRC_ZIP + " (" + SRC + ", BuildJar.java, " + ORIGINAL + ")");
+        System.out.println("Wrote " + SRC_ZIP + " (" + SRC + ", " + PRICES + ", BuildJar.java, "
+                + ORIGINAL + ")");
+    }
+
+    private static byte[] pricesLf() throws IOException {
+        String text = new String(Files.readAllBytes(Paths.get(PRICES)),
+                java.nio.charset.StandardCharsets.UTF_8).replace("\r\n", "\n");
+        return text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
     }
 
     // ---- Provenance: jrock.jar.txt ---------------------------------------------------
@@ -176,6 +189,8 @@ public class BuildJar {
         // Windows checkout that turned them into CRLF (which javac does not care about)
         // hashes the same.
         t.append("Source:  ").append(SRC).append(" SHA-256 ").append(sourceSha())
+                .append(" (line endings as LF)").append(nl);
+        t.append("Prices:  ").append(PRICES).append(" SHA-256 ").append(pricesSha())
                 .append(" (line endings as LF)").append(nl);
         t.append("Classes: ").append(classCount).append(" in the jar").append(nl);
         t.append(nl);
@@ -307,6 +322,14 @@ public class BuildJar {
 
     private static int classCount;
 
+    private static String pricesSha() {
+        try {
+            return hex(MessageDigest.getInstance("SHA-256").digest(pricesLf()));
+        } catch (Exception ex) {
+            return "(unreadable: " + ex.getMessage() + ")";
+        }
+    }
+
     private static String sourceSha() {
         try {
             String text = new String(Files.readAllBytes(Paths.get(SRC)),
@@ -435,7 +458,7 @@ public class BuildJar {
         if (!Files.isRegularFile(original)) return;
         String theirs = new String(Files.readAllBytes(original),
                 java.nio.charset.StandardCharsets.UTF_8);
-        String[] keys = { "SHA-256:", "MD5:", "Size:", "Source:", "Classes:",
+        String[] keys = { "SHA-256:", "MD5:", "Size:", "Source:", "Prices:", "Classes:",
                 "Vendor version:", "Runtime version:" };
         System.out.println("Compared with " + ORIGINAL + " (the published build):");
         boolean same = valueOf(theirs, "SHA-256:").equals(valueOf(mine, "SHA-256:"))

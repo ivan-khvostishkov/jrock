@@ -104,7 +104,8 @@ jobs:
         with:
           name: jrock-${{ matrix.os }}
           # jar + its checksums side by side, the installer that puts them somewhere,
-          # plus the zipped source (JRock.java, BuildJar.java, jrock.jar.txt) and the
+          # plus the zipped source (JRock.java, jrock-model-prices.txt, BuildJar.java,
+          # jrock.jar.txt) and the
           # samples - prompts, agents and flows - loose, so they can be read without
           # unpacking anything. They are not in jrock-src.zip.
           path: |

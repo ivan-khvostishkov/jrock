@@ -10,9 +10,12 @@ import org.junit.jupiter.api.Test;
 /**
  * The cost line of the stats block, and the running total read back out of a log.
  * <p>
- * What a request cost is logged only where a model card states a price for the model in
- * that region: Grok 4.3, GPT-5.4 and GPT-6 Astra from their cards, Voxtral Small from the
- * pricing page its card points to - and nothing at all for a model or a region with none.
+ * What a request cost is logged only where the price list (jrock-model-prices.txt, or the
+ * folder's own __JRock/model-prices.txt) has a price for the model in that region: Grok
+ * 4.3, GPT-5.4 and GPT-6 Astra from their cards, Voxtral Small from the pricing page its
+ * card points to - and nothing at all for a model or a region with none. A log written
+ * before the list moved out of the source still has "Cost (model card): " lines, and they
+ * still count.
  * The rate is not printed, so each case asserts the cost it produces, at token counts
  * chosen to divide exactly: a round number of dollars is the card's rate, scaled. No GUI.
  */
@@ -32,7 +35,7 @@ class JRockPricingTest {
     void pricesGrokFromItsCard() throws Exception {
         // 1M in at $1.25 and 200K out at $2.50 per 1M.
         assertThat(costLine("xai.grok-4.3", "us-west-2", 1_000_000, 200_000))
-                .isEqualTo("\nCost (model card): in $1.25 + out $0.50 = $1.75");
+                .isEqualTo("\nCost: in $1.25 + out $0.50 = $1.75");
         // GovCloud's own rates: $1.50 and $3.00, here a million of each.
         assertThat(costLine("xai.grok-4.3", "us-gov-west-1", 1_000_000, 1_000_000))
                 .contains("in $1.50 + out $3.00 = $4.50");
@@ -158,7 +161,7 @@ class JRockPricingTest {
     void addsUpTheCostLinesInALog() {
         String log = String.join("\n",
                 "Ready.",
-                "Cost (model card): in $1.25 + out $0.50 = $1.75",
+                "Cost: in $1.25 + out $0.50 = $1.75",
                 "[OPERATOR'S ASSISTANT]",
                 "@20261008-101010-000",
                 "Some line that says = $100 but is no cost line",
@@ -169,6 +172,53 @@ class JRockPricingTest {
         assertThat(costs[1]).isEqualTo(2.0);
         assertThat(JRock.loggedCosts("")).containsExactly(0.0, 0.0);
         assertThat(JRock.loggedCosts(null)).containsExactly(0.0, 0.0);
+    }
+
+    @Test
+    @DisplayName("the price list reads its five kinds of line, and a folder's own lines win")
+    void readsThePriceListAndTheFoldersOwn() throws Exception {
+        java.util.List<JRock.PriceLine> lines = JRock.parsePrices(String.join("\n",
+                "# a comment",
+                "vendor.model  *          1.00  2.00",
+                "vendor.model  us-east-1  0.50  1.50",
+                "vendor.model  us-east-1  0.80  2.40  >1000",
+                "vendor.model  eu-west-1  -     -",
+                "not a price line",
+                ""));
+        assertThat(lines).hasSize(4);
+
+        // A model no list has heard of: set for this folder, it is costed.
+        java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("jrock-prices");
+        Field wd = field("workingDir");
+        Object was = wd.get(null);
+        try {
+            wd.set(null, dir);
+            assertThat(costLine("someone.new-model", "us-east-1", 1_000_000, 0)).isEmpty();
+            JRock.setFolderPrice("someone.new-model", "us-east-1", new double[] { 3, 9 });
+            assertThat(costLine("someone.new-model", "us-east-1", 1_000_000, 1_000_000))
+                    .contains("in $3.00 + out $9.00 = $12.00");
+            // And over the list's own price for a model it does price.
+            JRock.setFolderPrice("xai.grok-4.3", "us-east-1", new double[] { 1, 1 });
+            assertThat(costLine("xai.grok-4.3", "us-east-1", 1_000_000, 1_000_000))
+                    .contains("in $1.00 + out $1.00 = $2.00");
+            // Taken away again: back to the list.
+            JRock.setFolderPrice("xai.grok-4.3", "us-east-1", null);
+            assertThat(costLine("xai.grok-4.3", "us-east-1", 1_000_000, 1_000_000))
+                    .contains("in $1.25 + out $2.50 = $3.75");
+            assertThat(costLine("someone.new-model", "us-east-1", 1_000_000, 1_000_000))
+                    .contains("= $12.00");
+        } finally {
+            wd.set(null, was);
+        }
+    }
+
+    @Test
+    @DisplayName("a log from before still has its model-card cost lines counted")
+    void countsTheOldCostLines() {
+        double[] costs = JRock.loggedCosts("Cost (model card): in $1 + out $1 = $2.00\n"
+                + "Cost: in $1 + out $2 = $3.00\n");
+        assertThat(costs[0]).isCloseTo(5.0, org.assertj.core.data.Offset.offset(1e-9));
+        assertThat(costs[1]).isEqualTo(2.0);
     }
 
     private String costLine(String model, String region, long in, long out) throws Exception {

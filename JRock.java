@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.3.0";
+    private static final String VERSION = "6.4.0";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -530,12 +530,6 @@ public class JRock {
         // when an exact model-id match isn't found.
         String vendorPrefix() { return ""; }
 
-        // The Standard-tier, In-Region price per 1M tokens as { input, output }, as the
-        // card states it for this region and a request of inputTokens input tokens (-1
-        // when unknown) - or null when it states none, which is the default: JRock logs
-        // a price only where a card gives one (see costLine).
-        double[] pricePer1M(String region, long inputTokens) { return null; }
-
         // Whether this model exposes Chat Completions on mantle (i.e. usable by
         // JRock's current single-API implementation).
         boolean supportsMantleChatCompletions() {
@@ -586,13 +580,6 @@ public class JRock {
         String[] apisOnMantle()       { return new String[] { "Chat Completions", "Responses" }; }
         // Card: served under the OpenAI-compatible base /openai/v1 on mantle.
         @Override String mantleChatCompletionsPath() { return "/openai/v1/chat/completions"; }
-        // Card, Pricing (Standard tier, In-Region only, per 1M tokens): $1.25 input and
-        // $2.50 output; in AWS GovCloud (US-West) $1.50 and $3.00. Cache reads, at
-        // $0.20 ($0.24), are counted at the input price here.
-        @Override double[] pricePer1M(String region, long inputTokens) {
-            return "us-gov-west-1".equals(region) ? new double[] { 1.50, 3.00 }
-                                                  : new double[] { 1.25, 2.50 };
-        }
     }
 
     // xAI Grok 4.6: 500K context, reasoning always on (low by default).
@@ -607,14 +594,6 @@ public class JRock {
         String[] apisOnRuntime()      { return new String[] { "Responses", "Chat Completions", "Converse", "Invoke" }; }
         String[] apisOnMantle()       { return new String[] { "Responses", "Chat Completions" }; }
         @Override String mantleChatCompletionsPath() { return "/openai/v1/chat/completions"; }
-        // Card, Pricing (Standard, In-Region, per 1M tokens): $2.20 input and $6.60
-        // output, at any input length - this card has no long-context row. Mantle serves
-        // it In-Region in us-west-2 and us-gov-east-1 only, and GovCloud East reads the
-        // same row. Cache reads, at $0.55, are counted at the input price here.
-        @Override double[] pricePer1M(String region, long inputTokens) {
-            return ("us-west-2".equals(region) || "us-gov-east-1".equals(region))
-                    ? new double[] { 2.20, 6.60 } : null;
-        }
     }
 
     // Moonshot AI Kimi K3: 1M context, vision, open weights. Card: bedrock-runtime
@@ -678,23 +657,6 @@ public class JRock {
         String[] endpointsSupported() { return new String[] { "bedrock-mantle" }; }
         String[] apisOnRuntime()      { return new String[] {}; }  // runtime not supported
         String[] apisOnMantle()       { return new String[] { "Responses", "Chat Completions" }; }
-        // Card, Pricing (Standard, In-Region, per 1M tokens): $2.75 input and $16.50 output
-        // for 272K input tokens or fewer; $5.50 and $24.75 above that, for the whole
-        // request. AWS GovCloud (US-West): $3.375 and $20.25, with no long-context row -
-        // so no price there past 272K. Mantle serves it In-Region in us-east-1, us-east-2,
-        // us-west-2 and us-gov-west-1 only. Cache reads are counted at the input price.
-        @Override double[] pricePer1M(String region, long inputTokens) {
-            boolean longContext = inputTokens > 272_000;
-            switch (region == null ? "" : region) {
-                case "us-east-1": case "us-east-2": case "us-west-2":
-                    return longContext ? new double[] { 5.50, 24.75 }
-                                       : new double[] { 2.75, 16.50 };
-                case "us-gov-west-1":
-                    return longContext ? null : new double[] { 3.375, 20.25 };
-                default:
-                    return null;
-            }
-        }
     }
 
     // OpenAI GPT-6 Astra. Card: both endpoints. Runtime = Responses/Chat Completions/
@@ -706,16 +668,6 @@ public class JRock {
         String[] endpointsSupported() { return new String[] { "bedrock-runtime", "bedrock-mantle" }; }
         String[] apisOnRuntime()      { return new String[] { "Responses", "Chat Completions", "Converse" }; }
         String[] apisOnMantle()       { return new String[] { "Responses", "Chat Completions" }; }
-        // Card, Pricing (Standard, Commercial Regions, In-Region, per 1M tokens): $11.00
-        // input and $55.00 output for 272K input tokens or fewer; $22.00 and $82.50
-        // above that, for the whole request. Mantle serves it In-Region in us-east-1
-        // and us-west-2 only, and mantle is all JRock calls. Ultrafast (six times these)
-        // is not asked for: JRock sends no service_tier.
-        @Override double[] pricePer1M(String region, long inputTokens) {
-            if (!"us-east-1".equals(region) && !"us-west-2".equals(region)) return null;
-            return inputTokens > 272_000 ? new double[] { 22.00, 82.50 }
-                                         : new double[] { 11.00, 55.00 };
-        }
     }
 
     // OpenAI GPT-5.5: 1.05M context. Card: bedrock-mantle ONLY - the runtime row is a
@@ -727,15 +679,6 @@ public class JRock {
         String[] endpointsSupported() { return new String[] { "bedrock-mantle" }; }
         String[] apisOnRuntime()      { return new String[] {}; }  // runtime not supported
         String[] apisOnMantle()       { return new String[] { "Responses", "Chat Completions" }; }
-        // Card, Pricing (Standard, Commercial Regions, In-Region, per 1M tokens): $5.50
-        // input and $33.00 output for 272K input tokens or fewer; $11.00 and $49.50
-        // above that, and the card is explicit that those apply to the WHOLE request.
-        // Mantle serves it In-Region in us-east-1 and us-east-2 only. No GovCloud row.
-        @Override double[] pricePer1M(String region, long inputTokens) {
-            if (!"us-east-1".equals(region) && !"us-east-2".equals(region)) return null;
-            return inputTokens > 272_000 ? new double[] { 11.00, 49.50 }
-                                         : new double[] { 5.50, 33.00 };
-        }
     }
 
     // OpenAI GPT-5.6 Sol: the frontier one of the 5.6 pair, 1.05M context. Card: both
@@ -748,15 +691,6 @@ public class JRock {
         String[] endpointsSupported() { return new String[] { "bedrock-runtime", "bedrock-mantle" }; }
         String[] apisOnRuntime()      { return new String[] { "Responses", "Chat Completions", "Converse" }; }
         String[] apisOnMantle()       { return new String[] { "Responses", "Chat Completions" }; }
-        // Card, Pricing (Standard, Commercial Regions, In-Region, per 1M tokens): $4.40
-        // input and $22.00 output for 272K input tokens or fewer; $8.80 and $33.00 above
-        // that. Mantle serves it In-Region in us-east-1 and us-east-2 only. No GovCloud
-        // row. Cache reads, at $0.44, are counted at the input price here.
-        @Override double[] pricePer1M(String region, long inputTokens) {
-            if (!"us-east-1".equals(region) && !"us-east-2".equals(region)) return null;
-            return inputTokens > 272_000 ? new double[] { 8.80, 33.00 }
-                                         : new double[] { 4.40, 22.00 };
-        }
     }
 
     // OpenAI GPT-5.6 Terra: the balanced one of the 5.6 pair, 1.05M context, and the
@@ -770,25 +704,6 @@ public class JRock {
         String[] endpointsSupported() { return new String[] { "bedrock-runtime", "bedrock-mantle" }; }
         String[] apisOnRuntime()      { return new String[] { "Responses", "Chat Completions", "Converse" }; }
         String[] apisOnMantle()       { return new String[] { "Responses", "Chat Completions" }; }
-        // Card, Pricing (Standard, In-Region, per 1M tokens): Commercial $2.20 input and
-        // $13.20 output for 272K input tokens or fewer, $4.40 and $19.80 above that;
-        // AWS GovCloud (US-East and US-West) $2.70 and $16.20, and $5.40 and $24.30
-        // above 272K. Mantle serves it In-Region in us-east-1, us-east-2, us-west-2 and
-        // both GovCloud Regions - every one of which the card prices, so unlike the
-        // other OpenAI cards here none of its mantle Regions is left without one.
-        @Override double[] pricePer1M(String region, long inputTokens) {
-            boolean longContext = inputTokens > 272_000;
-            switch (region == null ? "" : region) {
-                case "us-east-1": case "us-east-2": case "us-west-2":
-                    return longContext ? new double[] { 4.40, 19.80 }
-                                       : new double[] { 2.20, 13.20 };
-                case "us-gov-east-1": case "us-gov-west-1":
-                    return longContext ? new double[] { 5.40, 24.30 }
-                                       : new double[] { 2.70, 16.20 };
-                default:
-                    return null;
-            }
-        }
     }
 
     // OpenAI GPT-6 Sol: 1.05M context, reasoning effort from none to max. Card: both
@@ -801,15 +716,6 @@ public class JRock {
         String[] endpointsSupported() { return new String[] { "bedrock-runtime", "bedrock-mantle" }; }
         String[] apisOnRuntime()      { return new String[] { "Responses", "Chat Completions", "Converse", "Invoke" }; }
         String[] apisOnMantle()       { return new String[] { "Responses", "Chat Completions" }; }
-        // Card, Pricing (Standard, Commercial Regions, mantle in-Region, per 1M tokens):
-        // $2.20 input and $11.00 output for 272K input tokens or fewer; $4.40 and $16.50
-        // above that, for the whole request. Mantle serves it In-Region in us-east-1
-        // only. Cache reads, at $0.22, are counted at the input price here.
-        @Override double[] pricePer1M(String region, long inputTokens) {
-            if (!"us-east-1".equals(region)) return null;
-            return inputTokens > 272_000 ? new double[] { 4.40, 16.50 }
-                                         : new double[] { 2.20, 11.00 };
-        }
     }
 
     // OpenAI GPT-6.1 Sol: 1M context, and the one model here with a second service tier
@@ -823,15 +729,6 @@ public class JRock {
         String[] endpointsSupported() { return new String[] { "bedrock-runtime", "bedrock-mantle" }; }
         String[] apisOnRuntime()      { return new String[] { "Responses", "Chat Completions", "Converse", "Invoke" }; }
         String[] apisOnMantle()       { return new String[] { "Responses", "Chat Completions" }; }
-        // Card, Pricing (Standard, Commercial Regions, Regional on mantle, per 1M
-        // tokens): $2.20 input and $11.00 output for 272K input tokens or fewer; $4.40
-        // and $16.50 above that, for the whole request. Mantle serves it In-Region in
-        // us-east-1 only. Cache reads, at $0.11, are counted at the input price here.
-        @Override double[] pricePer1M(String region, long inputTokens) {
-            if (!"us-east-1".equals(region)) return null;
-            return inputTokens > 272_000 ? new double[] { 4.40, 16.50 }
-                                         : new double[] { 2.20, 11.00 };
-        }
     }
 
     // Mistral AI Voxtral Small 24B 2507: speech-to-text and voice understanding, 32K
@@ -851,23 +748,6 @@ public class JRock {
         String[] endpointsSupported() { return new String[] { "bedrock-runtime", "bedrock-mantle" }; }
         String[] apisOnRuntime()      { return new String[] { "Chat Completions", "Invoke", "Converse" }; }
         String[] apisOnMantle()       { return new String[] { "Chat Completions", "Invoke", "Converse" }; }
-        // Uses the mantle default /v1/chat/completions (inherited).
-        @Override double[] pricePer1M(String region, long inputTokens) {
-            switch (region == null ? "" : region) {
-                case "us-east-1": case "us-east-2": case "us-west-2":
-                    return new double[] { 0.10, 0.30 };
-                case "ap-south-1": case "eu-west-1": case "eu-south-1":
-                    return new double[] { 0.12, 0.35 };
-                case "sa-east-1": case "ap-northeast-1":
-                    return new double[] { 0.12, 0.36 };
-                case "eu-west-2":
-                    return new double[] { 0.16, 0.47 };
-                case "ap-southeast-2":
-                    return new double[] { 0.1030, 0.3090 };
-                default:
-                    return null;
-            }
-        }
     }
 
     // Shared traits of Anthropic Claude models on Bedrock. IMPORTANT (per the
@@ -1226,7 +1106,7 @@ public class JRock {
         java.util.Set<String> own = new java.util.LinkedHashSet<>();
         for (Path path : java.util.Arrays.asList(promptFile(), logFile(), logsDir(),
                 includesDir(), urlsDir(), wavDir(), keyFile(), backupPasswordFile(),
-                configFile())) {
+                folderPricesFile(), configFile())) {
             own.add(path.getFileName().toString());
         }
         return own;
@@ -3990,7 +3870,7 @@ public class JRock {
         log.gray("Past costs in this log: $"
                 + (priced == 0 ? "0" : usd(pastCosts[0], shapeFor(pastCosts[0])))
                 + " over " + priced + " priced request" + (priced == 1 ? "" : "s")
-                + " (model-card prices; New log starts it again from $0)");
+                + " (price list; New log starts it again from $0)");
         log.gray("Messages also stored in __JRock/messages/ directory.");
         syncPromptCache(log);
 
@@ -4009,6 +3889,12 @@ public class JRock {
         }
         log.gray("Configured model: " + MODEL_ID);
         resolveAndLogCard(MODEL_ID, log);
+        // Its price, for cost control: where it comes from, or that there is none.
+        String tag = REGION == null ? null : priceTag(MODEL_ID, REGION);
+        log.gray(tag != null
+                ? "Price: " + tag + " per 1M tokens (" + priceSource(MODEL_ID, REGION) + ")"
+                : "Price: none known for " + MODEL_ID + (REGION == null ? "" : " in " + REGION)
+                  + " - set one in Configure > General > Price to see what each request costs");
         // Only when the file sets it, and in full: a field that changes what every
         // request asks for has to be visible at the top of the log, not left to be
         // noticed in the raw request of the first send (see CONFIG_REQUEST_EXTRA).
@@ -5071,7 +4957,7 @@ public class JRock {
                 KeyStroke.getKeyStroke(KeyEvent.VK_S, InputEvent.CTRL_DOWN_MASK), "jrock-save-prompt");
         frame.getRootPane().getActionMap().put("jrock-save-prompt", new AbstractAction() {
             @Override public void actionPerformed(ActionEvent e) {
-                savePromptAs(frame, input.getText());
+                savePromptAs(frame, log, input.getText());
             }
         });
 
@@ -5593,7 +5479,7 @@ public class JRock {
         addMenuItem(promptMenu, "Load prompt from file...",
                 () -> loadPromptInto(frame, input, log));
         addMenuItem(promptMenu, "Save prompt copy as...",
-                () -> savePromptAs(frame, input.getText()));
+                () -> savePromptAs(frame, log, input.getText()));
         // Clipboard and undo/redo, which on a touch device have no keyboard to come
         // from. Paste stays enabled whatever the clipboard holds: an empty one is a
         // harmless no-op, and asking for its contents just to grey out an item can
@@ -9024,6 +8910,52 @@ public class JRock {
                 + "\"grok\", \"sonnet\" - and the list narrows to what holds it; pick one, "
                 + "or type an id of your own, which this list need not have in it.");
         filterAsYouType(modelF);
+        // THE PRICE TAG on every model the list offers, beside its id: what a request
+        // costs is worth knowing before the model is picked, not after.
+        javax.swing.ListCellRenderer<? super String> plainItems = modelF.getRenderer();
+        modelF.setRenderer((list, value, index, selected, focused) -> {
+            String tag = value == null || REGION == null ? null : priceTag(value, REGION);
+            return plainItems.getListCellRendererComponent(list,
+                    tag == null ? value : value + "   " + tag, index, selected, focused);
+        });
+
+        // And the PRICE ROW under it: the chosen model's price in this region, from the
+        // price list, ready to be changed - or empty, ready to be set, for a model the
+        // list has no line for. Written to this folder's __JRock/model-prices.txt on OK.
+        javax.swing.JTextField priceInF = new javax.swing.JTextField(6);
+        javax.swing.JTextField priceOutF = new javax.swing.JTextField(6);
+        priceInF.setName("priceIn");
+        priceOutF.setName("priceOut");
+        javax.swing.JLabel priceNote = new javax.swing.JLabel(" ");
+        priceNote.setFont(priceNote.getFont().deriveFont(java.awt.Font.PLAIN));
+        priceNote.setForeground(java.awt.Color.GRAY);
+        Runnable showPrice = () -> {
+            Object item = modelF.getEditor().getItem();
+            String model = item == null ? "" : item.toString().trim();
+            double[] p = REGION == null ? null : priceFor(model, REGION, 0);
+            priceInF.setText(p == null ? "" : priceText(p[0]));
+            priceOutF.setText(p == null ? "" : priceText(p[1]));
+            String source = REGION == null ? null : priceSource(model, REGION);
+            priceNote.setText(REGION == null ? "no region in the endpoint: no price"
+                    : source != null ? source + ", " + REGION
+                    : "none known - set one for cost control");
+        };
+        modelF.addActionListener(e -> showPrice.run());
+        showPrice.run();
+        javax.swing.JPanel priceRow = new javax.swing.JPanel(
+                new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
+        priceRow.add(new javax.swing.JLabel("in $"));
+        priceRow.add(priceInF);
+        priceRow.add(new javax.swing.JLabel("out $"));
+        priceRow.add(priceOutF);
+        priceRow.add(new javax.swing.JLabel("per 1M tokens"));
+        priceRow.setToolTipText("What this model costs, per 1M tokens in and out - from "
+                + "jrock-model-prices.txt, or set here for a model it does not list. "
+                + "Changed, it is kept in __JRock/model-prices.txt; emptied, this folder's "
+                + "own price is taken away again.");
+        javax.swing.JPanel priceBox = new javax.swing.JPanel(new BorderLayout(0, 2));
+        priceBox.add(priceRow, BorderLayout.NORTH);
+        priceBox.add(priceNote, BorderLayout.SOUTH);
 
         // Narrate's output device: free text like the model, over a list that is filled
         // the first time somebody opens it (see listOnOpen). Empty by default, and
@@ -9662,6 +9594,7 @@ public class JRock {
                 isCheerpJ() ? pasteRow(keyF, "key") : keyF);
         addRow(general, c, row++, "API endpoint:", endpointF);
         addRow(general, c, row++, "Model:", modelF);
+        addRow(general, c, row++, "Price:", priceBox);
         addRow(general, c, row++, "Model timeout:", timeoutRow);
 
         // THE HISTORY TAB: the conversation itself - the operator's name in it, how many
@@ -9990,6 +9923,29 @@ public class JRock {
         Object selected = modelF.getEditor().getItem();  // typed or picked value
         String m = (selected == null ? "" : selected.toString().trim());
         if (!m.isEmpty()) { MODEL_ID = m; }
+
+        // The price: kept for this folder only when it differs from what it showed, and
+        // taken away when both fields were emptied. A number that is no number changes
+        // nothing.
+        if (!m.isEmpty() && REGION != null) {
+            String inText = priceInF.getText().trim(), outText = priceOutF.getText().trim();
+            double[] shownPrice = priceFor(m, REGION, 0);
+            if (inText.isEmpty() && outText.isEmpty()) {
+                if (pick(folderPrices(), m, REGION, 0) != null) setFolderPrice(m, REGION, null);
+            } else {
+                try {
+                    double[] priceTyped = { Double.parseDouble(inText.replace(',', '.')),
+                            Double.parseDouble(outText.replace(',', '.')) };
+                    if (priceTyped[0] >= 0 && priceTyped[1] >= 0 && (shownPrice == null
+                            || priceTyped[0] != shownPrice[0]
+                            || priceTyped[1] != shownPrice[1])) {
+                        setFolderPrice(m, REGION, priceTyped);
+                    }
+                } catch (NumberFormatException notANumber) {
+                    // left as it was
+                }
+            }
+        }
         Object timeout = timeoutF.getSelectedItem();
         if (timeout instanceof Integer) { chatTimeoutSeconds = (Integer) timeout; }
 
@@ -11444,6 +11400,9 @@ public class JRock {
             + "for stays yours.\n\n"
             + "bedrock-key.txt - the API key, on a line of its own, so it can be locked "
             + "down or deleted without touching anything else.\n\n"
+            + "model-prices.txt - the prices you set in Configure > General > Price, per 1M "
+            + "tokens, in the same lines as jrock-model-prices.txt in the jar - and these "
+            + "win over those.\n\n"
             + "backup-password.txt - the backup password (Configure > History), the same "
             + "way: one line, never shown, and never itself put into a backup. With it, "
             + "every backup is an AES-256 encrypted zip.\n\n"
@@ -11690,7 +11649,10 @@ public class JRock {
     // ---- Save / load prompt (Ctrl+S / Ctrl+O) ------------------------------
     // Saves a copy of the given text to a user-chosen file. Does NOT touch the
     // persistent jrock-prompt.txt; this is an extra export.
-    private static void savePromptAs(JFrame frame, String text) {
+    // And says where it went, as every file JRock writes is said: in the log, named the
+    // way Ctrl+Shift+K finds - so the copy just saved is one key away from being
+    // selected, and Ctrl+Shift+L away from being opened.
+    private static void savePromptAs(JFrame frame, LogView log, String text) {
         // The prompts directory, every time - see loadPromptInto for why neither of
         // these two remembers where it was last.
         Path prompts = promptsDir();
@@ -11702,7 +11664,10 @@ public class JRock {
 
         Path target = chooser.getSelectedFile().toPath();
         try {
-            Files.write(target, text.getBytes(StandardCharsets.UTF_8));
+            byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+            Files.write(target, bytes);
+            log.gray("Saved the prompt (" + fmtNum(bytes.length) + " bytes) to "
+                    + shown(target));
         } catch (IOException ex) {
             javax.swing.JOptionPane.showMessageDialog(frame,
                     "Could not save to " + target + ":\n" + ex.getMessage(),
@@ -11739,8 +11704,11 @@ public class JRock {
                 ? (selection.endsWith("\n") ? selection : selection + "\n")
                 : log.fullText();
         try {
-            Files.write(target, text.getBytes(StandardCharsets.UTF_8));
+            byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+            Files.write(target, bytes);
             if (selection == null) log.markLogCopySaved();
+            log.gray("Saved " + (selection != null ? "the selected text" : "a copy of the log")
+                    + " (" + fmtNum(bytes.length) + " bytes) to " + shown(target));
         } catch (IOException ex) {
             javax.swing.JOptionPane.showMessageDialog(frame,
                     "Could not save to " + target + ":\n" + ex.getMessage(),
@@ -25151,8 +25119,158 @@ public class JRock {
         return "\nRound trip (RTT): " + fmtNum(millis) + " ms";
     }
 
+    // ---- Model prices: a text file, not the source ----------------------------------
+    // WHAT A MODEL COSTS IS DATA, so it lives in a text file anybody can read and edit
+    // rather than in this source: jrock-model-prices.txt, packed into jrock.jar as its
+    // defaults (and read from the current folder when JRock runs from source), and the
+    // working folder's own __JRock/model-prices.txt, written by Configure's Price row
+    // or by hand, whose lines win over the defaults. A model JRock has never heard of can
+    // be given a price, which is the whole point - cost control for a model chosen today.
+    //
+    //   <model id>  <region or *>  <input $>  <output $>  [>N]
+    //
+    // dollars per 1M tokens; * for any region without a line of its own; >N for a request
+    // of more than N input tokens; - for "known to have none". See the file for more.
+    static final String PRICES_RESOURCE = "jrock-model-prices.txt";
+    private static Path folderPricesFile() { return jrockDir().resolve("model-prices.txt"); }
+
+    static final class PriceLine {
+        final String model, region;
+        final double in, out;      // NaN: none
+        final long above;          // -1: any length
+        PriceLine(String model, String region, double in, double out, long above) {
+            this.model = model; this.region = region; this.in = in; this.out = out;
+            this.above = above;
+        }
+    }
+
+    // One price list's text as lines; anything that does not read as one is skipped.
+    static java.util.List<PriceLine> parsePrices(String text) {
+        java.util.List<PriceLine> lines = new ArrayList<>();
+        if (text == null) return lines;
+        for (String raw : text.split("\\R")) {
+            int hash = raw.indexOf('#');
+            String line = (hash >= 0 ? raw.substring(0, hash) : raw).trim();
+            if (line.isEmpty()) continue;
+            String[] f = line.split("\\s+");
+            if (f.length < 4) continue;
+            try {
+                double in = f[2].equals("-") ? Double.NaN : Double.parseDouble(f[2]);
+                double out = f[3].equals("-") ? Double.NaN : Double.parseDouble(f[3]);
+                long above = -1;
+                if (f.length >= 5 && f[4].startsWith(">")) above = Long.parseLong(f[4].substring(1));
+                lines.add(new PriceLine(f[0], f[1], in, out, above));
+            } catch (NumberFormatException skip) {
+                // not a price line
+            }
+        }
+        return lines;
+    }
+
+    private static volatile java.util.List<PriceLine> defaultPrices;
+
+    // The packed list, read once: from the jar, or a file of that name in the current
+    // folder when there is no jar (java JRock.java, the tests).
+    static java.util.List<PriceLine> defaultPrices() {
+        java.util.List<PriceLine> known = defaultPrices;
+        if (known != null) return known;
+        String text = null;
+        try (java.io.InputStream in = JRock.class.getResourceAsStream("/" + PRICES_RESOURCE)) {
+            if (in != null) text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException ignored) {
+            // not in the jar: the file, below
+        }
+        if (text == null) text = readFileQuietly(Paths.get(PRICES_RESOURCE));
+        known = parsePrices(text);
+        defaultPrices = known;
+        return known;
+    }
+
+    // The working folder's own prices, read each time: it is small, and edited by hand.
+    static java.util.List<PriceLine> folderPrices() {
+        return parsePrices(readFileQuietly(folderPricesFile()));
+    }
+
+    // { input, output } per 1M tokens for this model, region and request size, or null.
+    static double[] priceFor(String model, String region, long inputTokens) {
+        PriceLine line = priceLineFor(model, region, inputTokens);
+        if (line == null || Double.isNaN(line.in) || Double.isNaN(line.out)) return null;
+        return new double[] { line.in, line.out };
+    }
+
+    // The line that prices it, from the folder's list when it has one for the model and
+    // region, else from the defaults: the region's own lines before *, and of those the
+    // one for the biggest request this one is bigger than.
+    static PriceLine priceLineFor(String model, String region, long inputTokens) {
+        if (model == null) return null;
+        for (java.util.List<PriceLine> list : java.util.Arrays.asList(folderPrices(),
+                defaultPrices())) {
+            PriceLine best = pick(list, model, region, inputTokens);
+            if (best != null) return best;
+        }
+        return null;
+    }
+
+    private static PriceLine pick(java.util.List<PriceLine> list, String model, String region,
+                                  long inputTokens) {
+        for (String want : new String[] { region, "*" }) {
+            if (want == null) continue;
+            PriceLine best = null;
+            boolean any = false;
+            for (PriceLine l : list) {
+                if (!l.model.equals(model) || !l.region.equals(want)) continue;
+                any = true;
+                if (inputTokens > l.above && (best == null || l.above > best.above)) best = l;
+            }
+            if (any) return best;
+        }
+        return null;
+    }
+
+    // Where a model's price comes from, for Configure and the session report.
+    static String priceSource(String model, String region) {
+        if (pick(folderPrices(), model, region, 0) != null) return "yours, in " + shown(folderPricesFile());
+        if (pick(defaultPrices(), model, region, 0) != null) return "from the price list";
+        return null;
+    }
+
+    // Sets this folder's price for a model in a region - or, with null, takes it away -
+    // in __JRock/model-prices.txt, keeping every other line of it as it was.
+    static void setFolderPrice(String model, String region, double[] price) {
+        String text = readFileQuietly(folderPricesFile());
+        StringBuilder out = new StringBuilder();
+        if (text == null || text.isEmpty()) {
+            out.append("# This folder's model prices: USD per 1M tokens in and out, as in\n"
+                    + "# jrock-model-prices.txt - and these lines win over that list.\n"
+                    + "# <model id>  <region or *>  <input $>  <output $>  [>N]\n");
+        } else {
+            for (String raw : text.split("\\R")) {
+                java.util.List<PriceLine> one = parsePrices(raw);
+                if (one.size() == 1 && one.get(0).model.equals(model)
+                        && one.get(0).region.equals(region) && one.get(0).above < 0) continue;
+                out.append(raw).append('\n');
+            }
+        }
+        if (price != null) {
+            out.append(model).append("  ").append(region).append("  ")
+               .append(priceText(price[0])).append("  ").append(priceText(price[1])).append('\n');
+        }
+        atomicWriteQuietly(folderPricesFile(), out.toString());
+    }
+
+    static String priceText(double dollars) {
+        return new java.math.BigDecimal(String.valueOf(dollars)).stripTrailingZeros()
+                .toPlainString();
+    }
+
+    // "$1.25 in / $2.50 out" for a model's price at an ordinary request, or null.
+    static String priceTag(String model, String region) {
+        double[] p = priceFor(model, region, 0);
+        return p == null ? null : "$" + priceText(p[0]) + " in / $" + priceText(p[1]) + " out";
+    }
+
     // The cost line of the stats block: what this one exchange cost, at the price the
-    // configured model's card states for this region (see BedrockModelCard.pricePer1M).
+    // price list gives the configured model in this region (see priceFor).
     //
     // Nothing at all when that cost cannot be worked out - a card with no price for the
     // model, a region it has no row for, an unknown model, or a reply that came back
@@ -25162,13 +25280,9 @@ public class JRock {
     // cost?" needs.
     private static String costLine(long inputTokens, long outputTokens) {
         if (inputTokens < 0 || outputTokens < 0) return "";
-        BedrockModelCard card = exactCard(MODEL_ID);   // a vendor's generic card has none
-        // No region, no price. The cards price per AWS region, so an endpoint that names
-        // none has no row to read - and a card that answers a price for any region it is
-        // not asked about would otherwise put a figure in the log that nothing backs.
-        // Silence is what every card already gives for a region it has no price for.
-        double[] price = (card == null || REGION == null)
-                ? null : card.pricePer1M(REGION, inputTokens);
+        // No region, no price: the list prices per AWS region, so an endpoint that names
+        // none has no row to read. Silence is what a model with no line gets too.
+        double[] price = REGION == null ? null : priceFor(MODEL_ID, REGION, inputTokens);
         if (price == null) return "";
         double in = inputTokens * price[0] / 1000000.0;
         double out = outputTokens * price[1] / 1000000.0;
@@ -25182,9 +25296,14 @@ public class JRock {
 
     // How a cost line starts, and how the startup report finds them again in the log
     // (see loggedCosts): the total is the last thing on the line.
-    private static final String COST_PREFIX = "Cost (model card): ";
+    private static final String COST_PREFIX = "Cost: ";
+    // What the same line said before the prices moved into a file of their own, still
+    // counted in a log that has them.
+    private static final String COST_PREFIX_OLD = "Cost (model card): ";
     private static final java.util.regex.Pattern COST_LINE = java.util.regex.Pattern.compile(
-            "^" + java.util.regex.Pattern.quote(COST_PREFIX) + ".*= \\$([0-9]+(?:\\.[0-9]+)?)\\s*$",
+            "^(?:" + java.util.regex.Pattern.quote(COST_PREFIX) + "|"
+                    + java.util.regex.Pattern.quote(COST_PREFIX_OLD)
+                    + ").*= \\$([0-9]+(?:\\.[0-9]+)?)\\s*$",
             java.util.regex.Pattern.MULTILINE);
 
     // The cost lines in a log's text: { the sum of their totals, how many there were }.

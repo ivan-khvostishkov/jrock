@@ -22,7 +22,7 @@ text. The day one of them doesn't, nothing here will need to change.
 first, one artifact you can carry anywhere, plain files on your own disk, and no server to ask
 permission from — small to start and deep when you need it, with the whole of it readable in one
 place. It asks something of you in return, as Vim does: the keys are worth learning
-([there are twenty](#keyboard-shortcuts) §33), the files are yours to keep, and nothing is hidden
+([there are twenty](#keyboard-shortcuts) §34), the files are yours to keep, and nothing is hidden
 behind a service that could change its mind.
 
 ![A fresh JRock session: the startup report, a question, and the answer with what the send cost](images/windows-03-the-answer-in-the-log.png)
@@ -47,82 +47,83 @@ By Ivan Khvostishkov, with assistance of Kiro, Claude and JetBrains IntelliJ IDE
 - **§04** [Getting started](#getting-started)
   - [The prompts directory](#the-prompts-directory)
   - [The working directory (`--working-dir`)](#the-working-directory---working-dir)
-- **§05** [JRock Web (in the browser)](#jrock-web-in-the-browser)
-- **§06** [Mobile support for iOS and Android](#mobile-support-for-ios-and-android)
-  - [Working with PDFs](#working-with-pdfs)
-  - [What native mobile support would take](#what-native-mobile-support-would-take)
-- **§07** [The endpoint, the transport and the models](#the-endpoint-the-transport-and-the-models)
-  - [Endpoint & API design](#endpoint--api-design)
-  - [HTTP transport](#http-transport)
-  - [Models](#models)
-- **§08** [The conversation log, and the prompt cache](#the-conversation-log-and-the-prompt-cache)
-  - [Conversation log](#conversation-log)
-- **§09** [Clock](#clock)
-- **§10** [Persistence (crash recovery + full local history)](#persistence-crash-recovery--full-local-history)
-- **§11** [Settings files](#settings-files)
-  - [Extra request fields (`request-extra`)](#extra-request-fields-request-extra)
-- **§12** [Keeping the folder: backup, restore, cleaning up](#keeping-the-folder-backup-restore-cleaning-up)
-  - [Backup and restore](#backup-and-restore)
-  - [The backup password (recommended)](#the-backup-password-recommended)
-  - [Cleaning up (the window menu)](#cleaning-up-the-window-menu)
-- **§13** [Multimodal includes (Ctrl+I)](#multimodal-includes-ctrli)
-  - [What an audio include is sent as](#what-an-audio-include-is-sent-as)
-  - [A picture or a recording in the reply](#a-picture-or-a-recording-in-the-reply)
-  - [Fetching a URL](#fetching-a-url)
-  - [Includes that outlive the session](#includes-that-outlive-the-session)
-- **§14** [Converting what you include: PDF, RTF, DOCX, XLSX](#converting-what-you-include-pdf-rtf-docx-xlsx)
-  - [PDF conversion (Ghostscript)](#pdf-conversion-ghostscript)
-  - [PDF as HTML or text (xpdf)](#pdf-as-html-or-text-xpdf)
-  - [RTF and DOCX conversion (no external tool)](#rtf-and-docx-conversion-no-external-tool)
-  - [XLSX conversion (no external tool)](#xlsx-conversion-no-external-tool)
-- **§15** [Merging PDFs: plainly, and two-sided scans](#merging-pdfs-plainly-and-two-sided-scans)
-  - [Merging PDFs (Ghostscript)](#merging-pdfs-ghostscript)
-  - [Merging duplex scans (Ghostscript)](#merging-duplex-scans-ghostscript)
-- **§16** [Automation: prompts, flows and agents (`samples/`)](#automation-prompts-flows-and-agents-samples)
-  - [The samples](#the-samples)
-  - [The scenario: a PDF you can find again](#the-scenario-a-pdf-you-can-find-again)
-  - [Using them](#using-them)
-- **§17** [The first flow: doc inventory (`JRockDocInventory.java`)](#the-first-flow-doc-inventory-jrockdocinventoryjava)
-- **§18** [A second flow: translating (`JRockTranslateToEnglish.java`)](#a-second-flow-translating-jrocktranslatetoenglishjava)
-- **§19** [The first agent: push-to-talk (`JRockPushToTalk.java`)](#the-first-agent-push-to-talk-jrockpushtotalkjava)
-- **§20** [A second agent: timer and alarm (`JRockTimer.java`)](#a-second-agent-timer-and-alarm-jrocktimerjava)
-- **§21** [A third agent: geo location (`JRockGeoLocation.java`)](#a-third-agent-geo-location-jrockgeolocationjava)
-- **§22** [A fourth agent: weather (`JRockWeather.java`)](#a-fourth-agent-weather-jrockweatherjava)
-- **§23** [A fifth agent: Thunderbird, your calendar and your mail (`JRockThunderbird.java`)](#a-fifth-agent-thunderbird-your-calendar-and-your-mail-jrockthunderbirdjava)
-  - [The mail half](#the-mail-half)
-  - [Reading a message, and answering one](#reading-a-message-and-answering-one)
-  - [Both halves, in one window](#both-halves-in-one-window)
-- **§24** [A sixth agent: the web, by looking at it (`JRockBrowser.java`)](#a-sixth-agent-the-web-by-looking-at-it-jrockbrowserjava)
-  - [Where is my parcel (`#parcel`)](#where-is-my-parcel-parcel)
-  - [Looking something up in documentation (`#docs`)](#looking-something-up-in-documentation-docs)
-- **§25** [A seventh agent: paper docs, in and out (`JRockPaperDocs.java`)](#a-seventh-agent-paper-docs-in-and-out-jrockpaperdocsjava)
-- **§26** [Multi-agent collaboration](#multi-agent-collaboration)
-- **§27** [The automation API](#the-automation-api)
-  - [The cheat sheet: `JRock.Automation`](#the-cheat-sheet-jrockautomation)
-- **§28** [Configure dialog (top-left button)](#configure-dialog-top-left-button)
-  - [Help (the button on the first line)](#help-the-button-on-the-first-line)
-  - [The look: flat, monospaced, keyboard-first](#the-look-flat-monospaced-keyboard-first)
-  - [The window: its size, place, title and icon](#the-window-its-size-place-title-and-icon)
-- **§29** [Getting the answer out: printing, RTF and DOCX](#getting-the-answer-out-printing-rtf-and-docx)
-  - [Printing / PDF (Ctrl+P)](#printing--pdf-ctrlp)
-  - [Markdown export (RTF and DOCX)](#markdown-export-rtf-and-docx)
-- **§30** [Narrate and record: the speaker and the microphone (Windows, and the browser)](#narrate-and-record-the-speaker-and-the-microphone-windows-and-the-browser)
-  - [Narrating in the browser](#narrating-in-the-browser)
-  - [Recording from the microphone (Ctrl+Space)](#recording-from-the-microphone-ctrlspace)
-  - [Recording in the browser](#recording-in-the-browser)
-  - [Mic always on](#mic-always-on)
-- **§31** [Context menus (right-click / long tap)](#context-menus-right-click--long-tap)
-- **§32** [Windows: the Explorer entries](#windows-the-explorer-entries)
-  - [Windows: Explorer right-click integration](#windows-explorer-right-click-integration)
-  - [Windows: agents and flows, one entry each](#windows-agents-and-flows-one-entry-each)
-- **§33** [Keyboard shortcuts](#keyboard-shortcuts)
-- **§34** [The installer (`installer/InstallJRock.java`)](#the-installer-installerinstalljrockjava)
-- **§35** [No window at all: `--cli`](#no-window-at-all---cli)
-- **§36** [Glossary](#glossary)
+- **§05** [Glossary](#glossary)
   - [The conversation](#the-conversation)
   - [The channels: speech, text and images](#the-channels-speech-text-and-images)
   - [Why text is vision too](#why-text-is-vision-too)
   - [LLVM, not LLM](#llvm-not-llm)
+- **§06** [JRock Web (in the browser)](#jrock-web-in-the-browser)
+- **§07** [Mobile support for iOS and Android](#mobile-support-for-ios-and-android)
+  - [Working with PDFs](#working-with-pdfs)
+  - [What native mobile support would take](#what-native-mobile-support-would-take)
+- **§08** [The endpoint, the transport and the models](#the-endpoint-the-transport-and-the-models)
+  - [Endpoint & API design](#endpoint--api-design)
+  - [HTTP transport](#http-transport)
+  - [Models](#models)
+  - [The price list (`jrock-model-prices.txt`)](#the-price-list-jrock-model-pricestxt)
+- **§09** [The conversation log, and the prompt cache](#the-conversation-log-and-the-prompt-cache)
+  - [Conversation log](#conversation-log)
+- **§10** [Clock](#clock)
+- **§11** [Persistence (crash recovery + full local history)](#persistence-crash-recovery--full-local-history)
+- **§12** [Settings files](#settings-files)
+  - [Extra request fields (`request-extra`)](#extra-request-fields-request-extra)
+- **§13** [Keeping the folder: backup, restore, cleaning up](#keeping-the-folder-backup-restore-cleaning-up)
+  - [Backup and restore](#backup-and-restore)
+  - [The backup password (recommended)](#the-backup-password-recommended)
+  - [Cleaning up (the window menu)](#cleaning-up-the-window-menu)
+- **§14** [Multimodal includes (Ctrl+I)](#multimodal-includes-ctrli)
+  - [What an audio include is sent as](#what-an-audio-include-is-sent-as)
+  - [A picture or a recording in the reply](#a-picture-or-a-recording-in-the-reply)
+  - [Fetching a URL](#fetching-a-url)
+  - [Includes that outlive the session](#includes-that-outlive-the-session)
+- **§15** [Converting what you include: PDF, RTF, DOCX, XLSX](#converting-what-you-include-pdf-rtf-docx-xlsx)
+  - [PDF conversion (Ghostscript)](#pdf-conversion-ghostscript)
+  - [PDF as HTML or text (xpdf)](#pdf-as-html-or-text-xpdf)
+  - [RTF and DOCX conversion (no external tool)](#rtf-and-docx-conversion-no-external-tool)
+  - [XLSX conversion (no external tool)](#xlsx-conversion-no-external-tool)
+- **§16** [Merging PDFs: plainly, and two-sided scans](#merging-pdfs-plainly-and-two-sided-scans)
+  - [Merging PDFs (Ghostscript)](#merging-pdfs-ghostscript)
+  - [Merging duplex scans (Ghostscript)](#merging-duplex-scans-ghostscript)
+- **§17** [Automation: prompts, flows and agents (`samples/`)](#automation-prompts-flows-and-agents-samples)
+  - [The samples](#the-samples)
+  - [The scenario: a PDF you can find again](#the-scenario-a-pdf-you-can-find-again)
+  - [Using them](#using-them)
+- **§18** [The first flow: doc inventory (`JRockDocInventory.java`)](#the-first-flow-doc-inventory-jrockdocinventoryjava)
+- **§19** [A second flow: translating (`JRockTranslateToEnglish.java`)](#a-second-flow-translating-jrocktranslatetoenglishjava)
+- **§20** [The first agent: push-to-talk (`JRockPushToTalk.java`)](#the-first-agent-push-to-talk-jrockpushtotalkjava)
+- **§21** [A second agent: timer and alarm (`JRockTimer.java`)](#a-second-agent-timer-and-alarm-jrocktimerjava)
+- **§22** [A third agent: geo location (`JRockGeoLocation.java`)](#a-third-agent-geo-location-jrockgeolocationjava)
+- **§23** [A fourth agent: weather (`JRockWeather.java`)](#a-fourth-agent-weather-jrockweatherjava)
+- **§24** [A fifth agent: Thunderbird, your calendar and your mail (`JRockThunderbird.java`)](#a-fifth-agent-thunderbird-your-calendar-and-your-mail-jrockthunderbirdjava)
+  - [The mail half](#the-mail-half)
+  - [Reading a message, and answering one](#reading-a-message-and-answering-one)
+  - [Both halves, in one window](#both-halves-in-one-window)
+- **§25** [A sixth agent: the web, by looking at it (`JRockBrowser.java`)](#a-sixth-agent-the-web-by-looking-at-it-jrockbrowserjava)
+  - [Where is my parcel (`#parcel`)](#where-is-my-parcel-parcel)
+  - [Looking something up in documentation (`#docs`)](#looking-something-up-in-documentation-docs)
+- **§26** [A seventh agent: paper docs, in and out (`JRockPaperDocs.java`)](#a-seventh-agent-paper-docs-in-and-out-jrockpaperdocsjava)
+- **§27** [Multi-agent collaboration](#multi-agent-collaboration)
+- **§28** [The automation API](#the-automation-api)
+  - [The cheat sheet: `JRock.Automation`](#the-cheat-sheet-jrockautomation)
+- **§29** [Configure dialog (top-left button)](#configure-dialog-top-left-button)
+  - [Help (the button on the first line)](#help-the-button-on-the-first-line)
+  - [The look: flat, monospaced, keyboard-first](#the-look-flat-monospaced-keyboard-first)
+  - [The window: its size, place, title and icon](#the-window-its-size-place-title-and-icon)
+- **§30** [Getting the answer out: printing, RTF and DOCX](#getting-the-answer-out-printing-rtf-and-docx)
+  - [Printing / PDF (Ctrl+P)](#printing--pdf-ctrlp)
+  - [Markdown export (RTF and DOCX)](#markdown-export-rtf-and-docx)
+- **§31** [Narrate and record: the speaker and the microphone (Windows, and the browser)](#narrate-and-record-the-speaker-and-the-microphone-windows-and-the-browser)
+  - [Narrating in the browser](#narrating-in-the-browser)
+  - [Recording from the microphone (Ctrl+Space)](#recording-from-the-microphone-ctrlspace)
+  - [Recording in the browser](#recording-in-the-browser)
+  - [Mic always on](#mic-always-on)
+- **§32** [Context menus (right-click / long tap)](#context-menus-right-click--long-tap)
+- **§33** [Windows: the Explorer entries](#windows-the-explorer-entries)
+  - [Windows: Explorer right-click integration](#windows-explorer-right-click-integration)
+  - [Windows: agents and flows, one entry each](#windows-agents-and-flows-one-entry-each)
+- **§34** [Keyboard shortcuts](#keyboard-shortcuts)
+- **§35** [The installer (`installer/InstallJRock.java`)](#the-installer-installerinstalljrockjava)
+- **§36** [No window at all: `--cli`](#no-window-at-all---cli)
 - **§37** [Finally: reproducible builds](#finally-reproducible-builds)
 
 <!-- toc:end -->
@@ -137,10 +138,10 @@ By Ivan Khvostishkov, with assistance of Kiro, Claude and JetBrains IntelliJ IDE
   every file and subfolder that folder can hold, under *What is in the JRock folder...* in the
   menu behind the **`__JRock/`** label beside *Configure*, so nothing JRock keeps has to be
   guessed at. Its full path heads that window, selectable to copy, with an **Open** button
-  beside it that opens the folder in the file manager — Explorer on Windows ([**Persistence**](#persistence-crash-recovery--full-local-history) §10).
+  beside it that opens the folder in the file manager — Explorer on Windows ([**Persistence**](#persistence-crash-recovery--full-local-history) §11).
 - **Every control explains itself.** A right-click — or a long press on a touch screen — on any
   button or checkbox gives its name and a few plain sentences on what it does, which is what a
-  tooltip cannot do on a phone ([**context menus**](#context-menus-right-click--long-tap) §31).
+  tooltip cannot do on a phone ([**context menus**](#context-menus-right-click--long-tap) §32).
 - **Crash-safe persistence** of the prompt and the full conversation.
 - **Multimodal includes** (text, image and audio files, plus PDF-to-page-images via Ghostscript
   on the desktop and PDF.js in the browser, PDF-to-HTML or -text via xpdf on the desktop, and
@@ -148,34 +149,34 @@ By Ivan Khvostishkov, with assistance of Kiro, Claude and JetBrains IntelliJ IDE
   tool at all) referenced by hash; multi-select supported, with optional **copies kept under `__JRock/includes/`** — downscaled to the page they will be
   read on, so no tokens are spent on pixels nobody sees — and every include **reloaded from the
   log** in one menu item after a restart
-  ([**includes that outlive the session**](#includes-that-outlive-the-session) §13).
+  ([**includes that outlive the session**](#includes-that-outlive-the-session) §14).
 - **Merge two-sided (duplex) scans** — the two passes a sheet feeder produces, the fronts in
   order and the backs in reverse, interleaved into one PDF by the same Ghostscript
-  ([**merging duplex scans**](#merging-duplex-scans-ghostscript) §15) — **or merge PDFs plainly**,
+  ([**merging duplex scans**](#merging-duplex-scans-ghostscript) §16) — **or merge PDFs plainly**,
   any number of them, in the order you pick them: *a* + *b* + *c* = *d*.
 - **Fetch a URL** (Ctrl+U), not just a file: an address is downloaded into `__JRock/urls/` and
   attached as text or as a picture according to the `Content-Type` it answered with, with a
-  Markdown link to where it came from above the token ([**fetching a URL**](#fetching-a-url) §13).
+  Markdown link to where it came from above the token ([**fetching a URL**](#fetching-a-url) §14).
 - **Clock**: the local time and the full time zone (`Europe/Berlin`, not an offset) go with
   every message, so a model that is asked what day it is has an answer
-  ([**Clock**](#clock) §09).
+  ([**Clock**](#clock) §10).
 - **Backup and restore the whole working folder** as one `.zip` - by hand, or by itself after
-  five minutes of not touching the prompt ([**backup and restore**](#backup-and-restore) §12).
+  five minutes of not touching the prompt ([**backup and restore**](#backup-and-restore) §13).
 - **Markdown export** of an answer as **RTF or DOCX**, written in-process — the model replies in
   Markdown, and a selected reply becomes a document a word processor, or a layout application,
   opens with its headings, tables and **the pictures it was given** intact
-  ([**Markdown export**](#markdown-export-rtf-and-docx) §29).
+  ([**Markdown export**](#markdown-export-rtf-and-docx) §30).
 - **A prompt library in plain files** — a folder of `.txt` prompts you can chain into a
   workflow, which is Bedrock Prompt management without the cloud
-  ([`samples/`](#automation-prompts-flows-and-agents-samples) §16) — and single-file **agents** that loop
+  ([`samples/`](#automation-prompts-flows-and-agents-samples) §17) — and single-file **agents** that loop
   and **flows** that run once, each driving the real window the way AgentCore drives a hosted
   one, so you watch it work and carry on the conversation when it's done
-  ([**automations**](#the-first-flow-doc-inventory-jrockdocinventoryjava) §17).
+  ([**automations**](#the-first-flow-doc-inventory-jrockdocinventoryjava) §18).
 - **Keyboard-driven**, with a Configure dialog for API key, endpoint, model and working directory.
 - **An installer**, one Swing wizard in one Java file, shipped beside the jar in every
   release: one folder for the lot, shortcuts, the agents and flows you pick, the settings
   and the key, the Explorer entries — and it removes no folder, no document and no settings
-  file, ever ([**the installer**](#the-installer-installerinstalljrockjava) §34).
+  file, ever ([**the installer**](#the-installer-installerinstalljrockjava) §35).
 - **Paper is the unit**, in and out: what arrives is a scan or a PDF in a standard page size,
   and what leaves is a document ready for a printer — or for **Adobe InDesign**, by its style
   names ([**paper in, typeset out**](#paper-in-typeset-out) §02).
@@ -192,19 +193,19 @@ So the page is not a detail at the end of the pipeline here, it is **the unit of
 throughout**:
 
 - **Coming in**, a PDF is included as **page images** at *Images DPI* — the document as it
-  looks, not as a text extractor guesses it ([PDF conversion](#pdf-conversion-ghostscript) §14).
+  looks, not as a text extractor guesses it ([PDF conversion](#pdf-conversion-ghostscript) §15).
   Two-sided originals are handled where they are actually produced: the **fronts and the
   reversed backs** a sheet feeder gives you, interleaved into one PDF
-  ([merging duplex scans](#merging-duplex-scans-ghostscript) §15). An include's copy is
+  ([merging duplex scans](#merging-duplex-scans-ghostscript) §16). An include's copy is
   **downscaled to what A4 at that DPI has room for**, because pixels past the page nobody reads
   and you pay for them twice ([includes that outlive the
   session](#includes-that-outlive-the-session)).
 - **Going out**, an answer becomes **A4 portrait or landscape with 2 cm margins**, headings,
   tables and its pictures placed at their physical size in cm — a DOCX or RTF a word processor
   opens, not a Markdown file looking for a converter
-  ([Markdown export](#markdown-export-rtf-and-docx) §29). Or **Ctrl+P**, which prints the
+  ([Markdown export](#markdown-export-rtf-and-docx) §30). Or **Ctrl+P**, which prints the
   transcript — or just the selected answer — to a printer or straight to PDF
-  ([printing](#printing--pdf-ctrlp) §29).
+  ([printing](#printing--pdf-ctrlp) §30).
 - **And on into professional typesetting.** The DOCX is written to be **placed in Adobe
   InDesign**, which imports a Word file by mapping the document's style *names* onto your own
   paragraph styles — so the paragraphs carry them: *Normal*, *Heading 1–6*, *Code*, *Quote*,
@@ -242,15 +243,15 @@ cleanly.
 
 | Tool | Needed for | Without it |
 |---|---|---|
-| **[Ghostscript](https://ghostscript.com/releases/gsdnld.html)** | a PDF included as **page images** ([PDF conversion](#pdf-conversion-ghostscript) §14), **[merging PDFs](#merging-pdfs-ghostscript) §15**, **[merging duplex scans](#merging-duplex-scans-ghostscript) §15** | the PDF filter and both merges say so and stop; everything else works |
-| **[xpdf](https://www.xpdfreader.com/download.html)** (`pdftohtml`, `pdftotext`) | a PDF included **as HTML with its pictures**, or **as text** ([PDF as HTML or text](#pdf-as-html-or-text-xpdf) §14) | those two include modes say so; page images are unaffected |
-| **[ffmpeg](https://ffmpeg.org/download.html)** | an **MP4 video** included as frame images and sound ([Ctrl+I](#multimodal-includes-ctrli) §13) | the MP4 include says so; everything else works |
-| **[ImageMagick](https://imagemagick.org/script/download.php)** (`magick`, or `convert` from ImageMagick 6 outside Windows) | a **HEIC / HEIF photo** included as a JPEG ([Ctrl+I](#multimodal-includes-ctrli) §13) | the HEIC include says so; everything else works |
-| **`sqlite3`** | the **Thunderbird agent** only, which reads the mail and calendar index ([the Thunderbird agent](#a-fifth-agent-thunderbird-your-calendar-and-your-mail-jrockthunderbirdjava) §23) | that one agent says so |
+| **[Ghostscript](https://ghostscript.com/releases/gsdnld.html)** | a PDF included as **page images** ([PDF conversion](#pdf-conversion-ghostscript) §15), **[merging PDFs](#merging-pdfs-ghostscript) §16**, **[merging duplex scans](#merging-duplex-scans-ghostscript) §16** | the PDF filter and both merges say so and stop; everything else works |
+| **[xpdf](https://www.xpdfreader.com/download.html)** (`pdftohtml`, `pdftotext`) | a PDF included **as HTML with its pictures**, or **as text** ([PDF as HTML or text](#pdf-as-html-or-text-xpdf) §15) | those two include modes say so; page images are unaffected |
+| **[ffmpeg](https://ffmpeg.org/download.html)** | an **MP4 video** included as frame images and sound ([Ctrl+I](#multimodal-includes-ctrli) §14) | the MP4 include says so; everything else works |
+| **[ImageMagick](https://imagemagick.org/script/download.php)** (`magick`, or `convert` from ImageMagick 6 outside Windows) | a **HEIC / HEIF photo** included as a JPEG ([Ctrl+I](#multimodal-includes-ctrli) §14) | the HEIC include says so; everything else works |
+| **`sqlite3`** | the **Thunderbird agent** only, which reads the mail and calendar index ([the Thunderbird agent](#a-fifth-agent-thunderbird-your-calendar-and-your-mail-jrockthunderbirdjava) §24) | that one agent says so |
 
 Everything else is in-process on the bare JDK: RTF, DOCX and XLSX in **and** out, image sizing,
 the A4 PDF a filed image gets, narration on Windows' own voices. In the browser there is no
-process to start at all, and [PDF.js](#working-with-pdfs) §06 stands in for Ghostscript's reading
+process to start at all, and [PDF.js](#working-with-pdfs) §07 stands in for Ghostscript's reading
 half.
 
 #### How do I turn an answer into a PDF?
@@ -258,7 +259,7 @@ half.
 Two ways, and they are for different things.
 
 - **Ctrl+P** prints the transcript — or just the selected answer — to a printer or to a PDF
-  writer (*Microsoft Print to PDF* on Windows) ([printing](#printing--pdf-ctrlp) §29). This is the
+  writer (*Microsoft Print to PDF* on Windows) ([printing](#printing--pdf-ctrlp) §30). This is the
   quick copy: a record of what was said, in the window's own font.
 - **Ctrl+Shift+D** exports the selection as a **DOCX** ([Markdown
   export](#markdown-export-rtf-and-docx)) — A4 portrait or landscape, 2 cm margins, headings and
@@ -298,7 +299,7 @@ with a tool whose whole job that is:
    stays exactly as it came off the glass — OCR is a guess about letters, and the page images are
    the evidence — and the name says which is which.
 3. **Export that to `<name>.docx`**, from ABBYY or from Acrobat (*Export to Word*).
-4. **Include the DOCX** as [**DOCX as Markdown text**](#rtf-and-docx-conversion-no-external-tool) §14.
+4. **Include the DOCX** as [**DOCX as Markdown text**](#rtf-and-docx-conversion-no-external-tool) §15.
    Headings, bold, italic, tables **and the pictures** survive into the Markdown as structure the
    model reads, and one text include with a handful of pictures in it is an order of magnitude
    cheaper than sixty page images — with no DPI to choose and no page limit to run into.
@@ -306,11 +307,11 @@ with a tool whose whole job that is:
    **A DOCX is enough to carry the graphics, which is why the 1:1 reading belongs out here.** A
    model shown a long document as page images does not reliably transcribe every one of them —
    it may summarise, or skip a section that repeats — and that is fine for a summary or for the
-   [doc inventory flow](#the-first-flow-doc-inventory-jrockdocinventoryjava) §17, but a faithful page-for-page
+   [doc inventory flow](#the-first-flow-doc-inventory-jrockdocinventoryjava) §18, but a faithful page-for-page
    transcript of a PDF is work for ABBYY or Acrobat, which do it properly. Let them make the
    DOCX; JRock takes the DOCX whole, pictures included, and gives it back the same way.
 
-**And those names are what the [doc inventory flow](#the-first-flow-doc-inventory-jrockdocinventoryjava) §17
+**And those names are what the [doc inventory flow](#the-first-flow-doc-inventory-jrockdocinventoryjava) §18
 is built for.** With `file.pdf`, `file_recognized.pdf` and `file.docx` in one folder, run the flow
 on **`file.pdf`** (or on `file.docx`): it offers to **start from the `.docx`** — skipping the
 page-image pass and its send altogether — and at the end it renames **all three together** to the
@@ -333,7 +334,7 @@ contract, OCR it first.
 No — that is what **xpdf** is there for. A born-digital PDF (one exported from Word, or a bank
 statement off a website) carries its text, and *Include a PDF as* → **HTML with pictures** or
 **text** reads it out in-process and in a second, with no OCR and no page images
-([PDF as HTML or text](#pdf-as-html-or-text-xpdf) §14). **A scan has no text layer at all**, and
+([PDF as HTML or text](#pdf-as-html-or-text-xpdf) §15). **A scan has no text layer at all**, and
 `pdftotext` on one returns nothing: that empty answer is the test — if the text comes back blank
 or as gibberish, the document is pictures of words and step 1 above is where to go.
 
@@ -344,7 +345,7 @@ or as gibberish, the document is pictures of words and step 1 above is where to 
 2. **Provide the key** by typing it into the in-app **Configure dialog** (top-left button),
    which writes it to `__JRock/bedrock-key.txt` in the working directory — or by putting it
    in that file yourself, one line and nothing else. Nothing is read from the environment;
-   see [Settings files](#settings-files) §11.
+   see [Settings files](#settings-files) §12.
 
 3. **Run it:**
 
@@ -374,12 +375,12 @@ from the folder it names.*
 | The report line | What to check it against |
 |---|---|
 | `Working directory:` | [`--working-dir`](#the-working-directory---working-dir) |
-| `Bedrock API key:` / `Settings:` | [Settings files](#settings-files) §11 |
-| `API endpoint:` / `Configured model:` / `Model card:` | [Endpoint & API design](#endpoint--api-design) §07, [Models](#models) §07 |
-| `HTTP transport:` | [HTTP transport](#http-transport) §07 |
-| `Past costs in this log:` | [Conversation log](#conversation-log) §08 |
-| `Narrate on:` / `Record from:` | [Narrate](#narrate-and-record-the-speaker-and-the-microphone-windows-and-the-browser) §30, [recording](#recording-from-the-microphone-ctrlspace) §30 |
-| `Leftover folder(s) in __JRock/:` | [Persistence](#persistence-crash-recovery--full-local-history) §10 |
+| `Bedrock API key:` / `Settings:` | [Settings files](#settings-files) §12 |
+| `API endpoint:` / `Configured model:` / `Model card:` | [Endpoint & API design](#endpoint--api-design) §08, [Models](#models) §08 |
+| `HTTP transport:` | [HTTP transport](#http-transport) §08 |
+| `Past costs in this log:` | [Conversation log](#conversation-log) §09 |
+| `Narrate on:` / `Record from:` | [Narrate](#narrate-and-record-the-speaker-and-the-microphone-windows-and-the-browser) §31, [recording](#recording-from-the-microphone-ctrlspace) §31 |
+| `Leftover folder(s) in __JRock/:` | [Persistence](#persistence-crash-recovery--full-local-history) §11 |
 
 ### The prompts directory
 
@@ -409,22 +410,22 @@ command line with `--prompts-dir <dir>`. The dialog wins: changing it there repl
 whatever the flag asked for, for the rest of the session.
 
 Unset, it is the **`SimplePrompts` folder beside `jrock.jar`**, where the
-[installer](#the-installer-installerinstalljrockjava) §34 puts the shipped prompts — so Ctrl+O
+[installer](#the-installer-installerinstalljrockjava) §35 puts the shipped prompts — so Ctrl+O
 opens on them, and a prompt saved with Ctrl+S joins them. Without such a folder (JRock run as
 `java JRock.java`, or installed without the simple prompts), prompts **follow the working
 directory** instead, and setting the prompts directory equal to the working directory means
 that. That state isn't a path frozen at launch: change the working directory later and
 prompts come with it.
 
-On Windows, the **"JRock here!"** entry the [installer](#the-installer-installerinstalljrockjava) §34
+On Windows, the **"JRock here!"** entry the [installer](#the-installer-installerinstalljrockjava) §35
 writes carries the install folder as `--prompts-dir`, so the library follows you into every
 folder you right-click; see
-[Explorer right-click integration](#windows-explorer-right-click-integration) §32.
+[Explorer right-click integration](#windows-explorer-right-click-integration) §33.
 
 For a ready-made one, point it at **`samples/`** in this repository — the prompts that chain
 into a document-archiving workflow, the agents and flows that run them, and a template for a
 library of your own. See
-[Prompt library and chaining](#automation-prompts-flows-and-agents-samples) §16.
+[Prompt library and chaining](#automation-prompts-flows-and-agents-samples) §17.
 
 `--prompts-dir=<dir>` works too, and the flag can come before or after the prompt file. The
 directory is reported in the startup log whenever it isn't just the working directory —
@@ -434,7 +435,7 @@ silently applied.
 The **agents and flows** — the `.java` automations that drive JRock through those prompts —
 do **not** live here. Each is installed into a folder of its own with the prompts it reads
 beside it, because that is where it looks for them; this directory is the library you read and
-borrow from. See [agents and flows](#windows-agents-and-flows-one-entry-each) §32.
+borrow from. See [agents and flows](#windows-agents-and-flows-one-entry-each) §33.
 
 ### The working directory (`--working-dir`)
 
@@ -445,7 +446,7 @@ an **agent**, because Explorer starts a right-click command in the folder that w
 an agent's whole point is to use one particular folder's settings on a file that may be anywhere
 else. Reported in the startup log when it was given; a path that isn't a directory is reported
 and ignored. The one exception is the browser, where the flag comes from the page's address
-(see [JRock Web](#jrock-web-in-the-browser) §05). A missing folder under `/files` is created there,
+(see [JRock Web](#jrock-web-in-the-browser) §06). A missing folder under `/files` is created there,
 as the Configure dialog would create it.
 
 | Started from | Without the flag, JRock works in | With `--working-dir D:\HPScan` |
@@ -454,6 +455,82 @@ as the Configure dialog would create it.
 | Explorer's **right-click on a folder** | the folder you clicked — which is the point of that entry | `D:\HPScan`, whatever you clicked |
 | an **agent** installed from `D:\Agents\Mail` | wherever Explorer started it | `D:\Agents\Mail`, so its key, model and DPI are its own |
 | the **browser** | `/files` | `/files/HPScan`, from `?HPScan` in the address |
+
+## Glossary
+
+*An excursus before the rest: the words this README and JRock's windows use, defined once —
+and a short history of why text is a picture of speech.*
+
+**One word, one meaning.** These are the words JRock's windows, its log, its settings files and
+this README use, each in exactly one sense. Where the everyday word is looser — *prompt*, *message*,
+*text* — this is the sense JRock means, and the first question it answers is the one everybody
+asks: what is the difference between a message and an answer?
+
+### The conversation
+
+| Term | Definition | In JRock |
+|---|---|---|
+| **Operator** | The person at the keyboard or the microphone — or the agent acting for them. | `[HUMAN OPERATOR]` heads their messages in the log; *Your name* (Configure → History) names them to the model. |
+| **Assistant** | The model, in the role of answering the operator. | `[OPERATOR'S ASSISTANT]` heads its messages. |
+| **Message** | **One turn of the conversation, from either side**: a request or an answer. Nothing else is a message. | One file each in `__JRock/messages/`: `<stamp>-operator.txt` or `<stamp>-assistant.txt`. The **Append limit** counts messages: *4 messages* is two requests and two answers. **Ctrl+Shift+A** selects the previous message, whichever side it is. |
+| **Request** | The operator's message: what is sent to the model. Also called *the operator's message*, elsewhere a *user message*. | Written to `-operator.txt` when sent. Its includes go with it. |
+| **Answer** | The assistant's message: what comes back. Also called *the assistant's message*, elsewhere a *response* or a *completion*. **An answer is always a message; a message is not always an answer.** | Written to `-assistant.txt`. **Extra answers** (Configure → History) counts answers only, without the requests they answered. |
+| **Prompt** | The text being written in the prompt box, **before** it is sent. Sent, it becomes a request. | `__JRock/jrock-prompt.txt`, saved as you type; Ctrl+O / Ctrl+S load and save one. |
+| **Exchange** | A request and the answer to it. | What the local prompt cache keeps: a request's text, and the answer that followed it. |
+| **Include** (attachment) | A file attached to a request, by a token in the prompt — `@img`, `@txt`, `@audio` and the rest. Part of the request, not a message of its own. | Ctrl+I; copied under `__JRock/includes/`. The three switches about includes head Configure → Files. |
+| **Log** | The record of the conversation **and** of what JRock did: every message, and JRock's own gray lines between them. | The window's upper pane, and `__JRock/jrock-log.txt`. **New log** puts it aside under a date and starts a fresh one. |
+| **Gray line** | A line JRock writes about itself — a file saved, a cost, an error. **Not a message**: never sent to the model, never counted by Append. | Gray in the log; hidden by *Dialog only*. |
+| **History** | The messages **Append** sends with a new request, so the model sees the conversation so far. | Configure → History: the Append limit, extra answers, the display limit, the prompt cache, the log's backup. |
+| **Clock** | The date and time sent with a request. Not a message: not shown, not counted, not sent again. | `<stamp>-clock.txt`, when Clock is ticked. |
+
+### The channels: speech, text and images
+
+A message is made of **language** — and language reaches a person by two routes: **speech**, through
+the ears from a mouth and vocal cords, and **text**, through the eyes from a hand and a writing tool.
+Images reach the eyes too, but are not language. What JRock sends and receives falls into these
+channels, whatever the file around it:
+
+| Channel | Is it language? | Body | In JRock |
+|---|---|---|---|
+| **Speech** | yes — spoken | ears; mouth, tongue, vocal cords | A recording (Ctrl+Space, *Mic always on*) or a picked `.wav` / `.mp3` is an `@audio` include; **Narrate** speaks an answer; **Transcribe** turns speech into text. |
+| **Text** | yes — written | eyes; hands and a writing tool | The prompt, every request and answer, a `.txt` / `.md` include (`@txt`), a transcription. |
+| **Image** | no — seen | eyes | `@img`: a photo, a screenshot, a page of a PDF rendered as a picture. |
+| **Document** | both, on paper | eyes | A PDF, DOCX, RTF or XLSX, **converted** into text and images before it is sent (see [Converting what you include](#converting-what-you-include-pdf-rtf-docx-xlsx) §15). |
+
+Two cases on the Files tab look like files and are really language: an **audio** include is still
+speech, and a **text** include is still text. A document is a container of both channels, which is
+why it is converted into them rather than sent as it is.
+
+### Why text is vision too
+
+Writing is **language made visible**: a picture of speech, drawn so the eye can take in what the ear
+would have heard. It is a lossy picture. The rhythm and stress of speech — its *scansion*, the
+rise and fall of a voice — survive only as a handful of marks: a full stop, a comma, a question mark.
+
+And it did not start as a picture of speech at all. The oldest writing systems began as
+**pictograms** — signs for things and numbers, drawn rather than spoken, not mapped to any movement of
+the tongue or the vocal cords — and only later became tied to the sounds of a language. Speech and
+writing were separate branches; they were joined afterwards.
+
+Today they are joined tightly enough that most readers **hear** what they read: reading silently, and
+thinking in words, comes with *inner speech* — the brain rehearsing the movements of speaking
+(*subvocalization*), which reading, writing and thinking do not strictly need. That is how a literate
+brain is wired, not what text is. **Text is a visual channel that carries language.**
+
+### LLVM, not LLM
+
+So a model that reads and writes text is already working in **two** domains — **language**, and the
+**vision** of it that text is — and one that hears or speaks audio is working in language as speech.
+For correctness, JRock calls all of them **LLVMs: large language and vision models** — including the
+ones that accept only text and return only text, and the ones that take or give speech. *LLM* is
+the everyday name and is understood here; **LLVM** is the accurate one. (Not to be confused with the
+LLVM compiler project, which shares the letters and nothing else.)
+
+**What is not an LLVM: a generative model with no language in it.** The clearest example is
+**AWS DeepComposer**, the first generative AI service from AWS — announced on **1 December 2019**,
+on the eve of re:Invent 2019, as a 32-key MIDI keyboard and a console for composing music with
+generative models, and retired on **17 September 2025**. It took notes and gave back notes:
+generative, and neither speech nor writing — music, a code of its own.
 
 ## JRock Web (in the browser)
 
@@ -464,7 +541,7 @@ as WebAssembly), so nothing runs on a server.
 
 - **Real Bedrock calls work.** The browser has no socket layer, so JRock detects the browser
   runtime and sends its requests through the page's own `fetch()` instead — see
-  [HTTP transport](#http-transport) §07.
+  [HTTP transport](#http-transport) §08.
 - **The key goes where it goes on the desktop:** into JRock's own **Configure** dialog, which
   writes it to `__JRock/bedrock-key.txt` — in the browser, inside CheerpJ's own persistent storage
   (`/files/`). So it is **still there after a reload**, it is changed in the one place anybody
@@ -553,10 +630,10 @@ as WebAssembly), so nothing runs on a server.
   depend on one — JRock reads an image's dimensions from its header rather than decoding it, and
   the downscale a processed copy gets is handed to the page, whose `canvas` decodes and
   re-encodes pictures in native code where CheerpJ's `ImageIO` and `Graphics2D` cannot (see
-  [Multimodal includes](#multimodal-includes-ctrli) §13).
+  [Multimodal includes](#multimodal-includes-ctrli) §14).
 - **Fetch URL works too**, through the same page client as the Bedrock calls — one more method on
   `window.myBrowserHttp`, returning the bytes and the `Content-Type` so a picture stays a picture
-  (see [fetching a URL](#fetching-a-url) §13). The browser's own rule applies: a site that does not
+  (see [fetching a URL](#fetching-a-url) §14). The browser's own rule applies: a site that does not
   allow cross-origin reads (**CORS**) cannot be fetched from a page, and is reported as refusing.
 
 ![JRock running in a browser tab: the page's own header and footer around the Swing window](images/web-01-jrock-in-a-browser-tab.png)
@@ -587,7 +664,7 @@ temporary keys) and the rest from its variables (`AWS_REGION`, `AMPLIFY_APP_ID`,
 
 ## Mobile support for iOS and Android
 
-Both work today, through [JRock Web](#jrock-web-in-the-browser) §05: the phone's browser runs the same
+Both work today, through [JRock Web](#jrock-web-in-the-browser) §06: the phone's browser runs the same
 unmodified `jrock.jar`, so there is nothing to install and no app store in the way.
 
 <img src="images/ios-02-the-window.png" width="340"
@@ -603,7 +680,7 @@ The UX is a little clumsy, and worth knowing about before you judge it:
 
 - The on-screen keyboard sometimes needs a tap on the window **outside** the text area before it
   will come up. For a **masked** field it may not come up at all, which is why the
-  [Configure dialog's](#configure-dialog-top-left-button) §28 API key row is an ordinary field in the
+  [Configure dialog's](#configure-dialog-top-left-button) §29 API key row is an ordinary field in the
   browser and carries its own **Paste** button — the one row a phone cannot type its way out of.
   Every other row there has a long-tap menu with Copy, Paste and Select all.
 - Scroll bars, text selection and the menus are Swing's own, drawn for a desktop and driven by a
@@ -619,7 +696,7 @@ review, and the phone gets the same client as the desktop, with the same plain f
 ### Working with PDFs
 
 The PDF filter works in the browser too. Java ships no PDF support of its own, and a browser JVM
-has no process to start, so where the desktop runs [Ghostscript](#pdf-conversion-ghostscript) §14 the
+has no process to start, so where the desktop runs [Ghostscript](#pdf-conversion-ghostscript) §15 the
 page hands the PDF to [PDF.js](https://mozilla.github.io/pdf.js/) — the renderer Firefox shows
 PDFs with — and gets each page back as a PNG, drawn at the same **Images DPI**. JRock talks to
 both through one PDF engine interface, so the include, the page files and the `@img` tokens are
@@ -635,7 +712,7 @@ that never opens one never downloads it. Pages land in **`__JRock/includes/`**, 
 | as a **picture of one page** | nothing: an image include reads its own header | whatever your viewer saved |
 | via **RTF or DOCX** | JRock's own reader, which needs nothing | `<name>.docx.md`, pictures beside it |
 
-The [duplex merge](#merging-duplex-scans-ghostscript) §15 is the one PDF feature that stays on the
+The [duplex merge](#merging-duplex-scans-ghostscript) §16 is the one PDF feature that stays on the
 desktop: it writes a PDF, and PDF.js only reads them. Other ways to work with a PDF that run
 in-process, in a tab as well as on the desktop:
 
@@ -643,8 +720,8 @@ in-process, in a tab as well as on the desktop:
   them under **Image files** — useful for a single page out of a long document. Image includes
   need nothing native, JRock reading their dimensions straight out of the file header.
 - **Via a word processor's format.** Export the PDF as RTF or as Word in Acrobat (which has a mobile
-  app too), then include the file as [**RTF as Markdown text**](#rtf-and-docx-conversion-no-external-tool) §14 or
-  [**DOCX as Markdown text**](#rtf-and-docx-conversion-no-external-tool) §14 — or, for an `.rtf`, under
+  app too), then include the file as [**RTF as Markdown text**](#rtf-and-docx-conversion-no-external-tool) §15 or
+  [**DOCX as Markdown text**](#rtf-and-docx-conversion-no-external-tool) §15 — or, for an `.rtf`, under
   **Text files as is**, markup and all. All of them run in-process on the JDK's own RTF reader and
   XML parser.
 
@@ -655,8 +732,8 @@ images, while a text document is better via RTF or DOCX, where headings, bold, i
 **And the other direction: making a PDF.** Select the answer in the log, long-tap (or right-click)
 and pick **Export selected Markdown with images as DOCX...** — the Markdown becomes a real
 document, headings and tables and all (and the photographs from the phone's camera roll, if they
-were included with a [Markdown reference](#multimodal-includes-ctrli) §13 and the model wrote it back),
-under [named paragraph styles](#markdown-export-rtf-and-docx) §29. Place that in
+were included with a [Markdown reference](#multimodal-includes-ctrli) §14 and the model wrote it back),
+under [named paragraph styles](#markdown-export-rtf-and-docx) §30. Place that in
 **InDesign**, which imports a Word file by mapping its style names onto your own paragraph styles,
 and the PDF that comes out is typeset rather than printed from a text editor. **Export selected
 Markdown as RTF...** is the lower standard for the same idea: no style names, but anything that
@@ -723,7 +800,7 @@ the **Sponsor** button at the top of this repository ;)
 
 JRock issues two kinds of request to the model (`GET /v1/models` and
 `POST /v1/chat/completions`), plus a plain `GET` of any address you give it with
-[Fetch URL](#fetching-a-url) §13. Which transport carries them is decided once at startup and
+[Fetch URL](#fetching-a-url) §14. Which transport carries them is decided once at startup and
 reported in the log:
 
 | Runtime | Transport | Credentials |
@@ -756,7 +833,7 @@ provides the transport instead. Any host page can serve JRock by providing two f
 Credentials are deliberately **not** read from JVM system properties (`-Dname=value`) or from
 environment variables: a key passed on a command line leaks into shell history and process
 listings, and an environment variable is set in a shell that's gone by the time anything goes
-wrong. The key lives in a file you can look at instead — see [Settings files](#settings-files) §11.
+wrong. The key lives in a file you can look at instead — see [Settings files](#settings-files) §12.
 
 ### Models
 
@@ -793,9 +870,40 @@ Built-in cards include:
 
 The prices are the Standard-tier, In-Region rates the model cards state — Voxtral's card points
 to the Bedrock pricing page, whose regional rows are copied instead — and they are what the
-[stats block](#conversation-log) §08 costs a request at. A card without a price, a region it has no
-row for, or a model with no card at all gets **no cost line**: a figure in dollars reads as a
-bill, and a guess is not one.
+[stats block](#conversation-log) §09 costs a request at. A model without a price, or a region
+without a row, gets **no cost line**: a figure in dollars reads as a bill, and a guess is not one.
+
+### The price list (`jrock-model-prices.txt`)
+
+**Prices are data, not code**, so they live in a text file rather than in `JRock.java`:
+**`jrock-model-prices.txt`**, packed into `jrock.jar` beside the classes (and read from the
+current folder when JRock runs from source). One line per price:
+
+```
+# <model id>   <region or *>   <input $>  <output $>  [>N]
+xai.grok-4.3     *               1.25       2.50
+xai.grok-4.3     us-gov-west-1   1.50       3.00
+openai.gpt-5.4   us-east-1       2.75       16.50
+openai.gpt-5.4   us-east-1       5.50       24.75      >272000
+openai.gpt-5.4   us-gov-west-1   -          -          >272000
+```
+
+Dollars per **1 million tokens**, in and out. `*` is any region a model has no line of its own
+for; `>N` is the price of a request of more than *N* input tokens (a long-context row, for the
+whole request); `-` is "known to have none". `#` starts a comment.
+
+**Your own prices, for cost control.** Configure → General → **Price**, under the Model, shows the
+chosen model's price in this region — from the list — and takes another, or one for a model the
+list has never heard of: pick a new model, type what it costs, OK, and every request to it is
+costed from then on. What you set is written to **`__JRock/model-prices.txt`** in the working
+folder, in the same format, and **its lines win over the list's**; empty both fields to take
+yours away again. Edit either file by hand just as well. The model dropdown shows each model's
+price beside its id, and the session report says the configured model's price and where it came
+from — or that it has none, and where to set one.
+
+The list is part of the [reproducible build](#finally-reproducible-builds) §37: it goes into the
+jar with its line endings as LF, is in `jrock-src.zip` beside `JRock.java`, and `jrock.jar.txt`
+gives its SHA-256 on a `Prices:` line.
 
 > **Kimi K3** and **GLM 5.3** are `bedrock-runtime` models: their cards show a red cross for
 > `bedrock-mantle` altogether, and GLM 5.3 is cross-Region-only even there. JRock calls the
@@ -808,7 +916,7 @@ bill, and a guess is not one.
 > so selecting a Claude model reports this and doesn't send a (broken) request.
 
 > **Gemma 4 E2B** is the one built-in card whose input modalities include **Audio**, which
-> makes it the model to point an [`@audio` include](#what-an-audio-include-is-sent-as) §13 at —
+> makes it the model to point an [`@audio` include](#what-an-audio-include-is-sent-as) §14 at —
 > its 26B-A4B sibling reads text, images and video and has a red cross in that row. Both are
 > `bedrock-mantle`-only, both use the `/openai/v1` base rather than the default `/v1`, and both
 > cap one request body at **3.5 MB** with attachments counted in, which a minute or two of wav
@@ -824,7 +932,7 @@ bill, and a guess is not one.
   ASSISTANT]`) in a teal brand color, with the actual dialog text in black and all
   system/status output in gray. A header has a **blank line under it**, which is a Markdown
   decision rather than a cosmetic one: a selection is exported as Markdown
-  ([Ctrl+Shift+D](#markdown-export-rtf-and-docx) §29), and in Markdown a line directly under
+  ([Ctrl+Shift+D](#markdown-export-rtf-and-docx) §30), and in Markdown a line directly under
   another line is the *same paragraph* — so without it a header and the first line of the answer
   would arrive in the DOCX run together in one sentence. The empty line makes the header a paragraph
   of its own. It is not stored in the main log: the renderer adds it, on every start.
@@ -839,7 +947,7 @@ bill, and a guess is not one.
   on, empty off, the dash in between. A third click shows everything again.
 - **Append** mode (Ctrl+E): each send has the prior dialog appended, so the model sees a
   continuous conversation (stateless multi-turn) — or only its last messages, when an
-  [**Append limit**](#configure-dialog-top-left-button) §28 is set. In this mode role headers
+  [**Append limit**](#configure-dialog-top-left-button) §29 is set. In this mode role headers
   carry **the time and who said it**:
 
   ```
@@ -853,7 +961,7 @@ bill, and a guess is not one.
   minute must not be one file). The day and month are abbreviated and the names and their order
   are your locale's own: a header is a role and a date on one line, and spelled out in full it is
   wider than a phone's screen. **`JRock` is written after an answer's time, and your own name
-  after a question's** — if you have given one in [Configure](#configure-dialog-top-left-button) §28;
+  after a question's** — if you have given one in [Configure](#configure-dialog-top-left-button) §29;
   without it a question's header ends at the time. A transcript read a year later is a
   conversation between two parties neither of whom is otherwise named on it, and a log from a
   folder an agent works in is one where *who* is the question. That timestamp is also what
@@ -902,7 +1010,7 @@ bill, and a guess is not one.
   Send and Enter on one side, the microphone and Append on the other, and a `BorderLayout`
   gives each side the width it asks for: narrower than the two together, it does not shrink either
   — they run into each other, and what you see is a checkbox clipped to *"E"* against the mic's
-  red dot. Which happens at an ordinary width, because [the mic label](#mic-always-on) §30 appears
+  red dot. Which happens at an ordinary width, because [the mic label](#mic-always-on) §31 appears
   and disappears while the window is not being touched.
 
   Enter is the one that gives way, being the least of the four: it starts unticked, it is never
@@ -913,7 +1021,7 @@ bill, and a guess is not one.
   against the room there is, re-checked on every resize and twice a second (the mic's own timer),
   with enough slack that it cannot flicker while a window is being dragged. Measured
   here: with the mic showing it goes at 400 px and returns at 460, and in
-  [JRock Web](#jrock-web-in-the-browser) §05 on a phone that means it is simply never there.
+  [JRock Web](#jrock-web-in-the-browser) §06 on a phone that means it is simply never there.
 
   **Shift+Enter is a new line whichever way the checkbox is set**, so one key always types one
   and never sends — which is what makes the checkbox safe to tick. JRock binds it
@@ -957,7 +1065,7 @@ bill, and a guess is not one.
 
 - **Stats** per response: the **round trip**, input/output text symbols, and input/output tokens
   (from the API's `usage`) — and **what the request cost**, when that can be worked out: the
-  token counts at the price the model's [card](#models) §07 states for the region.
+  token counts at the model's price for the region in the [price list](#the-price-list-jrock-model-pricestxt).
 
   ```
   --- stats ---
@@ -966,7 +1074,7 @@ bill, and a guess is not one.
   Output text symbols: 128
   Input tokens:   8
   Output tokens:  1120
-  Cost (model card): in $0.0031 + out $0.0018 = $0.0049
+  Cost: in $0.0031 + out $0.0018 = $0.0049
   ```
 
   **Round trip** is the call itself, end to end: from opening the connection to the last byte of
@@ -976,17 +1084,17 @@ bill, and a guess is not one.
   turn it negative. A **failed** send gets this one line too, and nothing else: a refusal that
   came back at once and one that took the whole timeout are different problems.
 
-  One line, and **nothing at all** when the cost is unknown — a card with no price for the
-  model, a region it has no row for, a model there is no card for, or a reply that came back
-  without `usage` counts to multiply. The rates themselves are not reprinted per request:
-  they belong to the card, and the question a stats block answers is what this one cost. The
+  One line, and **nothing at all** when the cost is unknown — a model the price list has no
+  line for, a region it has none for, or a reply that came back without `usage` counts to
+  multiply. The rates themselves are not reprinted per request: they belong to the list, and
+  the question a stats block answers is what this one cost. The
   smaller the amount, the more digits it gets — down to a hundredth of a cent — so a cheap
   request never reads as $0.00.
 - **Past costs at startup.** The session report adds up every cost line already in
   `__JRock/jrock-log.txt` and says so in one line — `Past costs in this log: $1.2345 over 87
   priced requests` — which is every session since the last **New log**, which
   renames the lines it counts aside, so the total starts again from $0; requests to a model with no
-  card price are not in it.
+  price are not in it. Lines from before 6.4.0, which said `Cost (model card):`, still count.
 - **A line arriving never takes your place in the log.** Appending follows the end of the
   transcript only when **nothing is selected**: a selection is somebody about to copy a path, a
   hash or an error, and the caret move that scrolls the pane would collapse it. Select something
@@ -1024,7 +1132,7 @@ bill, and a guess is not one.
   being masked here: a picture or a recording is [saved as an
   include](#a-picture-or-a-recording-in-the-reply) before the dump is built.
 - Both headers **name the file that half of the exchange was written to** under
-  [`__JRock/messages/`](#persistence-crash-recovery--full-local-history) §10, with the arrow the
+  [`__JRock/messages/`](#persistence-crash-recovery--full-local-history) §11, with the arrow the
   direction it went:
 
   ```
@@ -1051,7 +1159,7 @@ stays editable while an answer is on its way, and **nothing JRock does ever clea
 send, not an error, not a crash (see *Your prompt is never erased*, above). Clearing it is an
 act of the operator's: select all and delete, or load another prompt over the top of it.
 
-It has a menu of its own ([context menus](#context-menus-right-click--long-tap) §32) for the
+It has a menu of its own ([context menus](#context-menus-right-click--long-tap) §33) for the
 includes, the exports, the clipboard and — last of all — **Lock**, which makes it read-only so
 that a tap cannot raise a phone's keyboard over the answer you are reading.
 
@@ -1081,7 +1189,7 @@ should not be reused.
 
 Only for a prompt that goes **without** [Append](#conversation-log)'s earlier messages: a
 message file holds the one message, and nothing on disk says what conversation an answer was
-given in. Nor does it say which model gave it, or what [Clock](#clock) §09 told it the time was —
+given in. Nor does it say which model gave it, or what [Clock](#clock) §10 told it the time was —
 an answer is reused exactly as it was given.
 
 | Asked again with… | Cache |
@@ -1091,14 +1199,14 @@ an answer is reused exactly as it was given.
 | the same text, but an include's file edited since | miss — every token is re-hashed *before* the cache is asked |
 | [Append](#conversation-log) on | not consulted: the request is a conversation, not a prompt |
 | after a send that **failed** | miss: no answer was written after that message |
-| a different model, or [Clock](#clock) §09 now on | **hit** — nothing on disk records either, so an answer comes back exactly as it was given |
+| a different model, or [Clock](#clock) §10 now on | **hit** — nothing on disk records either, so an answer comes back exactly as it was given |
 | the setting turned off and on again | rebuilt from `__JRock/messages/`, which is the moment to delete what should not come back |
 
 ## Clock
 
-**Clock** — a checkbox in [Configure](#configure-dialog-top-left-button) §28, on the *Model timeout* line, **on by default** — sends the current
+**Clock** — a checkbox in [Configure](#configure-dialog-top-left-button) §29, on the *Model timeout* line, **on by default** — sends the current
 local time with each message, as one extra `system` message ahead of the dialog — and with it
-**your name**, when one is set in [Configure](#configure-dialog-top-left-button) §28:
+**your name**, when one is set in [Configure](#configure-dialog-top-left-button) §29:
 
 ```
 The current date and time is 2026-09-22 14:07:31 +02:00 (Europe/Berlin). The operator you are
@@ -1127,7 +1235,7 @@ of "not set": no sentence is sent, and your header lines end at the time. With n
 unticked there is no `system` message at all.
 
 The checkbox is kept per folder, as `clock$` in
-[`__JRock/jrock-config.txt`](#persistence-crash-recovery--full-local-history) §10, so a folder whose
+[`__JRock/jrock-config.txt`](#persistence-crash-recovery--full-local-history) §11, so a folder whose
 model cannot take a `system` message — Voxtral, say — stays unticked from one start to the next.
 
 It is **not** part of the conversation. It is never shown as a turn, never resent by *Extend
@@ -1143,7 +1251,7 @@ model turns out not to want a `system` message beside what you are sending it, u
 send again, which is one click in the same window.
 
 **Clock is the only time the model is told.** It is not the date printed after a role header,
-which [**Append**](#conversation-log) §08 turns on: that one is written for you to read the transcript by
+which [**Append**](#conversation-log) §09 turns on: that one is written for you to read the transcript by
 and is never sent, however many dates the log shows. Right-click (or long-press) either checkbox
 and it says so itself — untick Clock and the model knows nothing about the time.
 
@@ -1187,11 +1295,11 @@ The folder holds:
   survives restarts.
 - `__JRock/messages/` — one **append-only** file per human/assistant message
   (`<datetime>-operator.txt`, `<datetime>-assistant.txt`), plus a `<datetime>-clock.txt` for
-  each clock that was sent (see [**Clock**](#clock) §09). These are never modified or deleted (not
+  each clock that was sent (see [**Clock**](#clock) §10). These are never modified or deleted (not
   even by New log). `cat`-ing the operator's and the assistant's in order reproduces the
   dialog-only transcript.
 - `__JRock/bedrock-key.txt` and `__JRock/jrock-config.txt` — the API key, and the endpoint, model and
-  images DPI (see [**Settings files**](#settings-files) §11).
+  images DPI (see [**Settings files**](#settings-files) §12).
 - `__JRock/includes/` — **one flat folder** holding everything an include is made from: a copy of
   each file picked with Ctrl+I (when **Include from processed copies** is on — see [**includes
   that outlive the session**](#includes-that-outlive-the-session)), and whatever a conversion made
@@ -1216,14 +1324,14 @@ The folder holds:
 - `__JRock/wav/` — the audio, a file of its own per narration and per recording, each named for
   the moment it was made: `narration-<date>-<time>.wav`, `recording-<date>-<time>.wav`, and
   `transcribe-<date>-<time>.wav` where a recording was transcribed into the prompt instead of
-  included (see [**Narrate**](#narrate-and-record-the-speaker-and-the-microphone-windows-and-the-browser) §30 and
-  [**recording from the microphone**](#recording-from-the-microphone-ctrlspace) §30).
+  included (see [**Narrate**](#narrate-and-record-the-speaker-and-the-microphone-windows-and-the-browser) §31 and
+  [**recording from the microphone**](#recording-from-the-microphone-ctrlspace) §31).
 
   These three — `includes/`, `urls/` and `wav/` — are what [**Cleanup JRock
   files...**](#cleaning-up-the-window-menu) sweeps by age, along with the backup zips. They hold
   material; everything else in the folder is record, and is never touched.
 - `__JRock/jrock-context-menus.reg` and `__JRock/jrock-context-menus-removed.reg` — on Windows,
-  exactly what the [installer](#the-installer-installerinstalljrockjava) §34 applied to the registry
+  exactly what the [installer](#the-installer-installerinstalljrockjava) §35 applied to the registry
   and exactly what it took away first, kept so both can be read, run again or undone by hand.
   JRock itself writes no registry entries; `InstallJRock.java` does (see [**Explorer right-click
   integration**](#windows-explorer-right-click-integration)).
@@ -1234,7 +1342,7 @@ the JRock folder...** in the menu behind the `__JRock/` label beside *Configure*
 
 **That is the whole list, the agents included.** Each agent keeps what it hands a model in a
 folder of its **own**, beside `__JRock/` rather than inside it: `PTTFiles/` for
-[push-to-talk](#the-first-agent-push-to-talk-jrockpushtotalkjava) §19, `TBFiles/` (with `mail/` and
+[push-to-talk](#the-first-agent-push-to-talk-jrockpushtotalkjava) §20, `TBFiles/` (with `mail/` and
 `attachments/` in it) for the [mail
 agent](#a-fifth-agent-thunderbird-your-calendar-and-your-mail-jrockthunderbirdjava). This folder
 holds the API key, the settings and the whole transcript; somebody's mail has no business among
@@ -1281,28 +1389,31 @@ from inside the running application, and different for every way of launching it
   place to put one; a key is never copied into a folder it wasn't typed for. It gets a file of
   its own because it's a credential: it can be locked down, kept out of a copy of the
   configuration, or deleted on its own.
+- **`__JRock/model-prices.txt`** — this folder's own model prices, set in Configure → General →
+  **Price** or by hand, in the lines of [the price list](#the-price-list-jrock-model-pricestxt);
+  absent until one is set, and its lines win over the list's.
 - **`__JRock/backup-password.txt`** — the [backup password](#the-backup-password-recommended), on
   one line, written by Configure → History when one is pasted, and absent until then. The one
   file in `__JRock/` that is **never put into a backup**.
 - **`__JRock/jrock-config.txt`** — the **endpoint**, the **model** and the **images DPI**, so the
   next start comes up the way you left it. Seeded with the settings in effect when the folder
   has none. Per folder rather than per user on purpose: it is what lets one folder's
-  [agent](#windows-agents-and-flows-one-entry-each) §32 run on one model, and another folder's run
+  [agent](#windows-agents-and-flows-one-entry-each) §33 run on one model, and another folder's run
   on a different one — or at a different DPI. An `images-dpi$` that isn't one of the values the
   Configure dropdown offers is reported in the startup log and ignored, since that dropdown
   could only show it as something else and then write that back. It also holds
-  `narrate-device$` and `record-device$`, the one speaker [Narrate](#narrate-and-record-the-speaker-and-the-microphone-windows-and-the-browser) §30 plays on
-  and the one microphone [Ctrl+Space](#recording-from-the-microphone-ctrlspace) §30 records from.
+  `narrate-device$` and `record-device$`, the one speaker [Narrate](#narrate-and-record-the-speaker-and-the-microphone-windows-and-the-browser) §31 plays on
+  and the one microphone [Ctrl+Space](#recording-from-the-microphone-ctrlspace) §31 records from.
   Each is written only once one is set, and there is no default for either. On Windows,
   `narrate-voice$` is the voice Narrate reads in, by its Windows name; absent means whichever
   installed voice speaks the language of the text.
   `record-transcribe$` (`true`/`false`) says whether a recording is transcribed.
-  `record-always-on$` (`true`/`false`) is [Mic always on](#mic-always-on) §30.
-  `clock$` (`true`/`false`) is the [**Clock**](#clock) §09 checkbox; absent is `true`.
+  `record-always-on$` (`true`/`false`) is [Mic always on](#mic-always-on) §31.
+  `clock$` (`true`/`false`) is the [**Clock**](#clock) §10 checkbox; absent is `true`.
   `operator$` is your own name, written after the time on your header lines and sent with
   the clock; absent is not set, and nothing is sent or shown.
-  `history$` (`true`/`false`) is the [**Append**](#conversation-log) §08 checkbox; absent is `false`.
-  `history-limit$` is the [**Append limit**](#configure-dialog-top-left-button) §28, a number of
+  `history$` (`true`/`false`) is the [**Append**](#conversation-log) §09 checkbox; absent is `false`.
+  `history-limit$` is the [**Append limit**](#configure-dialog-top-left-button) §29, a number of
   messages: `-1` is unlimited (and so is absent), `0` none.
   `history-extra-answers$` is its **messages + extra answers**, a number of answers; absent is none.
   `display-limit$` is the **Log display limit**, a number of log lines the window shows (a
@@ -1316,33 +1427,33 @@ from inside the running application, and different for every way of launching it
 | `model$` | the model id a send names | the built-in default |
 | `model-timeout$` | how many seconds a send waits for the answer | `60` |
 | `images-dpi$` | what a page image is rendered at | 150; a value the dropdown has no item for is reported and ignored |
-| `narrate-device$` / `narrate-voice$` | the one speaker, and the voice | nothing set — [Narrate](#narrate-and-record-the-speaker-and-the-microphone-windows-and-the-browser) §30 says so |
+| `narrate-device$` / `narrate-voice$` | the one speaker, and the voice | nothing set — [Narrate](#narrate-and-record-the-speaker-and-the-microphone-windows-and-the-browser) §31 says so |
 | `crackle$` | which tone crackles on that speaker while a model thinks | none at all |
-| `record-device$` | the one microphone | nothing set — [Ctrl+Space](#recording-from-the-microphone-ctrlspace) §30 lists them |
+| `record-device$` | the one microphone | nothing set — [Ctrl+Space](#recording-from-the-microphone-ctrlspace) §31 lists them |
 | `record-transcribe$` | transcribe a recording into the prompt | `false`: include it as audio |
-| `record-always-on$` | [Mic always on](#mic-always-on) §30 | `false` |
+| `record-always-on$` | [Mic always on](#mic-always-on) §31 | `false` |
 | `duplex$` | full or half duplex: whether the microphone hears while JRock speaks | full |
 | `speaker-transmit-only$` / `speaker-volume$` / `transmit-max-seconds$` / `receive-limit$` | the speaker as a transmitter: volume 0 except while narrating, the volume then, the most seconds on air, and whether that limit stops recordings too | `false`, `80`, no limit, `false` |
 | `clock$` | the **Clock** tick | `true` |
 | `operator$` | your name on your header lines, and in the clock | not set, and nothing is sent |
 | `history$` / `history-limit$` | the **Append** tick, and how many messages back (`-1` unlimited) | `false`, and unlimited |
 | `prompt-locked$` | the prompt's **Lock**, in a browser tab only | `false` |
-| `include-pdf-as$` / `include-rtf-as$` | which [conversion](#multimodal-includes-ctrli) §13 an include uses | page images, and Markdown |
+| `include-pdf-as$` / `include-rtf-as$` | which [conversion](#multimodal-includes-ctrli) §14 an include uses | page images, and Markdown |
 | `include-pdf-page-limit$` | how many pages of a PDF an include takes, from the first | `0`: every page |
 | `include-mp4-frames$` / `include-mp4-audio$` | how many frames an MP4 is included as, and whether each brings 10 s of its sound | `5`, and `true` |
 | `include-processed-copies$` | copy each picked file into `includes/` | `true` |
 | `include-markdown-references$` | write a `![...](name)` above an include | `true` |
 | `include-missing-stops-send$` | refuse a send whose include has gone | `true` |
-| `local-prompt-cache$` | [answer from `messages/`](#local-prompt-cache) §08 | `true` |
+| `local-prompt-cache$` | [answer from `messages/`](#local-prompt-cache) §09 | `true` |
 | `open-export$` | open an exported DOCX or RTF in the default program | `true` |
 | `request-extra$` | [extra fields in the request body](#extra-request-fields-request-extra) | nothing added |
-| `window$` | where the window was last ([Ctrl+M](#the-window-its-size-place-title-and-icon) §28) | centred, at its preferred size |
+| `window$` | where the window was last ([Ctrl+M](#the-window-its-size-place-title-and-icon) §29) | centred, at its preferred size |
 
 Both belong to the working folder, so they are adopted every time JRock takes a folder on:
 startup, a change of working directory in Configure, a restore from a backup. In the browser both
 files are the same files, kept in CheerpJ's persistent `/files/` — the key survives a reload
 because it is on disk, not in a page's JavaScript. A hosting page has no say in either of them
-on any platform — see [HTTP transport](#http-transport) §07.
+on any platform — see [HTTP transport](#http-transport) §08.
 
 The config format is a name on one line and its **value on the next**:
 
@@ -1390,7 +1501,7 @@ Setting it here beats waiting for JRock to grow a checkbox for each one.
   a leading `'`.
 - JRock **does not read the fields and has no opinion about them**. They are put in as written,
   so a wrong one comes back as the endpoint's own error message — which is the useful answer —
-  and the [raw request in the log](#conversation-log) §08 shows exactly what went out, extra fields
+  and the [raw request in the log](#conversation-log) §09 shows exactly what went out, extra fields
   and all, because the real request and the log's copy are built by the same code.
 - The one thing checked is that the value **is one balanced JSON object**. A paste that lost its
   last brace is reported in the startup log and ignored, rather than failing every send on a
@@ -1403,7 +1514,7 @@ Setting it here beats waiting for JRock to grow a checkbox for each one.
 | What you put in it | What happens |
 |---|---|
 | `{"temperature":0.2}` | every request carries it; the startup log prints it in full |
-| `{"modalities":["text","image"]}` | what [a picture in the reply](#a-picture-or-a-recording-in-the-reply) §13 needs from some models |
+| `{"modalities":["text","image"]}` | what [a picture in the reply](#a-picture-or-a-recording-in-the-reply) §14 needs from some models |
 | a field the endpoint rejects | the endpoint's own error, in the log, with the raw request beside it |
 | `{"model":"something-else"}` | goes out as written — JRock has no opinion, including about fields it also sets |
 | a paste missing its last brace | reported in the startup log and ignored; sends carry on without it |
@@ -1504,9 +1615,9 @@ action rather than per conversation — so those are the four places this sweeps
 
 | | what is in it |
 |---|---|
-| `__JRock/includes/` | every page of every PDF as a PNG, a CSV per spreadsheet sheet, the Markdown of every DOCX and the pictures out of it, the folder an [xpdf reading](#pdf-as-html-or-text-xpdf) §14 of a PDF becomes, a copy of every file ever attached |
-| `__JRock/urls/` | one file per address [Fetch URL](#fetching-a-url) §13 has ever been given |
-| `__JRock/wav/` | one file per [narration](#narrate-and-record-the-speaker-and-the-microphone-windows-and-the-browser) §30 and per [recording](#recording-from-the-microphone-ctrlspace) §30 |
+| `__JRock/includes/` | every page of every PDF as a PNG, a CSV per spreadsheet sheet, the Markdown of every DOCX and the pictures out of it, the folder an [xpdf reading](#pdf-as-html-or-text-xpdf) §15 of a PDF becomes, a copy of every file ever attached |
+| `__JRock/urls/` | one file per address [Fetch URL](#fetching-a-url) §14 has ever been given |
+| `__JRock/wav/` | one file per [narration](#narrate-and-record-the-speaker-and-the-microphone-windows-and-the-browser) §31 and per [recording](#recording-from-the-microphone-ctrlspace) §31 |
 | `__JRock.bak/` | the `jrock-backup-*.zip` files, each one the whole folder zipped again (and any an older version left in the working directory) |
 
 A year of filing letters is a gigabyte of page images nobody will open, and a year of talking to
@@ -1561,17 +1672,17 @@ JPEGs):
    - **PDF files** — as page images (one PNG per page), as an **HTML folder** (xpdf's
      `pdftohtml -nofonts` into a folder under `__JRock/includes/`, then included as **Include
      directory...** would) or as **text** (`pdftotext -enc UTF-8` into a `.txt` there) — whichever
-     **Include PDF as** in [Configure](#configure-dialog-top-left-button) §28 says, and the filter
-     names it ([details](#pdf-as-html-or-text-xpdf) §14). The browser has no xpdf and always reads
+     **Include PDF as** in [Configure](#configure-dialog-top-left-button) §29 says, and the filter
+     names it ([details](#pdf-as-html-or-text-xpdf) §15). The browser has no xpdf and always reads
      page images.
    - **RTF files** — converted to Markdown, or sent as is, markup and all, for a model that
      reads (and writes) the format itself: **Include RTF as** in Configure
    - **DOCX files, as Markdown text** — tables and **pictures** included: each picture is
      written beside the Markdown and referred to from it where the document draws it, so a
      document exported as DOCX and included back is the same document
-     ([details](#rtf-and-docx-conversion-no-external-tool) §14)
+     ([details](#rtf-and-docx-conversion-no-external-tool) §15)
    - **XLSX files, as CSV text, one file per sheet** —
-     ([details](#xlsx-conversion-no-external-tool) §14)
+     ([details](#xlsx-conversion-no-external-tool) §15)
    - **MP4 videos, as frame images** — [ffmpeg](https://ffmpeg.org/download.html) on your PATH
      cuts **MP4 frames** (Configure: 1, 2, 3, 4, 5 or 10; **5** by default) still frames out of
      the video at equal intervals, each from the middle of its stretch — so 5 frames are at 10%,
@@ -1581,7 +1692,7 @@ JPEGs):
      followed by the **10 seconds of sound centred on it** — moved in to fit at the start and end
      of the video — cut to a mono mp3 (`<name>.mp4.ffmpeg.001.mp3` and on) and included as
      `@audio`, exactly as a picked mp3 or a [recording](#recording-from-the-microphone-ctrlspace)
-     §30 is. The prompt then reads picture, sound, picture, sound. A video with no sound track
+     §31 is. The prompt then reads picture, sound, picture, sound. A video with no sound track
      gets its frames alone.
    - **HEIC photos, as JPEG by ImageMagick** (heic, heif) — the format an iPhone takes its photos
      in, which neither Java nor a model reads.
@@ -1652,7 +1763,7 @@ processed copy is what is sent — and for **Include directory...** its path fro
 directory, or its absolute path when the folder is outside it, since a folder's files can share
 names. The model reads the line as the file's place in the text, and writes a picture's
 reference back into its answer where the picture belongs — which
-[**Export selected Markdown with images as DOCX...**](#markdown-export-rtf-and-docx) §29 then
+[**Export selected Markdown with images as DOCX...**](#markdown-export-rtf-and-docx) §30 then
 places, by that name.
 
 Image dimensions are read **straight out of the file header** — the PNG, GIF, WEBP and JPEG
@@ -1734,11 +1845,11 @@ box for a frame sync and inventing a line about a file it cannot read.
 
 Everything else is the machinery the other kinds already use: the same hash, the same
 deduplication, the same re-check of every file on send, the same reload from the log at startup. One
-place differs: the [masked request dump](#conversation-log) §08 prints `<audio masked <hash>>` where
+place differs: the [masked request dump](#conversation-log) §09 prints `<audio masked <hash>>` where
 the base64 would be, for the same reason images are masked — a minute of audio is about a
 megabyte of it.
 
-One thing to know before sending, though: the [**Clock**](#clock) §09 is a `system` message, and a
+One thing to know before sending, though: the [**Clock**](#clock) §10 is a `system` message, and a
 model that listens may refuse one beside a recording. A send with both warns and then goes as it
 is; unticking **Clock** is the fix, and it is yours to make — once per folder, since the folder
 remembers it.
@@ -1768,7 +1879,7 @@ and the **answer itself carries the same two lines an include puts in the prompt
 ```
 
 That is the point of doing it this way: **select the reply and export it** (Markdown, or
-[DOCX](#images-in-the-docx) §29) and the picture is *in* the document, because the reference is
+[DOCX](#images-in-the-docx) §30) and the picture is *in* the document, because the reference is
 exactly what the export resolves. It is one include in every other respect as well — the same
 hash, the same line in the log, the same reload of that line at the next start, so the answer
 is still exportable after a restart.
@@ -1779,7 +1890,7 @@ is still exportable after a restart.
   states its format in the *request*, not in the answer) is read from its own first bytes
   instead. Something neither says anything about is still saved, under `.bin`, and gets no
   token — a file nothing can be sent as is not pretended to be one.
-- It respects [**Markdown reference above each include**](#configure-dialog-top-left-button) §28,
+- It respects [**Markdown reference above each include**](#configure-dialog-top-left-button) §29,
   the same setting an include from the dialog follows. Off (the default), the answer carries
   the bare `@img <hash>` and no reference line.
 - The bytes are written **exactly as they arrived**, unlike an include's processed copy, which
@@ -1887,7 +1998,7 @@ they still stand for their files: the files are kept where JRock can find them a
 that says where they are is read back at every start.
 
 **Include from processed copies in __JRock/includes/** — a checkbox in
-[Configure](#configure-dialog-top-left-button) §28, **on** by default. A chosen file is **copied
+[Configure](#configure-dialog-top-left-button) §29, **on** by default. A chosen file is **copied
 into `__JRock/includes/` first and included from the copy**, so the log's line points inside the
 folder you own:
 
@@ -1908,15 +2019,15 @@ system's own copy refuses — from a network share onto Google Drive's `G:`, Win
 stop at the file's attributes with *The parameter is incorrect* — the bytes are copied by hand
 instead. A copy that
 fails even then is reported and the original included anyway — the setting is there to keep a file within
-reach, not to refuse the include. It matters most in the [browser](#jrock-web-in-the-browser) §05,
+reach, not to refuse the include. It matters most in the [browser](#jrock-web-in-the-browser) §06,
 where an uploaded file lands in CheerpJ's `/uploads` and is gone after a reload, taking the only
 path the log recorded with it. Turned off, every file is included where it lies — and a type
 whose conversion has to write under `__JRock/includes/` is refused instead (see
 [Multimodal includes](#multimodal-includes-ctrli)).
 
 **And a copy is JRock's own file, so an oversized image is downscaled into it** — which is why it is a *processed* copy, not always a byte-for-byte one. The page a
-picture is read on is A4 less 2 cm margins — the [DOCX export's](#images-in-the-docx) §29 text
-frame — which at the [**Images DPI**](#configure-dialog-top-left-button) §28 in Configure has room
+picture is read on is A4 less 2 cm margins — the [DOCX export's](#images-in-the-docx) §30 text
+frame — which at the [**Images DPI**](#configure-dialog-top-left-button) §29 in Configure has room
 for a definite number of dots each way: 1004 × 1518 at the default 150. A phone photograph or a
 600 dpi scan carries several times that, and the extra pixels are paid for twice, once in tokens
 and once in the time spent sending them, without anybody ever seeing them. So the copy is scaled
@@ -1935,7 +2046,7 @@ reason for keeping the pixels that are kept. **PNG and JPEG only**: a GIF may be
 (ImageIO would hand back its first frame) and the JDK cannot read WEBP at all, so both are copied
 at full size with a line saying why. A picture already within the page is copied byte for byte,
 and a plain include is never rewritten — that file is not JRock's. The page here is A4 **portrait**
-even though the [export](#markdown-export-rtf-and-docx) §29 can also write landscape: a copy is made
+even though the [export](#markdown-export-rtf-and-docx) §30 can also write landscape: a copy is made
 long before anybody picks an orientation in a save dialog, and portrait is the frame that is enough
 for either — cut to it, a picture is placed at 300 dpi on a landscape page rather than stretched to
 fill it.
@@ -1945,7 +2056,7 @@ fill it.
 and its `Graphics2D` resamples nothing, so a copy scaled there would come out at full size. A
 browser, on the other hand, decodes, resamples and encodes PNG and
 JPEG in native code as a matter of course, so JRock hands the picture to the page over the
-[bridge](#http-transport) §07 and gets it back smaller: `canvas`, the same repeated halving, the
+[bridge](#http-transport) §08 and gets it back smaller: `canvas`, the same repeated halving, the
 same 0.92 for JPEG. A host page without that function means a full-size copy
 and a line saying so, the same as any other scaling that could not be done.
 
@@ -1974,10 +2085,10 @@ Includes reloaded from the log: 1 of 3 referred to, 1 with a missing file, 1 not
 ```
 
 **A start reads the last few requests, not the whole log** — half the folder's
-[**Append limit**](#configure-dialog-top-left-button) §28 (it counts messages) when it has one, since that is already
+[**Append limit**](#configure-dialog-top-left-button) §29 (it counts messages) when it has one, since that is already
 your own answer to how much of this conversation still matters, and **ten** when it does not.
 The reason is an agent's folder rather than a person's: a
-[push-to-talk](#the-first-agent-push-to-talk-jrockpushtotalkjava) §19 JRock records every turn and
+[push-to-talk](#the-first-agent-push-to-talk-jrockpushtotalkjava) §20 JRock records every turn and
 attaches it, so a month of talking is **hundreds of audio includes in one log** — and reading
 all of them back at every start is work done for files no question will ever mention again. The
 line says how far back it looked.
@@ -1998,7 +2109,7 @@ anyway — so starting is cheap on a folder of large attachments, and a file tha
 since is caught at the only moment that matters.
 
 **A file that is still missing stops the send**, with **Stop a send on a missing include** on in
-[Configure](#configure-dialog-top-left-button) §28 — the default. A token whose file is gone, cannot be
+[Configure](#configure-dialog-top-left-button) §29 — the default. A token whose file is gone, cannot be
 read, or has no include line in the log is named in the log, one line per file, right after your
 message, and nothing goes to Bedrock:
 
@@ -2037,7 +2148,7 @@ is rendered at, the two include modes, and what JRock keeps beside the original.
 
 Selecting the PDF filter runs **Ghostscript** to convert the PDF, one page image per page, then
 includes each produced page. Ghostscript must be on your PATH: `gswin64` on Windows, `gs` on
-macOS and Linux. In the [browser](#working-with-pdfs) §06 the same filter renders with PDF.js
+macOS and Linux. In the [browser](#working-with-pdfs) §07 the same filter renders with PDF.js
 instead, into `__JRock/includes/`.
 
 **Page images, not Ghostscript text.** There is no text filter on Ghostscript's `txtwrite`
@@ -2074,7 +2185,7 @@ https://www.xpdfreader.com/ — `pdftohtml` and `pdftotext` must be on your PATH
 the PDF's text, in reading order, rather than pictures of it.
 
 - **PDF as HTML folder, with xpdf** runs `pdftohtml -nofonts <pdf> <folder>`, then includes the
-  folder as [**Include directory...**](#multimodal-includes-ctrli) §13 does: each `pageN.html` (and
+  folder as [**Include directory...**](#multimodal-includes-ctrli) §14 does: each `pageN.html` (and
   `index.html`) as `@txt`, each page's background `pageN.png` as `@img`.
 - **PDF as text, with xpdf** runs `pdftotext -enc UTF-8 <pdf> <name>.txt` and includes that file
   as `@txt`, as it is.
@@ -2244,9 +2355,9 @@ XML parser, so this works with nothing installed and in the browser too.
 On send, every referenced include is verified (known hash **and** the file still hashes the
 same, i.e. unchanged). A file that has changed stops the send, with the reason logged, and so
 does one that is missing or unknown — or, with **Stop a send on a missing include** off, that one
-is a warning and its token is sent as text ([details](#includes-that-outlive-the-session) §13). Valid includes are expanded into a **multi-part message**: text segments become text parts, `@img`
+is a warning and its token is sent as text ([details](#includes-that-outlive-the-session) §14). Valid includes are expanded into a **multi-part message**: text segments become text parts, `@img`
 becomes a base64 image part, `@txt` becomes a text part with the file's contents, `@audio`
-becomes a base64 [`input_audio` part](#what-an-audio-include-is-sent-as) §13. In Extend mode,
+becomes a base64 [`input_audio` part](#what-an-audio-include-is-sent-as) §14. In Extend mode,
 includes in prior turns are expanded too.
 
 ## Merging PDFs: plainly, and two-sided scans
@@ -2299,7 +2410,7 @@ include already needs — no pdftk, no Python, nothing else to install:
    same batch, in any order. **Their names decide which is the front pass: the earlier name is
    the fronts**, so `scan0166.pdf` is the front of `scan0166.pdf` + `scan0167.pdf`, whichever was
    clicked first. On a touch device, both names in the File Name box in quotes selects two files
-   without a Shift key ([context menus](#context-menus-right-click--long-tap) §31).
+   without a Shift key ([context menus](#context-menus-right-click--long-tap) §32).
 
    The chooser's own order is not used, because it is not an order: `getSelectedFiles()` comes
    back in the order the selection happened or the File Name box was parsed, which varies by
@@ -2359,7 +2470,7 @@ gswin64 -dNOPAUSE -dBATCH -dSAFER -sDEVICE=pdfwrite -o C:\scans\scan0166.Merged.
 - **Nothing is deleted.** The merge ends in a line saying the two scans are untouched and to look
   through the merged file before deleting them, so a pass that went into the feeder the wrong way
   costs a second try, not a rescan.
-- Not in the [browser](#jrock-web-in-the-browser) §05: the browser's PDF engine, PDF.js, reads PDFs
+- Not in the [browser](#jrock-web-in-the-browser) §06: the browser's PDF engine, PDF.js, reads PDFs
   and does not write them, so there the item says so and points to the desktop build.
 
 ## Automation: prompts, flows and agents (`samples/`)
@@ -2410,7 +2521,7 @@ in its folder's `__JRock/jrock-config.txt`.
 
 JRock does the same thing with **plain text files in a folder you own**. A prompt is a `.txt`
 file; the library is a directory ([the prompts directory](#the-prompts-directory) §04); a variable
-is an [`@txt` / `@img` include token](#multimodal-includes-ctrli) §13; and chaining is you —
+is an [`@txt` / `@img` include token](#multimodal-includes-ctrli) §14; and chaining is you —
 **Ctrl+Shift+S** the part of the reply you want, **Ctrl+I** it into the next prompt.
 
 | Bedrock | JRock |
@@ -2426,7 +2537,7 @@ Nothing to deploy, nothing to keep in sync with a region, and the whole workflow
 greppable. By hand it is two keystrokes between the steps — which is also where you get to read
 the intermediate result before it becomes the next prompt's input. When you'd rather not be
 there for it, a chain can also run itself: see
-[Automating the chain](#the-first-flow-doc-inventory-jrockdocinventoryjava) §17.
+[Automating the chain](#the-first-flow-doc-inventory-jrockdocinventoryjava) §18.
 
 ### The samples
 
@@ -2444,25 +2555,25 @@ samples/simple-prompts/
 
 A prompt file sits with whatever reads it, because that is where it is looked for — an agent
 resolves its prompt beside its own `.java` and nowhere else, which is why the
-[installer](#the-installer-installerinstalljrockjava) §34 copies the two into one folder and never
+[installer](#the-installer-installerinstalljrockjava) §35 copies the two into one folder and never
 splits them. The prompts, wherever they sit, double as a template for a prompts directory of
 your own:
 
 - **`jrock-prompt-doc-to-ascii.txt`** — turn a document into plain text that keeps its layout:
   ASCII rules for tables, right-aligned text kept right-aligned to a fixed column, centred text
   centred, one separator line per page. Written for a scanned or printed PDF, included as page
-  images — and read by [the automation](#the-first-flow-doc-inventory-jrockdocinventoryjava) §17 on the
+  images — and read by [the automation](#the-first-flow-doc-inventory-jrockdocinventoryjava) §18 on the
   DOCX it made, included as Markdown.
 - **`jrock-prompt-doc-to-markdown.txt`** — the same document as **Markdown with image
   references**: headings, pipe tables, lists, bold and italic, and each attached picture's
   `![...](<file name>)` copied to where that picture sits on the page, so
-  [**Export selected Markdown with images as DOCX...**](#markdown-export-rtf-and-docx) §29 turns the
+  [**Export selected Markdown with images as DOCX...**](#markdown-export-rtf-and-docx) §30 turns the
   answer into a Word document with the logos, photos and stamps in place.
 - **`jrock-prompt-doc-crm.txt`** — read a document, its pages and its text, and answer with what
   it says about the **counterparty** for a CRM — account, opportunity, contact, addresses — and
   what is seen on its pages: signatures and stamps on either side, redactions, pages and sheets,
   languages, anomalies. One `VAR_CAPS value` line per field, empty where the document does not
-  say ([the fields](#the-first-flow-doc-inventory-jrockdocinventoryjava) §17).
+  say ([the fields](#the-first-flow-doc-inventory-jrockdocinventoryjava) §18).
 - **`jrock-prompt-doc-inventory.txt`** — read a document and answer with **nothing but a file
   name**, following one convention:
   `<date>-<counterparty>-<what it is>-<document number>`, e.g.
@@ -2524,9 +2635,9 @@ The result is a PDF you can identify from the file listing alone, and a text twi
 
 Point JRock's prompts directory at whichever folder holds the prompt you want —
 `--prompts-dir` on the command line, or the **Prompts** row in
-[Configure](#configure-dialog-top-left-button) §28 — and it is two keystrokes away from any working
+[Configure](#configure-dialog-top-left-button) §29 — and it is two keystrokes away from any working
 directory. Installed, that folder is the install folder, which the
-["JRock here!" entry](#windows-explorer-right-click-integration) §32 carries for you, so the library
+["JRock here!" entry](#windows-explorer-right-click-integration) §33 carries for you, so the library
 follows you into whichever folder you right-click.
 
 | | Where it lives | What it is |
@@ -2623,7 +2734,7 @@ It reads four prompts out of its own directory and runs them as a chain, each pa
 the one before it wrote beside the document, under the document's own name:
 
 1. **Markdown, then a DOCX.** A PDF is converted to HTML by xpdf's `pdftohtml`, into
-   [`__JRock/includes/`](#pdf-as-html-or-text-xpdf) §14 — JRock's own folder, so nothing is written
+   [`__JRock/includes/`](#pdf-as-html-or-text-xpdf) §15 — JRock's own folder, so nothing is written
    beside the document, nothing is asked, and there is nothing to tidy up afterwards — and each
    page image goes in with its `![...](<file name>)` reference. An image is a one-page document and
    goes in as itself, with its reference; it also gets a **PDF copy to print from**,
@@ -2631,7 +2742,7 @@ the one before it wrote beside the document, under the document's own name:
    margins when it is bigger than that, never enlarged. `jrock-prompt-doc-to-markdown.txt` answers
    with Markdown, which is selected in the log and exported as **`document.docx`**, pictures and
    all.
-2. **Plain text.** That DOCX goes in [as Markdown](#rtf-and-docx-conversion-no-external-tool) §14
+2. **Plain text.** That DOCX goes in [as Markdown](#rtf-and-docx-conversion-no-external-tool) §15
    with `jrock-prompt-doc-to-ascii.txt`, and the answer is saved as **`document.txt`**.
 3. **The CRM fields.** The text — and the PDF or the image too, as the folder includes one,
    because a signature, a stamp or a blacked-out line is seen on the page, not read in the
@@ -2765,7 +2876,7 @@ the answer.
 
 **Nothing of pass one is left to tidy up.** The HTML pages xpdf made of the PDF are working
 material for the model — the DOCX and the TXT are the copies people read — and JRock writes them
-into its own [`__JRock/includes/`](#pdf-as-html-or-text-xpdf) §14 folder, cleaned up by age with
+into its own [`__JRock/includes/`](#pdf-as-html-or-text-xpdf) §15 folder, cleaned up by age with
 everything else there. So the document's folder holds the document and the files named after it,
 and there is no folder of page images to be asked about, renamed or deleted: one question fewer
 in the flow, and nothing left beside a filed letter that a sync client can hold open while
@@ -2813,7 +2924,7 @@ what the file system and the person searching the folder next year will agree on
 
 JRock's flags are passed straight through, and the document is not — a bare argument is a prompt
 file to JRock, so the two are told apart on the way in. That is what the installer's
-[right-click entry](#windows-agents-and-flows-one-entry-each) §32 is made of: one command with
+[right-click entry](#windows-agents-and-flows-one-entry-each) §33 is made of: one command with
 `--working-dir` and no document (so the chooser asks, in that folder), one with the clicked file
 appended.
 
@@ -2824,7 +2935,7 @@ of it twice. Every question answers itself the way the person at the keyboard al
 answers it — yes, rename them, under the name the model gave, nobody being there to type
 another — and the result is **printed in a line a program can read**
 (`AUTO-RESULT name=… scanned=… files=…`) instead of shown in a dialog a program cannot dismiss.
-It is how the [paper docs agent](#a-seventh-agent-paper-docs-in-and-out-jrockpaperdocsjava) §25 files a scan the
+It is how the [paper docs agent](#a-seventh-agent-paper-docs-in-and-out-jrockpaperdocsjava) §26 files a scan the
 moment it arrives, with the operator three rooms away.
 
 **And `--auto` ends the process when it is done**, window and all. That is not tidiness: a JVM
@@ -2837,7 +2948,7 @@ indistinguishable from one still working, which is exactly how a filed letter on
 the operator as *"the paper docs agent did not answer"*.
 
 **`-cp jrock.jar` has to name a jar that is there.** Nothing downloads it: the
-[installer](#the-installer-installerinstalljrockjava) §34 puts one in the folder it installs into
+[installer](#the-installer-installerinstalljrockjava) §35 puts one in the folder it installs into
 (one level up from `Flows\`, two up from an agent's own folder), or take it from a
 [reproducible build](#finally-reproducible-builds) §37 artifact, or build it with
 `java .github/build/BuildJar.java`. Running from a clone, point `-cp` at wherever you built it.
@@ -2918,7 +3029,7 @@ that work — before the window opens, not after a minute of Ghostscript.
 The `.txt` next to the original is an archive copy, not the only place the answer is. The
 translation is in the transcript, which is the point of driving the real window: select it there
 and **Export selected Markdown with images as DOCX...** turns it into a document, in
-[either A4 orientation](#markdown-export-rtf-and-docx) §29 — a translated letter usually wants to
+[either A4 orientation](#markdown-export-rtf-and-docx) §30 — a translated letter usually wants to
 end up as a letter.
 
 **The other official UN languages** each have a flow of their own, built the same way:
@@ -2966,7 +3077,7 @@ the voice, so the microphone doesn't record the last answer as the next question
 
 - **Hands-free**, a spoken conversation with both hands free. The **Hands-free** lever under
   the button, or **Ctrl+Shift** (in either order), hands the listening to JRock's own
-  [Mic always on](#mic-always-on) §30, which has to be ticked for it. JRock mutes that while an
+  [Mic always on](#mic-always-on) §31, which has to be ticked for it. JRock mutes that while an
   automation runs, and the lever lifts the mute: just talk. Once you stop, what you said is in
   the prompt, the agent sends it, shows and reads out the answer, and listens again — turn after
   turn. Turning the lever off, clicking the button or pressing **Ctrl on its own** ends it: the
@@ -2999,12 +3110,12 @@ the voice, so the microphone doesn't record the last answer as the next question
   `automationMicReady()` for this: a quiet room and an unplugged microphone are
   indistinguishable to the listening call itself, and they mean opposite things.)
 - **Append is JRock's.** The prompt is cleared before every recording; whether the model also
-  hears the conversation so far is the [**Append**](#conversation-log) §08 checkbox, and how much
-  of it the [**Append limit**](#configure-dialog-top-left-button) §28 in Configure. With Append
+  hears the conversation so far is the [**Append**](#conversation-log) §09 checkbox, and how much
+  of it the [**Append limit**](#configure-dialog-top-left-button) §29 in Configure. With Append
   on, a question the model asked can be answered in the next recording. The whole conversation
   is in JRock's transcript either way.
 - **The recording comes first in the prompt.** That is what Voxtral wants (see
-  [what an audio include is sent as](#what-an-audio-include-is-sent-as) §13): it takes a recording as the question and answers it.
+  [what an audio include is sent as](#what-an-audio-include-is-sent-as) §14): it takes a recording as the question and answers it.
   After it come **the three parts of the appendix** — `jrock-prompt-ptt-answering.txt`
   (how to answer), `-asking.txt` (what it may ask for) and `-doing.txt` (the sentences that make
   something happen), beside the agent — and then the time, on the last line: `Friday, 25
@@ -3019,7 +3130,7 @@ the voice, so the microphone doesn't record the last answer as the next question
   characters of instructions into the window and into the log **on every turn**: the question
   and the answer — the only two things anybody opens a transcript for — sat buried between two
   walls of the same text, and debugging a wrong answer meant scrolling past the appendix to find
-  it. An [include](#multimodal-includes-ctrli) §13 is one line: JRock copies the file, hashes it, and
+  it. An [include](#multimodal-includes-ctrli) §14 is one line: JRock copies the file, hashes it, and
   the prompt carries `@txt <12 hex digits>` where the text would have been. The model gets every
   word; the window gets a line; and **the hash is the same every turn**, because the file is —
   which is also why the time is the last line of the prompt rather than a placeholder inside a
@@ -3052,7 +3163,7 @@ the voice, so the microphone doesn't record the last answer as the next question
   by the agent, so it is in the transcript with everything else it ever said out loud.
 - **A filed letter is announced as soon as it is filed**, in the agent's own voice: *"Filed as
   DHL, Follow Up On Parcel Delivery, 14 June 2026, document number 5 2 8 1 8 8 3 2 1 7."* Filing
-  drives the whole [doc inventory flow](#the-first-flow-doc-inventory-jrockdocinventoryjava) §17 and takes
+  drives the whole [doc inventory flow](#the-first-flow-doc-inventory-jrockdocinventoryjava) §18 and takes
   minutes, and it ends in the one thing the operator by the scanner wants to hear: what the
   letter is called now. Waiting for the model to phrase that — which is what the next send does —
   means waiting again, and if that send or the socket goes wrong they are told nothing at all
@@ -3095,7 +3206,7 @@ the voice, so the microphone doesn't record the last answer as the next question
 - **Closing the agent's window** ends the automation and gives JRock back to you, the
   conversation included.
 - **Alarms.** An answer that says *"Now is hh:mm:ss, I'm setting an alarm for hh:mm:ss"* — the
-  appendix asks the model for this sentence, in English whatever the language — sets an alarm in the [timer agent](#a-second-agent-timer-and-alarm-jrocktimerjava) §20.
+  appendix asks the model for this sentence, in English whatever the language — sets an alarm in the [timer agent](#a-second-agent-timer-and-alarm-jrocktimerjava) §21.
   The first time is checked against the computer's clock first, and a model more than two
   minutes off sets nothing. The status line says what became of the alarm: set, refused, or
   not set because the timer agent isn't running.
@@ -3132,7 +3243,7 @@ the voice, so the microphone doesn't record the last answer as the next question
   the log, and a folder destined for somebody's cloud should hold what was asked for and nothing
   else. It is made the first time something is written into it.
 - **Putting something in a file, which is three different things.** The sentence the model says
-  decides which, and the [paper docs agent](#a-seventh-agent-paper-docs-in-and-out-jrockpaperdocsjava) §25
+  decides which, and the [paper docs agent](#a-seventh-agent-paper-docs-in-and-out-jrockpaperdocsjava) §26
   does the keeping in every case — it owns the folder, and it has the flow that names documents:
   - *"I'm saving the last answer to a file"* — **the answer before that sentence**, the thing the
     operator just heard and liked. The previous answer and never the sentence asking for it: the
@@ -3191,7 +3302,7 @@ the voice, so the microphone doesn't record the last answer as the next question
   `search <words>`, `docs <question with the product in it>`,
   `follow <what to open> on <address>`, `links on <address>`,
   `parcel <tracking number>` — the agent asks
-  the [browser agent](#a-sixth-agent-the-web-by-looking-at-it-jrockbrowserjava) §24 on
+  the [browser agent](#a-sixth-agent-the-web-by-looking-at-it-jrockbrowserjava) §25 on
   `127.0.0.1:47474` and puts the Markdown it gets back into the next prompt. The slowest of
   them: a browser, a render, six photographs and a model. **Two layers, carrying
   different things** — addresses and Markdown between the two agents, and between the operator
@@ -3200,7 +3311,7 @@ the voice, so the microphone doesn't record the last answer as the next question
   the browser's own window is open on it.
 - **Location.** When the whole answer is *"I need to know your location"*, the agent does not
   show it or read it aloud. It sends `#here` to the
-  [geo location agent](#a-third-agent-geo-location-jrockgeolocationjava) §21 and gives the model the line that
+  [geo location agent](#a-third-agent-geo-location-jrockgeolocationjava) §22 and gives the model the line that
   comes back, unchanged, as the next prompt, e.g. `Munich, Bavaria, Lat: 48.13, Lon: 11.59`.
   The reply to that is the turn's answer. Once a turn: a place does not change between two
   sends, so a model that asks twice has its turn ended rather than answered. The model knows
@@ -3222,11 +3333,11 @@ the voice, so the microphone doesn't record the last answer as the next question
 - **Weather.** When the whole answer is *"I need weather for this location: …"*, the agent
   does not show it or read it aloud either. If the location has no coordinates, the location
   agent is asked for them first. If the model already has them from `#here`, they are used as
-  given. The [weather agent](#a-fourth-agent-weather-jrockweatherjava) §22 returns a checked
+  given. The [weather agent](#a-fourth-agent-weather-jrockweatherjava) §23 returns a checked
   open-meteo.com address. The agent fetches that address into
   `jrock-prompt-ptt-weather.txt`, the way Fetch URL does, and the model's report is read
   aloud. Without the other agents, the request is shown and read aloud after all, and the
-  status line says why. See [Multi-agent collaboration](#multi-agent-collaboration) §26.
+  status line says why. See [Multi-agent collaboration](#multi-agent-collaboration) §27.
 
 ## A second agent: timer and alarm (`JRockTimer.java`)
 
@@ -3316,7 +3427,7 @@ sequenceDiagram
   what tells *set* from *ringing* at the same chord. **Remove** (or Delete or Escape on it in
   the list) takes an alarm off
   the list, and stops it if it is still beeping. The agent makes the sounds itself, with no files,
-  and plays them with Java Sound on JRock's [**Narrate on**](#narrate-and-record-the-speaker-and-the-microphone-windows-and-the-browser) §30 speaker, never
+  and plays them with Java Sound on JRock's [**Narrate on**](#narrate-and-record-the-speaker-and-the-microphone-windows-and-the-browser) §31 speaker, never
   on the Windows default. That device name is the only thing it takes from JRock's settings
   (its own `jrock-timer.txt`). If no speaker is set, or it isn't connected, the window
   says so, and the alarm still shows.
@@ -3342,7 +3453,7 @@ sequenceDiagram
   event thread: the sound thread is a daemon, and this is the last thing the process does.)
 - **Other agents set alarms** over TCP, on `127.0.0.1:47470` only. Connect, send the time as
   above and a newline, and read one line back: `1` means the alarm is set, `0` means it isn't.
-  Then close the connection. [Push-to-talk](#the-first-agent-push-to-talk-jrockpushtotalkjava) §19
+  Then close the connection. [Push-to-talk](#the-first-agent-push-to-talk-jrockpushtotalkjava) §20
   does this.
 - **JRock's agents' ports** are **47470–47479**. The timer has the first, the geo location agent
   47471, the weather agent 47472, the Thunderbird agent 47473, the browser agent 47474, the
@@ -3418,7 +3529,7 @@ The window is compact, four rows: what belongs together shares one.
   2. The first `http(s)://` address in the reply is **checked**: it must parse as a Java URL,
      use `https`, have no user name, use port 443 or none, and be `openstreetmap.org` itself or
      one of its subdomains.
-  3. JRock's [Fetch URL](#fetching-a-url) §13 fetches it into `jrock-prompt-gps-to-place-name.txt`.
+  3. JRock's [Fetch URL](#fetching-a-url) §14 fetches it into `jrock-prompt-gps-to-place-name.txt`.
   4. The model reads the place from what came back, or says `NOT FOUND`.
 
   A place goes to coordinates the same way, with `jrock-prompt-place-to-gps-url.txt` and
@@ -3432,7 +3543,7 @@ The window is compact, four rows: what belongs together shares one.
   the right parameters of a form you have seen a thousand times. **The address is then checked
   before anything is fetched**, which is what makes it safe to let a model write one: scheme,
   host, port and the absence of a user name are all verified against the one site the prompt
-  named. The same trick runs the [weather agent](#a-fourth-agent-weather-jrockweatherjava) §22.
+  named. The same trick runs the [weather agent](#a-fourth-agent-weather-jrockweatherjava) §23.
 - **Other agents ask** on `127.0.0.1:47471`. They send one line and read one line back, and the
   agent closes the connection after it. A line is a place, coordinates, or both, comma-separated
   and latitude first: `Munich, Bavaria`, `Lat: 48.13, Lon: 11.59`, or
@@ -3508,7 +3619,7 @@ java -cp jrock.jar JRockWeather.java --working-dir D:\Weather
   one line: the address, or an empty line and the reason in the window.
 - `jrock-prompt-weather-url.txt` asks the model for the open-meteo.com address with the current
   weather and the forecast, in Celsius and in the local time zone — **no URL template in the
-  source**, for the reason the [geo location agent](#a-third-agent-geo-location-jrockgeolocationjava) §21
+  source**, for the reason the [geo location agent](#a-third-agent-geo-location-jrockgeolocationjava) §22
   gives: an API's query string is not ours to keep up to date, and a model that has read the
   site can write one from the coordinates. The address is then checked the same way, against
   `open-meteo.com` and its subdomains, and kept for the run by coordinates.
@@ -3781,7 +3892,7 @@ Sun 11 Oct:
   `TBFiles/attachments/`. One folder per agent, named after the agent, exactly as push-to-talk
   keeps `PTTFiles/` — so mail can be found, synchronised, emptied or left out of a backup whole,
   and never sits among the API key, the settings and the transcript (see
-  [Persistence](#persistence-crash-recovery--full-local-history) §10).
+  [Persistence](#persistence-crash-recovery--full-local-history) §11).
 - **Nothing raw ever leaves.** Whatever is asked about one message — its text out of the index,
   and whatever came attached — goes through **this agent's own JRock** first, and the model's
   version of it is the answer. Worth the wait for three reasons: a mail body as it arrives is
@@ -3893,7 +4004,7 @@ sequenceDiagram
   `cal_calendar_schema_version`). A different one is **reported, not refused** — the tables this
   reads have been stable for years, and a bare refusal would be worse than a warning on a version
   that still works.
-- **Hands-free**, the [push-to-talk agent](#the-first-agent-push-to-talk-jrockpushtotalkjava) §19 asks it
+- **Hands-free**, the [push-to-talk agent](#the-first-agent-push-to-talk-jrockpushtotalkjava) §20 asks it
   when the model's whole answer is *"I need your calendar for today"*, *"… for this week"* or
   *"… for 2026-12-24 to 2026-12-26"*, exactly as it asks for a location or the weather: the
   briefing goes into the next prompt and the model answers out loud from it. Your event titles do
@@ -4798,18 +4909,18 @@ nothing more subtle than that. What each one does, in full:
 | Method | What it does |
 |---|---|
 | `automationAwaitReady(long millis)` | Blocks until the window is up and the model list is in. Returns why not — including the missing API key. |
-| `automationBegin(String what)` | Takes the window: prompt read-only, Send held, and a log line saying so. Append is left as the checkbox has it. Mutes [Mic always on](#mic-always-on) §30 as well: nobody types into the prompt now, so nobody speaks into it either. The includes the log refers to are already known: every start [reloads them](#includes-that-outlive-the-session) §13. Refuses if an automation is already running. |
+| `automationBegin(String what)` | Takes the window: prompt read-only, Send held, and a log line saying so. Append is left as the checkbox has it. Mutes [Mic always on](#mic-always-on) §31 as well: nobody types into the prompt now, so nobody speaks into it either. The includes the log refers to are already known: every start [reloads them](#includes-that-outlive-the-session) §14. Refuses if an automation is already running. |
 | `automationLoadPrompt(Path file)` | Ctrl+O, from a path — **absolute**, or **a bare file name** of the folder this is running in, which is where an agent's own prompts are installed. Anything else is refused rather than resolved: what a relative path would be resolved against is the process's working directory, which an agent started from a right-click entry did not choose. |
 | `automationPromptText()` | The prompt's text as it stands, or `null` when there is no automation. What a loaded prompt's bare `@img` / `@txt` placeholders mean is the automation's to decide: read the text, change it, and put it back. |
 | `automationSetPrompt(String text)` | Replaces the prompt's text, the cursor at the end. |
 | `automationInclude(Path file)` | **Ctrl+I, from a path** — and the kind is the file's own business: its extension and this folder's include settings decide, exactly as the include dialog would. What an agent wants nearly always: a PDF as images, as xpdf HTML or as xpdf text according to *Include a PDF as*, an RTF as Markdown or as its markup, a picture with or without its reference line, each from a copy under `__JRock/includes/` or where it lies — all of which are settings of the folder, and nothing an agent should repeat in its own source. |
-| `automationFetchUrl(String url)` | [Fetch URL](#fetching-a-url) §13 (Ctrl+U), for a URL given: the page goes in at the cursor, as a link and an include. A refused URL is a returned reason, not a dialog. Fails when nothing was inserted. |
+| `automationFetchUrl(String url)` | [Fetch URL](#fetching-a-url) §14 (Ctrl+U), for a URL given: the page goes in at the cursor, as a link and an include. A refused URL is a returned reason, not a dialog. Fails when nothing was inserted. |
 | `automationClearPrompt()` | Empties the prompt. A send leaves it as sent, so a new question every turn clears it first. |
 | `automationSetAppend(boolean on)` | Ticks or unticks [**Append**](#the-conversation-log-and-the-prompt-cache) as clicking it does, saved in the folder's settings. **Not put back** by `automationEnd`: a flow that reads one document per send turns it off so each stands alone, and the operator ticks it again if they want to talk the results over. |
 | `automationStartRecording()` | Start recording (Ctrl+Space): records from Configure's **Record from** microphone, and returns once it is listening. No microphone set is a refusal, not a dialog. |
 | `automationStopRecording(long millis)` | Stop recording (Ctrl+Space again), and waits until the recording is in the prompt — an `@audio` token, or the transcribed text with **Transcribe** on. Fails when nothing reached the prompt. |
 | `automationListen(boolean on)` | Lifts the mute `automationBegin` put on Mic always on (`true`), or puts it back (`false`). **Turns Mic always on on** if it is off — an agent asking to listen was told to by the operator, and a checkbox in another window is not a second opinion worth having about that; `automationEnd` puts the tick back as they left it, and nothing is written to the config. Refuses only when no microphone is set. |
-| `automationAwaitHeard(long millis)` | Waits for a recording [**Mic always on**](#mic-always-on) §30 made. Returns a **`Heard`**: `heard()` when something was said and has reached the prompt, `quiet()` when the room was silent for this timeout — go round again — and `failure()` when it cannot listen at all. Three outcomes, which is why it is a type and not a boolean. |
+| `automationAwaitHeard(long millis)` | Waits for a recording [**Mic always on**](#mic-always-on) §31 made. Returns a **`Heard`**: `heard()` when something was said and has reached the prompt, `quiet()` when the room was silent for this timeout — go round again — and `failure()` when it cannot listen at all. Three outcomes, which is why it is a type and not a boolean. |
 | `automationMicReady()` | Whether there is a microphone to listen on **right now** — `null` when there is, and otherwise why not, including the one answer a listening loop cannot work out for itself: the microphone set is **not connected**. A quiet room and an unplugged microphone look identical to `automationAwaitHeard`, and they mean opposite things. |
 | `automationNarrate()` | Reads **the log's selection** aloud: Markdown stripped, played on **Narrate on**. Returns once it has started, and plays on in the background. Refuses when nothing is selected, when no device is set, or when it isn't connected. **Takes no text** — see below. (Windows) |
 | `automationSelectLastAnswer()` | Selects **the whole of the last answer** — the body of the most recent assistant message, without the role header above it or the gray lines under it. By hand: `Ctrl+Shift+A` at the end of a log whose last message is the answer. The one to reach for: the answer is found by **where it is** rather than by its text, so nothing is passed in, nothing has to match, and a flow cannot miss it by a trailing newline or by the ``` fence the model put round it. Refuses when nothing has been answered yet. |
@@ -4832,7 +4943,7 @@ nothing more subtle than that. What each one does, in full:
 
 The "reference" a send returns is a pair of timestamps, because a timestamp already *is* the
 name of the file the message was written to (see
-[Persistence](#persistence-crash-recovery--full-local-history) §10).
+[Persistence](#persistence-crash-recovery--full-local-history) §11).
 So an automation reads the answer out of `__JRock/messages/<stamp>-assistant.txt` — the same file
 you would open yourself — after checking that the request's own file is there, which is what
 makes the pair trustworthy. No new state, no separate transcript, nothing an automation can see
@@ -4862,15 +4973,15 @@ its `/` and `-`, and the dialog scrolls one way only — down.
 
 | Tab | Holds | Kept in |
 |---|---|---|
-| **General** | working directory, prompts directory, API key, endpoint, model, the model timeout and Clock | `bedrock-key.txt`, and `jrock-config.txt` for the rest |
+| **General** | working directory, prompts directory, API key, endpoint, model and its price, the model timeout and Clock | `bedrock-key.txt`, and `jrock-config.txt` for the rest |
 | **History** | your name, the Append limit with its extra answers, the Log display limit, the local prompt cache, the autobackup of the log | `jrock-config.txt` |
 | **Files** | the three include switches (Markdown references, processed copies, whether a missing include stops a send), then in: Images DPI, how a PDF is included, how an RTF is, processed copies, Markdown references, whether a missing include stops a send — out: whether an exported DOCX or RTF opens | `jrock-config.txt` |
-| **Audio** | the speaker, the voices, the crackle, the microphone, transcribe, [Mic always on](#mic-always-on) §30 | `jrock-config.txt` — **absent in the browser**, which has neither to choose |
-| **Window** | where the window is and how big ([Ctrl+M](#the-window-its-size-place-title-and-icon) §28) | `window$` |
+| **Audio** | the speaker, the voices, the crackle, the microphone, transcribe, [Mic always on](#mic-always-on) §31 | `jrock-config.txt` — **absent in the browser**, which has neither to choose |
+| **Window** | where the window is and how big ([Ctrl+M](#the-window-its-size-place-title-and-icon) §29) | `window$` |
 | **Help** | [one window of prose](#help-the-button-on-the-first-line): the shortcuts, the folder, the notes | — |
 
 Every row has its own note behind **Help**, and every control answers a right-click with what it
-does ([context menus](#context-menus-right-click--long-tap) §31). Pressing **OK** runs the whole
+does ([context menus](#context-menus-right-click--long-tap) §32). Pressing **OK** runs the whole
 session report again, so what changed is visible in the log rather than taken on trust.
 
 **General**
@@ -4888,7 +4999,7 @@ session report again, so what changed is visible in the log rather than taken on
   working directory, which is where it's read from at startup — trimmed because a pasted key
   arrives with whatever the page copied around it, and no Bedrock key has a space or a newline
   in it. The key is never displayed. The row is there on every platform, since the key is always
-  JRock's to hold and no hosting page can hold it instead (see [HTTP transport](#http-transport) §07).
+  JRock's to hold and no hosting page can hold it instead (see [HTTP transport](#http-transport) §08).
   In the browser the row is a **plain, unmasked field with its own Paste button**. The mask is
   what a phone's CheerpJ build will not raise a keyboard for — the endpoint field beside it, same
   dialog, does come up — and a row you cannot fill in is worse than one whose text can be read
@@ -4899,13 +5010,13 @@ session report again, so what changed is visible in the log rather than taken on
   — `https://bedrock-mantle.us-east-1.api.aws/v1/chat/completions`. Another region is another
   host, which is no more typing than a region was. Kept in `__JRock/jrock-config.txt` as
   `endpoint$`, so it survives a restart. The model list is read from `/models` beside it, and a
-  [model card](#models) §07 that states its own path — the `/openai/v1` models — keeps that path on
+  [model card](#models) §08 that states its own path — the `/openai/v1` models — keeps that path on
   this host. Prices come from the card for the **region named in the host**, so a host that
   names none simply has no cost line, the same silence a card gives for a region it has no
   row for.
 - **Model** — free text with a dropdown of recently fetched models. Kept in
   `__JRock/jrock-config.txt` too — as is the **Images DPI** on the Files tab, which is what makes one
-  folder's [agent](#windows-agents-and-flows-one-entry-each) §32 a different agent from the same
+  folder's [agent](#windows-agents-and-flows-one-entry-each) §33 a different agent from the same
   automation installed into another folder.
 
   **That list is fetched at startup, and afterwards only when there is something new to ask.**
@@ -4915,11 +5026,16 @@ session report again, so what changed is visible in the log rather than taken on
   the list it already has and says it is unchanged. Re-asking regardless would make changing the
   narration voice cost an HTTP round trip to a models endpoint that was going to answer the same
   thing. A restart always asks.
+- **Price** — under the Model: the chosen model's price per 1M tokens, in and out, for this
+  endpoint's region, from [the price list](#the-price-list-jrock-model-pricestxt) §08 — with
+  a line saying where it came from, or that there is none. Change it, or type one for a model the
+  list does not know, and it is kept in `__JRock/model-prices.txt`; empty both fields to take
+  this folder's own price away again.
 - **Model timeout** — under the Model: how long a send waits for the answer before giving up, from
   10 seconds to 360, and **60** by default. A reasoning model on a long prompt can need minutes,
   and a quick one that has not answered in ten seconds is not going to. Kept per folder as
   `model-timeout$`. **Clock** sits on the same line, after *seconds*: it used to be on the
-  window's bottom bar, but it is set once per folder and left (see [**Clock**](#clock) §09).
+  window's bottom bar, but it is set once per folder and left (see [**Clock**](#clock) §10).
 **History** — the conversation: requests and answers (see the [Glossary](#glossary))
 
 - **Your name** — optional, and the only row here that is about the person rather than the
@@ -4933,19 +5049,19 @@ session report again, so what changed is visible in the log rather than taken on
 - **Autobackup log to __JRock.bak/** — near the bottom of the tab, and **off by default**: after five
   minutes without the cursor moving in the prompt, the whole `__JRock/` folder is zipped into
   `jrock-backup-yymmddhhmm.zip` in the working directory, with the Send button held for as
-  long as it takes (see [**backup and restore**](#backup-and-restore) §12). Reported at startup
+  long as it takes (see [**backup and restore**](#backup-and-restore) §13). Reported at startup
   only when it is **on**, so the zips it leaves in the working directory are no surprise.
 - **Backup password** — under it, and **recommended**: pasted, never shown, kept in
   `__JRock/backup-password.txt`, and from then on every backup — by hand or automatic — is an
   AES-256 encrypted zip that leaves the password out (see
-  [**the backup password**](#the-backup-password-recommended) §12). The line under the field says
+  [**the backup password**](#the-backup-password-recommended) §13). The line under the field says
   whether one is set.
 - **Messages and answers — the two words, and the difference.** A **message** is either side of
   the conversation: **yours** (the operator's message, a request) or **the assistant's** (its
   message, an answer). An **answer** is only ever the assistant's. So *4 messages* is two
   requests and two answers, and *10 answers* is ten of the assistant's messages and none of
   yours. The UI and these docs use the two words in exactly that sense.
-- **Append limit** — how much of the conversation [**Append**](#conversation-log) §08 sends with each
+- **Append limit** — how much of the conversation [**Append**](#conversation-log) §09 sends with each
   message — which is only ever the messages that were sent with Append ticked: **the last *N*
   messages, exactly** — a request and an answer count one each, so **4** is four messages, cut
   where the count falls, even between a request and its answer. A question that was never
@@ -4976,29 +5092,29 @@ session report again, so what changed is visible in the log rather than taken on
   `display-limit$`.
 - **Local prompt cache** — on by default: a prompt identical to one answered before is
   answered from that answer, and Bedrock is not called (see
-  [**Local prompt cache**](#local-prompt-cache) §08).
+  [**Local prompt cache**](#local-prompt-cache) §09).
 
 **Files** — first the three about includes in general, together under one **Includes** heading,
 then the file types one by one.
 
 - **Markdown reference above each include** — on by default: every include gets a line above
   its token naming the file, with what the log says of it as its text (see
-  [Multimodal includes](#multimodal-includes-ctrli) §13).
+  [Multimodal includes](#multimodal-includes-ctrli) §14).
 - **Include from processed copies in __JRock/includes/** — on by default: each picked file is included
   from a copy under `__JRock/includes/`, an image downscaled to **Images DPI** on the way; off, a
   conversion that has to write under `__JRock/includes/` is refused (see
-  [Includes that outlive the session](#includes-that-outlive-the-session) §13).
+  [Includes that outlive the session](#includes-that-outlive-the-session) §14).
 - **Stop a send on a missing include** — on by default: an included file that is gone, cannot be
   read or is not recorded in the log stops the send, each one named in the log; off, the send goes
   with a warning, and that file's token is sent as text (see
-  [Includes that outlive the session](#includes-that-outlive-the-session) §13).
+  [Includes that outlive the session](#includes-that-outlive-the-session) §14).
 - **Images DPI** — how fine a picture JRock keeps, per inch of page: 72 / 96 (screen), **150**
   (documents, the default), 203 (fax/receipt), 300 (print). The image is what the model actually
   sees, so this is a real trade-off — too low and small print is unreadable, too high and you pay
   tokens for detail no model needs. One number for two jobs, because it is the same question asked
   twice: a PDF included as page images is rasterised at it (Ghostscript's `-r`, the page's
   physical size being the PDF's own business), an image's
-  [processed copy](#includes-that-outlive-the-session) §13 is downscaled to it, and an image's size
+  [processed copy](#includes-that-outlive-the-session) §14 is downscaled to it, and an image's size
   in cm is reckoned at it in the log and in its Markdown reference — the copy measured
   against A4 less 2 cm margins. Only reported at startup when it isn't the default; every PDF
   conversion logs its full Ghostscript command line regardless, and every downscale says what it
@@ -5006,7 +5122,7 @@ then the file types one by one.
 - **Include PDF as** — *Page images (Ghostscript)* (the default; *Page images (PDF.js)* in the
   browser), *HTML folder (xpdf)* or *Text (xpdf)*: how
   the include dialog, **Include directory...** and `"auto"` automation includes read a PDF (see
-  [Multimodal includes](#multimodal-includes-ctrli) §13). The browser offers page images only.
+  [Multimodal includes](#multimodal-includes-ctrli) §14). The browser offers page images only.
 - **Page limit** — under it, a number of pages, `0` by default, which is every page. Set it to
   include only the first that many pages of a PDF, in any of the three readings: the first few
   pages of a long manual are often all a question needs, and you pay for none of the rest.
@@ -5014,7 +5130,7 @@ then the file types one by one.
 
 - **Open an exported DOCX or RTF in the default program** — on, and the one thing on this tab
   about a file going *out* rather than coming in. A document written by
-  [**Export selected Markdown**](#markdown-export-rtf-and-docx) §29 is handed to whatever opens
+  [**Export selected Markdown**](#markdown-export-rtf-and-docx) §30 is handed to whatever opens
   that kind of file: Word, LibreOffice, InDesign, whichever the desktop says. Nothing is written
   to the log when it works — the document appearing is the loudest report there is — and a
   failure says so and names the file, which is there either way. Off, and the log line naming
@@ -5072,8 +5188,8 @@ rather than repeated on every row.
   Both use **what the dialog shows rather than what is saved**, so a tone and a speaker can be
   tried together before OK.
 - **Narrate on** and **Record from** (Windows / desktop) — the one speaker
-  [Narrate](#narrate-and-record-the-speaker-and-the-microphone-windows-and-the-browser) §30 plays on and the one microphone
-  [Ctrl+Space](#recording-from-the-microphone-ctrlspace) §30 records from. Both are free text over a
+  [Narrate](#narrate-and-record-the-speaker-and-the-microphone-windows-and-the-browser) §31 plays on and the one microphone
+  [Ctrl+Space](#recording-from-the-microphone-ctrlspace) §31 records from. Both are free text over a
   dropdown, and neither ever falls back to the default. **The dropdown fills itself the first
   time you open it**, which is the moment you have asked what this machine has — not when JRock
   starts and not when this dialog opens, because asking opens every mixer the system has and
@@ -5120,7 +5236,7 @@ rather than repeated on every row.
   not narration: at 100 %, whatever the speaker settings. On by default; `record-cues$` is
   `false` when it is off.
 - **Mic always on: record when speech is heard** — under both (see
-  [**Mic always on**](#mic-always-on) §30).
+  [**Mic always on**](#mic-always-on) §31).
 - **Duplex: Full / Half** — whether the microphone hears you while JRock speaks.
   **Full**, the default: it does, and speech heard over a narration stops it — how you interrupt
   it, but on a speakerphone that cannot cancel its own echo, also how JRock **interrupts itself**,
@@ -5154,7 +5270,7 @@ rather than repeated on every row.
     audio played, not on the clock, and the log says when a narration was cut.
   - **Apply to receiving too: a recording stops after it** — the same limit on the way in:
     **every** recording stops after that many seconds — one started by Ctrl+Space, an agent, or
-    another agent through [push-to-talk's port](#the-first-agent-push-to-talk-jrockpushtotalkjava) §19,
+    another agent through [push-to-talk's port](#the-first-agent-push-to-talk-jrockpushtotalkjava) §20,
     and *Mic always on*'s too, which would otherwise end only on silence — and what it got goes
     on as if the button had been let go. Counted over the whole recording, the seconds kept from
     before the speech included, so it is also **the longest a recording's WAV can be**. A hard
@@ -5167,7 +5283,7 @@ rather than repeated on every row.
 
 In the browser the tab holds the **Narrate with** row alone: the page speaks through whatever
 it already plays sound on, so there is no device to pick, and it hands back no audio, so there
-is no file to name (see [**narrating in the browser**](#narrating-in-the-browser) §30). The
+is no file to name (see [**narrating in the browser**](#narrating-in-the-browser) §31). The
 microphone rows are desktop-only.
 
 Each row names the file its audio goes to, the way the Files tab names its folders:
@@ -5184,7 +5300,7 @@ it. The API key row is the exception, with Paste alone.
 The long press is timed **from the press and checked again on release**, not left to the timer
 alone. A `javax.swing.Timer` fires on the event queue, and a modal dialog runs that queue in a
 nested loop of its own — in the browser runtime the timer behind it may simply never come up,
-and the two dialogs that most need the menu, this one and [Fetch URL](#fetching-a-url) §13, are
+and the two dialogs that most need the menu, this one and [Fetch URL](#fetching-a-url) §14, are
 modal. Mouse events do arrive there (the field takes the tap and the keyboard appears), so the
 clock is read from them instead of trusted to fire, and the long press opens the menu in every
 dialog. On the desktop a right-click is simply a right-click.
@@ -5205,7 +5321,7 @@ JRock's mark at the top — the knife of the logo heading this README — then w
 (*JRock version … (c) 2026 NoSocial.Net*) and what it is. Then the whole **Shortcuts** list,
 **The JRock folder** — every file and subfolder JRock can keep in the working folder, each with
 the line that says what it holds (see
-[**Persistence**](#persistence-crash-recovery--full-local-history) §10) — and the **Notes** on what
+[**Persistence**](#persistence-crash-recovery--full-local-history) §11) — and the **Notes** on what
 every setting does and which file keeps it. Last, where to write about it — **jrock@nosocial.net**
 — and *Source, releases, donate*, which is this repository: both as links that open the mail
 program and the browser, each **address on its own line** under its caption, since on a phone a
@@ -5221,7 +5337,7 @@ closes.
 It is a window of its own rather than part of the Configure dialog, so someone who opened
 Configure to change the model sees the rows and not three screens of prose around them, and the
 prose is one button away when it is wanted. The window is sized against the screen, like the
-[Fetch URL](#fetching-a-url) §13 dialog, so on a phone it is a short window that scrolls rather than a tall one with its button
+[Fetch URL](#fetching-a-url) §14 dialog, so on a phone it is a short window that scrolls rather than a tall one with its button
 off the bottom.
 
 ### The look: flat, monospaced, keyboard-first
@@ -5351,7 +5467,7 @@ you type into it.
 **And it opens**, in whatever program opens that kind of file — because a letter exported as a
 document is a letter somebody is about to read as one, and a path in a log is a path to go and
 find. Turned off with *Open an exported DOCX or RTF in the default program* on the
-[Configure → Files](#configure-dialog-top-left-button) §28 tab, where the log line naming the file
+[Configure → Files](#configure-dialog-top-left-button) §29 tab, where the log line naming the file
 becomes all that happens.
 
 **The selection may be the prompt's, not only the log's.** Both export items take whichever
@@ -5441,7 +5557,7 @@ written: the file, the block and table counts, and the byte count.
 
 A `.docx` written here reads back through **DOCX as Markdown text** as the same Markdown,
 **pictures and all** — each one written out beside the Markdown and referred to from the place in
-the text it was placed at ([details](#rtf-and-docx-conversion-no-external-tool) §14) — give or
+the text it was placed at ([details](#rtf-and-docx-conversion-no-external-tool) §15) — give or
 take one honest difference: column alignment is layout, and the import doesn't read it back.
 
 **It is the style names that make that true, in both directions.** The export writes what a
@@ -5614,8 +5730,8 @@ when it finishes.
 
 ### Narrating in the browser
 
-In [JRock Web](#jrock-web-in-the-browser) §05 the same menu item reads the selection out in the
-**browser's own voice**, over the same [page bridge](#http-transport) §07 the HTTP client, the
+In [JRock Web](#jrock-web-in-the-browser) §06 the same menu item reads the selection out in the
+**browser's own voice**, over the same [page bridge](#http-transport) §08 the HTTP client, the
 clipboard and the PDF engine use: the page is handed the text, the language JRock worked out
 from it, and the **Narrate with** line, and it picks between its own voices by exactly the
 rules above. The **Audio** tab appears in Configure for it, with that line and its **Add**
@@ -5723,7 +5839,7 @@ Windows, and in the browser (see [**recording in the browser**](#recording-in-th
 
 ### Recording in the browser
 
-[JRock Web](#jrock-web-in-the-browser) §05 records too, over the same [page
+[JRock Web](#jrock-web-in-the-browser) §06 records too, over the same [page
 bridge](#http-transport) the HTTP client, the clipboard, the PDF engine and
 [narration](#narrating-in-the-browser) use: Ctrl+Space, again to stop, and the recording lands in
 `__JRock/wav/` and goes into the prompt as `@audio`, exactly as on the desktop.
@@ -5836,7 +5952,7 @@ waiting for.*
   the same two items for the prompt's (see [**Markdown
   export**](#markdown-export-rtf-and-docx)). On
   **Windows**, *Narrate selected text* reads the selection aloud, and is *Stop narrating* while
-  it does (see [**Narrate**](#narrate-and-record-the-speaker-and-the-microphone-windows-and-the-browser) §30). *Open URL in new tab* (**Ctrl+Shift+U**)
+  it does (see [**Narrate**](#narrate-and-record-the-speaker-and-the-microphone-windows-and-the-browser) §31). *Open URL in new tab* (**Ctrl+Shift+U**)
   opens the address the
   selection holds or sits inside, so selecting ` - https://example.com/ ;` or just `xample.co`
   out of it opens `https://example.com/` — in the default browser on the desktop, in a new tab of
@@ -5889,18 +6005,18 @@ waiting for.*
   there to open anything on.
 - **Prompt area** — Include text, image, audio, PDF, RTF, DOCX or XLSX file... (multi-select), *Include
   with copy...* (the same dialog, keeping a copy of each file under `__JRock/includes/` — see
-  [**includes that outlive the session**](#includes-that-outlive-the-session) §13), *Fetch
+  [**includes that outlive the session**](#includes-that-outlive-the-session) §14), *Fetch
   URL...* (which downloads an address into `__JRock/urls/` and includes it as text or as a
   picture, according to what it answered with — see [**fetching a
   URL**](#fetching-a-url)), *Start recording* / *Stop recording* (the
-  [**Ctrl+Space**](#recording-from-the-microphone-ctrlspace) §30 toggle; not in the browser),
-  *Mic always on* (see [**Mic always on**](#mic-always-on) §30),
+  [**Ctrl+Space**](#recording-from-the-microphone-ctrlspace) §31 toggle; not in the browser),
+  *Mic always on* (see [**Mic always on**](#mic-always-on) §31),
   *Reload all includes* (every include in the **whole** log, where a start reads only the last
   few requests — see [**includes that outlive the
   session**](#includes-that-outlive-the-session)),
   *Export selected Markdown as RTF...* and *Export selected Markdown with images as DOCX...* —
   the same two items the log's menu has, on the **prompt's** selection, which is the one a
-  correction is made in (see [**Markdown export**](#markdown-export-rtf-and-docx) §29),
+  correction is made in (see [**Markdown export**](#markdown-export-rtf-and-docx) §30),
   Load prompt from file..., Save prompt copy
   as..., then Cut / Copy / Paste / *Insert document number* / **Select all** / Undo / Redo, and
   last of all **Lock prompt read-only**.
@@ -5951,22 +6067,22 @@ waiting for.*
   in Explorer or another file manager (Ctrl+C on the file itself) pastes into that box as its
   full path, with Ctrl+V or the menu, in the open, save and folder dialogs alike, and
   several files copied at once paste in that quoted form. (In the prompt the same paste **includes** the
-  files instead — see [Ctrl+I](#multimodal-includes-ctrli) §13.)
+  files instead — see [Ctrl+I](#multimodal-includes-ctrli) §14.)
 - **The `__JRock/` label beside Configure** — the window's own menu, and the one that opens on a
   plain click or tap rather than a right-click, the label being there for nothing else. *What is
   in the JRock folder...* first, naming every file and subfolder JRock can keep there (see
-  [**Persistence**](#persistence-crash-recovery--full-local-history) §10), then Merge two-sided
+  [**Persistence**](#persistence-crash-recovery--full-local-history) §11), then Merge two-sided
   (duplex) PDF scans..., Merge PDFs... and Open PDFHero (pdfhero.nosocial.net)... above their own separator (see [**merging duplex
   scans**](#merging-duplex-scans-ghostscript) and [**merging
   PDFs**](#merging-pdfs-ghostscript)), then Backup log..., Load from backup... and
-  Cleanup JRock files... (see [**backup and restore**](#backup-and-restore) §12 and [**cleaning
+  Cleanup JRock files... (see [**backup and restore**](#backup-and-restore) §13 and [**cleaning
   up**](#cleaning-up-the-window-menu)); in the **browser**, also Show/hide the page
   header & footer. The Explorer entries are not here at all — they are the
-  [installer's](#the-installer-installerinstalljrockjava) §34, which is what keeps this window the
+  [installer's](#the-installer-installerinstalljrockjava) §35, which is what keeps this window the
   same window on three platforms. A label with a caret is a target that is always there,
   always the same size and visibly for this, which the empty part of a bar is not — least of all
   on a phone, where there is hardly any of it. The window's own size and position are **not**
-  here: they are Configure's [**Window** tab](#the-window-its-size-place-title-and-icon) §28,
+  here: they are Configure's [**Window** tab](#the-window-its-size-place-title-and-icon) §29,
   where a Set button applies them without closing anything.
 - **Every button and checkbox in the window, and every checkbox in Configure** — its own name and
   a few plain sentences on what it does, on a right-click or a long press. *Clock* and *Append*
@@ -5979,7 +6095,7 @@ waiting for.*
 
 ### Windows: Explorer right-click integration
 
-The right-click entries are the **[installer's](#the-installer-installerinstalljrockjava) §34**
+The right-click entries are the **[installer's](#the-installer-installerinstalljrockjava) §35**
 work, and nobody else's. JRock itself writes nothing to the registry and has no menu item
 that does — which is the point: a registry is the one thing on a Windows machine with no
 counterpart on the other two platforms JRock runs on, and keeping `reg.exe` out of
@@ -6049,7 +6165,7 @@ Both are `javaw -cp <install folder>\jrock.jar <its own .java> --working-dir <it
 --prompts-dir <its folder>`. The `--working-dir` flag is the trick: Explorer starts a
 right-click command in the folder that was **clicked**, which is the opposite of what an agent
 needs. An agent belongs to the folder it was installed into — that folder's model, its images
-DPI, its Bedrock key, all in that folder's [`__JRock/jrock-config.txt`](#settings-files) §11 — and
+DPI, its Bedrock key, all in that folder's [`__JRock/jrock-config.txt`](#settings-files) §12 — and
 may be run on a document anywhere on the disk. Its own folder is also where its prompt files
 are, because that is where it looks for them.
 
@@ -6315,7 +6431,7 @@ Nine pages, in this order:
    agent folder. Nothing is copied **from** an empty file either, so a key you typed into one
    agent's folder yourself stays.
 8. **Right-click entries** — "JRock here!", "Open as prompt with JRock", and one per installed
-   agent and flow, [as described above](#windows-explorer-right-click-integration) §32. Every JRock
+   agent and flow, [as described above](#windows-explorer-right-click-integration) §33. Every JRock
    entry already on the machine is removed first and written out to a `.reg` that restores it;
    with nothing ticked, the page **only** cleans up, which is how these entries are uninstalled.
    An entry under `HKEY_LOCAL_MACHINE` that somebody else wrote needs an administrator to
@@ -6406,7 +6522,7 @@ java JRock.java --include report.pdf        # attach that file and exit
 | Includes from earlier runs | reloaded | **reloaded** — the point of going through startup |
 | The model list at startup | fetched | skipped, and the report says so |
 | Narration, recording, file dialogs | yes | no: desktop features that live in the same file |
-| [Leftover folders](#persistence-crash-recovery--full-local-history) §10 | named, and offered up | named only — nothing is asked |
+| [Leftover folders](#persistence-crash-recovery--full-local-history) §11 | named, and offered up | named only — nothing is asked |
 | The prompt file | autosaved on every keystroke | read, then dropped; written only when something is asked |
 | Exit code | — | `0` answered, `2` bad arguments, `3` the folder needs renaming |
 
@@ -6437,79 +6553,6 @@ held until something is actually asked, and then holds the question. What is att
 at startup with the token to mention it by, since a hash nobody has been shown is a file they
 cannot refer to.
 
-## Glossary
-
-**One word, one meaning.** These are the words JRock's windows, its log, its settings files and
-this README use, each in exactly one sense. Where the everyday word is looser — *prompt*, *message*,
-*text* — this is the sense JRock means, and the first question it answers is the one everybody
-asks: what is the difference between a message and an answer?
-
-### The conversation
-
-| Term | Definition | In JRock |
-|---|---|---|
-| **Operator** | The person at the keyboard or the microphone — or the agent acting for them. | `[HUMAN OPERATOR]` heads their messages in the log; *Your name* (Configure → History) names them to the model. |
-| **Assistant** | The model, in the role of answering the operator. | `[OPERATOR'S ASSISTANT]` heads its messages. |
-| **Message** | **One turn of the conversation, from either side**: a request or an answer. Nothing else is a message. | One file each in `__JRock/messages/`: `<stamp>-operator.txt` or `<stamp>-assistant.txt`. The **Append limit** counts messages: *4 messages* is two requests and two answers. **Ctrl+Shift+A** selects the previous message, whichever side it is. |
-| **Request** | The operator's message: what is sent to the model. Also called *the operator's message*, elsewhere a *user message*. | Written to `-operator.txt` when sent. Its includes go with it. |
-| **Answer** | The assistant's message: what comes back. Also called *the assistant's message*, elsewhere a *response* or a *completion*. **An answer is always a message; a message is not always an answer.** | Written to `-assistant.txt`. **Extra answers** (Configure → History) counts answers only, without the requests they answered. |
-| **Prompt** | The text being written in the prompt box, **before** it is sent. Sent, it becomes a request. | `__JRock/jrock-prompt.txt`, saved as you type; Ctrl+O / Ctrl+S load and save one. |
-| **Exchange** | A request and the answer to it. | What the local prompt cache keeps: a request's text, and the answer that followed it. |
-| **Include** (attachment) | A file attached to a request, by a token in the prompt — `@img`, `@txt`, `@audio` and the rest. Part of the request, not a message of its own. | Ctrl+I; copied under `__JRock/includes/`. The three switches about includes head Configure → Files. |
-| **Log** | The record of the conversation **and** of what JRock did: every message, and JRock's own gray lines between them. | The window's upper pane, and `__JRock/jrock-log.txt`. **New log** puts it aside under a date and starts a fresh one. |
-| **Gray line** | A line JRock writes about itself — a file saved, a cost, an error. **Not a message**: never sent to the model, never counted by Append. | Gray in the log; hidden by *Dialog only*. |
-| **History** | The messages **Append** sends with a new request, so the model sees the conversation so far. | Configure → History: the Append limit, extra answers, the display limit, the prompt cache, the log's backup. |
-| **Clock** | The date and time sent with a request. Not a message: not shown, not counted, not sent again. | `<stamp>-clock.txt`, when Clock is ticked. |
-
-### The channels: speech, text and images
-
-A message is made of **language** — and language reaches a person by two routes: **speech**, through
-the ears from a mouth and vocal cords, and **text**, through the eyes from a hand and a writing tool.
-Images reach the eyes too, but are not language. What JRock sends and receives falls into these
-channels, whatever the file around it:
-
-| Channel | Is it language? | Body | In JRock |
-|---|---|---|---|
-| **Speech** | yes — spoken | ears; mouth, tongue, vocal cords | A recording (Ctrl+Space, *Mic always on*) or a picked `.wav` / `.mp3` is an `@audio` include; **Narrate** speaks an answer; **Transcribe** turns speech into text. |
-| **Text** | yes — written | eyes; hands and a writing tool | The prompt, every request and answer, a `.txt` / `.md` include (`@txt`), a transcription. |
-| **Image** | no — seen | eyes | `@img`: a photo, a screenshot, a page of a PDF rendered as a picture. |
-| **Document** | both, on paper | eyes | A PDF, DOCX, RTF or XLSX, **converted** into text and images before it is sent (see [Converting what you include](#converting-what-you-include-pdf-rtf-docx-xlsx) §14). |
-
-Two cases on the Files tab look like files and are really language: an **audio** include is still
-speech, and a **text** include is still text. A document is a container of both channels, which is
-why it is converted into them rather than sent as it is.
-
-### Why text is vision too
-
-Writing is **language made visible**: a picture of speech, drawn so the eye can take in what the ear
-would have heard. It is a lossy picture. The rhythm and stress of speech — its *scansion*, the
-rise and fall of a voice — survive only as a handful of marks: a full stop, a comma, a question mark.
-
-And it did not start as a picture of speech at all. The oldest writing systems began as
-**pictograms** — signs for things and numbers, drawn rather than spoken, not mapped to any movement of
-the tongue or the vocal cords — and only later became tied to the sounds of a language. Speech and
-writing were separate branches; they were joined afterwards.
-
-Today they are joined tightly enough that most readers **hear** what they read: reading silently, and
-thinking in words, comes with *inner speech* — the brain rehearsing the movements of speaking
-(*subvocalization*), which reading, writing and thinking do not strictly need. That is how a literate
-brain is wired, not what text is. **Text is a visual channel that carries language.**
-
-### LLVM, not LLM
-
-So a model that reads and writes text is already working in **two** domains — **language**, and the
-**vision** of it that text is — and one that hears or speaks audio is working in language as speech.
-For correctness, JRock calls all of them **LLVMs: large language and vision models** — including the
-ones that accept only text and return only text, and the ones that take or give speech. *LLM* is
-the everyday name and is understood here; **LLVM** is the accurate one. (Not to be confused with the
-LLVM compiler project, which shares the letters and nothing else.)
-
-**What is not an LLVM: a generative model with no language in it.** The clearest example is
-**AWS DeepComposer**, the first generative AI service from AWS — announced on **1 December 2019**,
-on the eve of re:Invent 2019, as a 32-key MIDI keyboard and a console for composing music with
-generative models, and retired on **17 September 2025**. It took notes and gave back notes:
-generative, and neither speech nor writing — music, a code of its own.
-
 ## Finally: reproducible builds
 
 *The last section of this README — which its title says so that the next thing added to this
@@ -6537,7 +6580,7 @@ For robustness the build runs on **three operating systems** and publishes three
 
 Each archive contains the **same bit-perfect `jrock.jar`** plus its checksum files
 (`jrock.jar.sha256`, `jrock.jar.md5`), its provenance (`jrock.jar.txt`), the
-[installer](#the-installer-installerinstalljrockjava) §34 (`InstallJRock.java`), the zipped
+[installer](#the-installer-installerinstalljrockjava) §35 (`InstallJRock.java`), the zipped
 source (`jrock-src.zip`, which holds `JRock.java`, `BuildJar.java` and the published build's
 provenance as `jrock.jar.original.txt` — what rebuilds the jar and what to check it against, and
 nothing else) and `samples/` loose beside it, so the prompts, the agents

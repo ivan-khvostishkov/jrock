@@ -456,7 +456,7 @@ public final class ReadmeDocx {
      * <p>WHY IT IS A FILE AND NOT A README SECTION. The README is for somebody using
      * JRock; this is for somebody setting a book, which is a different person on a
      * different day - and the one who needs it needs it open on a second screen while
-     * they work through a panel, not buried in §30. It ships with the chapters because
+     * they work through a panel, not buried in §31. It ships with the chapters because
      * that is what it is about: the styles THIS document arrives wearing.
      *
      * <p>The names and the parents are facts about the .docx and come from the exporter

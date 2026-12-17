@@ -62,6 +62,16 @@
          exactly one file, JRock.java, straight from where it lives. -->
     <sourceDirectory>${project.basedir}/..</sourceDirectory>
     <testSourceDirectory>${project.basedir}/src/test/java</testSourceDirectory>
+    <!-- The model price list, packed into jrock.jar beside the classes by BuildJar, and
+         onto the class path here the same way. -->
+    <resources>
+      <resource>
+        <directory>${project.basedir}/..</directory>
+        <includes>
+          <include>jrock-model-prices.txt</include>
+        </includes>
+      </resource>
+    </resources>
 
     <plugins>
       <plugin>
