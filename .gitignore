@@ -12,6 +12,7 @@
 
 # Package Files #
 *.jar
+jrock.jar.txt
 *.war
 *.nar
 *.ear
