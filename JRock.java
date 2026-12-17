@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.8.1";
+    private static final String VERSION = "6.9.0";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -168,6 +168,13 @@ public class JRock {
     static final String DEMO_MODEL_NAME = "JRock LLVM";
     private static final String CONFIG_DEMO = "demo-mode";
     static volatile boolean demoMode = false;
+    // ON BY DEFAULT IN A FRESH FOLDER: one whose settings have never said either way and
+    // that has no key - a first start, a fresh install, the browser page opened for the
+    // first time - so the window works the moment it opens, and the log says plainly
+    // that it is not a real model and what to set. A folder with a key, which is every
+    // folder that was in use before, stays on Bedrock. Off for the tests, whose folders
+    // are all fresh.
+    static volatile boolean demoByDefault = true;
 
     // The model every request goes to: the configured one, or JRock LLVM in demo mode.
     static String model() { return demoMode ? DEMO_MODEL : MODEL_ID; }
@@ -1491,6 +1498,10 @@ public class JRock {
         logSaveDir = "";        // likewise where its log was saved: a folder's own, or none
         String stored = readFileQuietly(configFile());
         if (stored == null) {
+            // A folder with no settings at all is as fresh as a folder gets: demo mode,
+            // unless a key was put there first (see demoByDefault).
+            String key = readFileQuietly(keyFile());
+            demoMode = demoByDefault && (key == null || key.trim().isEmpty());
             saveConfigQuietly();
             settingsSource = shown(configFile()) + " (created with the current settings)";
         } else {
@@ -1503,7 +1514,13 @@ public class JRock {
             }
             String model = settings.get(CONFIG_MODEL);
             if (model != null) MODEL_ID = model;
-            demoMode = "true".equalsIgnoreCase(trimmed(settings.get(CONFIG_DEMO)));
+            String demo = trimmed(settings.get(CONFIG_DEMO));
+            if (demo != null && !demo.isEmpty()) {
+                demoMode = "true".equalsIgnoreCase(demo);
+            } else {
+                String key = readFileQuietly(keyFile());
+                demoMode = demoByDefault && (key == null || key.trim().isEmpty());
+            }
             chatTimeoutSeconds = chatTimeoutOf(settings.get(CONFIG_MODEL_TIMEOUT));
             adoptImagesDpi(settings.get(CONFIG_IMAGES_DPI));
             // Absent is a value here, not "keep what we had": a folder whose file names
@@ -1620,7 +1637,9 @@ public class JRock {
         StringBuilder text = new StringBuilder(CONFIG_HEADER);
         appendSetting(text, CONFIG_ENDPOINT, ENDPOINT);
         appendSetting(text, CONFIG_MODEL, MODEL_ID);
-        if (demoMode) appendSetting(text, CONFIG_DEMO, "true");   // off: left out
+        // Written either way: absent means "never decided", which a fresh folder starts
+        // in demo mode for (see demoByDefault).
+        appendSetting(text, CONFIG_DEMO, String.valueOf(demoMode));
         appendSetting(text, CONFIG_MODEL_TIMEOUT, String.valueOf(chatTimeoutSeconds));
         appendSetting(text, CONFIG_IMAGES_DPI, String.valueOf(imagesDpi));
         appendSetting(text, CONFIG_NARRATE_DEVICE, narrateDevice);   // blank: left out
@@ -3928,8 +3947,11 @@ public class JRock {
         if (demoMode) {
             log.gray("Demo mode: " + DEMO_MODEL_NAME + " (" + DEMO_MODEL + "), built into "
                     + "JRock - no key, no account, and nothing leaves this "
-                    + (isCheerpJ() ? "browser tab" : "machine") + ". It answers with two "
-                    + "recorded answers, in turn. Configure > General > Demo mode to leave it.");
+                    + (isCheerpJ() ? "browser tab" : "machine") + ".");
+            log.gray("NOT A REAL MODEL: " + DEMO_MODEL_NAME + " answers every request with "
+                    + "one of two recorded answers, in turn, whatever is asked - it is there to "
+                    + "show how JRock works. For a real model: Configure > General, paste a "
+                    + "Bedrock API key, untick Demo mode, and pick the model.");
         }
         log.gray("Configured model: " + model());
         resolveAndLogCard(model(), log);

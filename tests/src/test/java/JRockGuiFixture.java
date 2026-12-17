@@ -117,6 +117,10 @@ abstract class JRockGuiFixture {
         // "Ready." already in the pane - and a test would then pass without the app
         // ever having written one. A fresh directory each time means the lines under
         // test can only have come from this run.
+        // A fresh folder starts in demo mode (see JRock.demoByDefault); the tests talk to
+        // stub endpoints of their own, and the demo has a test of its own.
+        field("demoByDefault").set(null, false);
+        field("demoMode").set(null, false);
         throwawayHome = Files.createTempDirectory("jrock-test-home");
         field("workingDir").set(null, throwawayHome);
 

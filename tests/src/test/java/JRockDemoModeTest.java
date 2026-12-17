@@ -48,4 +48,27 @@ class JRockDemoModeTest extends JRockGuiFixture {
     void isFree() {
         assertThat(JRock.priceFor("jrock-llvm", "us-east-1", 1000)).containsExactly(0.0, 0.0);
     }
+
+    @Test
+    @DisplayName("a fresh folder with no key starts in demo mode; one with a key does not")
+    void freshFoldersStartInDemoMode() throws Exception {
+        awaitReadyCount(1);
+        java.nio.file.Path jrock = workingDirectory().resolve("__JRock");
+        java.lang.reflect.Method adopt = JRock.class.getDeclaredMethod("adoptSettingsOfWorkingDir");
+        adopt.setAccessible(true);
+        field("demoByDefault").set(null, true);
+        try {
+            java.nio.file.Files.deleteIfExists(jrock.resolve("jrock-config.txt"));
+            java.nio.file.Files.write(jrock.resolve("bedrock-key.txt"), new byte[0]);
+            adopt.invoke(null);
+            assertThat((Boolean) field("demoMode").get(null)).describedAs("fresh, no key").isTrue();
+
+            java.nio.file.Files.deleteIfExists(jrock.resolve("jrock-config.txt"));
+            java.nio.file.Files.write(jrock.resolve("bedrock-key.txt"), "ABSK-x\n".getBytes());
+            adopt.invoke(null);
+            assertThat((Boolean) field("demoMode").get(null)).describedAs("fresh, with a key").isFalse();
+        } finally {
+            field("demoByDefault").set(null, false);
+        }
+    }
 }
