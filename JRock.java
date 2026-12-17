@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.9.4";
+    private static final String VERSION = "6.9.5";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -12726,7 +12726,15 @@ public class JRock {
             restoreRefused(frame, "Could not use " + target + ":\n" + ex.getMessage());
             return;
         }
+        restoreInto(frame, input, log, sendGate, zip, target);
+    }
 
+    // The restore itself, once the archive and the folder are known: the checks that
+    // refuse one, the question before overwriting, and the unpacking - in the
+    // background, reporting as it goes, switching JRock into the folder when it is done.
+    static void restoreInto(JFrame frame, JTextArea input, LogView log,
+                            java.util.function.Consumer<Boolean> sendGate,
+                            Path zip, Path target) {
         // The one target that cannot work: the archive sitting inside the folder about to
         // be deleted, which would take the backup with it.
         final Path root = target.resolve(BACKUP_ROOT);
@@ -12774,8 +12782,16 @@ public class JRock {
         writesHeldUnder = heldRoot;
         log.gray("Restoring " + shown(zip) + " into " + shown(target) + " ...");
         sendGate.accept(false);
-        new SwingWorker<String, Void>() {
+        new SwingWorker<String, String>() {
             private long files;
+            private volatile boolean swapping;   // the old folder is being replaced
+
+            // How far it has got, in the log: a restore on a phone's storage takes long
+            // enough to look like it has stopped.
+            @Override
+            protected void process(java.util.List<String> lines) {
+                for (String line : lines) log.gray(line);
+            }
 
             // Returns null when it went well, or the line to log when it did not.
             @Override
@@ -12789,14 +12805,33 @@ public class JRock {
                 // full disk - leaves the folder as it was.
                 Path staging = target.resolve(BACKUP_ROOT + ".restoring");
                 try {
+                    // No write of JRock's in flight from here: one that was running when
+                    // the hold began finishes before this lock is had, and any after it
+                    // is dropped (see writesHeldUnder). Held for this instant only - held
+                    // through the swap, which is minutes of a phone's storage, it stopped
+                    // every autosave on the window's thread, and the window with it.
+                    synchronized (WRITE_LOCK) {
+                        // nothing: the barrier is the point
+                    }
+                    publish("Checking the backup ...");
                     checkBackupOpens(zip);
                     deleteRecursively(staging);
+                    publish("Unpacking ...");
                     files = unpackBackup(zip, staging);
-                    // The swap, with no write of JRock's in flight: any that was running
-                    // finishes first, and any after it is dropped (see writesHeldUnder).
-                    synchronized (WRITE_LOCK) {
-                        deleteRecursively(root);
-                        moveTree(staging.resolve(BACKUP_ROOT), root);
+                    if (files == 0) {
+                        throw new IOException("it holds no files in " + BACKUP_ROOT + "/");
+                    }
+                    publish("Unpacked " + files + " file(s). Replacing " + BACKUP_ROOT
+                            + " ...");
+                    swapping = true;
+                    deleteRecursively(root);
+                    long total = files;
+                    long moved = moveTree(staging.resolve(BACKUP_ROOT), root, n -> {
+                        if (n % 25 == 0) publish("Restoring: " + n + " of " + total + " files");
+                    });
+                    if (moved != files) {
+                        throw new IOException("only " + moved + " of " + files
+                                + " file(s) arrived in " + root);
                     }
                     deleteRecursively(staging);
                     if (password != null && !Files.exists(keptPassword)) {
@@ -12804,13 +12839,22 @@ public class JRock {
                     }
                     return null;
                 } catch (IOException ex) {
+                    String why = ex.getMessage() != null ? ex.getMessage() : ex.toString();
+                    if (swapping) {
+                        // The old folder is gone and the new one is not all there: the
+                        // unpacked backup is the one whole copy left, so it stays.
+                        return "Could not restore " + shown(zip) + " into " + shown(target)
+                                + ": " + why + ". The unpacked backup is kept in "
+                                + shown(staging.resolve(BACKUP_ROOT)) + " - load the backup "
+                                + "again, or copy that folder into place.";
+                    }
                     try {
                         deleteRecursively(staging);
                     } catch (IOException ignored) {
                         // left for the cleanup; the message below is the one that matters
                     }
                     return "Could not restore " + shown(zip) + " into " + shown(target) + ": "
-                            + (ex.getMessage() != null ? ex.getMessage() : ex.toString());
+                            + why + ". Nothing was changed.";
                 }
             }
 
@@ -13039,38 +13083,47 @@ public class JRock {
         }
     }
 
-    // Moves a folder to where another has just been deleted: one rename where the
-    // filesystem can, and a copy of every file followed by the deletion of the original
-    // where it cannot (a filesystem that will not rename a folder - the browser's may not).
-    private static void moveTree(Path from, Path to) throws IOException {
-        if (!Files.exists(from)) {
-            Files.createDirectories(to);   // an archive with nothing in its folder
-            return;
-        }
-        try {
-            Files.move(from, to);
-            return;
-        } catch (IOException | UnsupportedOperationException noRename) {
-            // copied instead, below
-        }
+    // Moves a folder to where another has just been deleted, FILE BY FILE, and checks
+    // that every one arrived before the original goes. Never one rename of the folder:
+    // the browser's storage answered a folder's rename as done and left the files
+    // behind, and the restore then deleted them with the staging folder - a restore
+    // that reported success and put back nothing, no key and no settings. A file that
+    // is missing or a different size at the other end stops it here instead, with the
+    // staging folder still there. Returns the number of files moved.
+    static long moveTree(Path from, Path to) throws IOException {
+        return moveTree(from, to, null);
+    }
+
+    static long moveTree(Path from, Path to, java.util.function.LongConsumer progress)
+            throws IOException {
+        Files.createDirectories(to);
+        if (!Files.exists(from)) return 0;   // an archive with nothing in its folder
         java.util.List<Path> paths;
         try (java.util.stream.Stream<Path> walk = Files.walk(from)) {
             paths = walk.sorted().collect(java.util.stream.Collectors.toList());
         }
+        long files = 0;
         for (Path p : paths) {
             Path dest = to.resolve(from.relativize(p).toString());
             if (Files.isDirectory(p)) {
                 Files.createDirectories(dest);
-            } else {
-                Files.copy(p, dest, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-                try {
-                    setModifiedQuietly(dest, Files.getLastModifiedTime(p));
-                } catch (IOException noTime) {
-                    // the copy is what matters; its time is a courtesy
-                }
+                continue;
             }
+            Files.copy(p, dest, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            if (!Files.isRegularFile(dest) || Files.size(dest) != Files.size(p)) {
+                throw new IOException("the copy of " + from.relativize(p)
+                        + " did not arrive whole");
+            }
+            try {
+                setModifiedQuietly(dest, Files.getLastModifiedTime(p));
+            } catch (IOException noTime) {
+                // the copy is what matters; its time is a courtesy
+            }
+            files++;
+            if (progress != null) progress.accept(files);
         }
         deleteRecursively(from);
+        return files;
     }
 
     // Whether a directory has nothing in it. A directory that isn't there counts as

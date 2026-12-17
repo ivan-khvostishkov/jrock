@@ -71,11 +71,14 @@ class JRockRestoreRaceTest {
         Path base = Files.createTempDirectory("jrock-move");
         Path from = Files.createDirectories(base.resolve("staging/__JRock/messages"));
         Files.write(from.resolve("a.txt"), "a".getBytes());
+        Files.write(base.resolve("staging/__JRock/bedrock-key.txt"), "key".getBytes());
         Path to = base.resolve("__JRock");
-        Method move = JRock.class.getDeclaredMethod("moveTree", Path.class, Path.class);
-        move.setAccessible(true);
-        move.invoke(null, base.resolve("staging/__JRock"), to);
+        // File by file, every one checked, and counted - never one rename of the folder,
+        // which the browser's storage answered as done while leaving the files behind.
+        long moved = JRock.moveTree(base.resolve("staging/__JRock"), to);
+        assertThat(moved).isEqualTo(2);
         assertThat(to.resolve("messages/a.txt")).hasContent("a");
+        assertThat(to.resolve("bedrock-key.txt")).hasContent("key");
         assertThat(base.resolve("staging/__JRock")).doesNotExist();
     }
 }
