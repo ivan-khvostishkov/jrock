@@ -18,17 +18,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 200" width="640" height="200"
      color="#0F8B8D" role="img" aria-labelledby="t d">
   <title id="t">JRock</title>
-  <desc id="d">A blade pointing left, its end cut on a slant to two sharp corners like a Z, in a single colour: "JRock" knocked out of the
+  <desc id="d">A blade pointing left, its end two sharp points, the upper short and the lower longer, in a single colour: "JRock" knocked out of the
     blade, the dot of ".java" as the rivet, and "java" knocked out of the handle.</desc>
 
   <defs>
     <!-- White shows the ink, black hides it: the knife in white, everything to be cut
          out of it in black. -->
     <mask id="knife" maskUnits="userSpaceOnUse" x="0" y="0" width="640" height="200">
-      <!-- THE BLADE: a straight back, a straight edge, and an end cut on a slant - two
-           sharp corners like a Z, the upper short, the lower a little further out
+      <!-- THE BLADE: a straight back, a straight edge, and an end of TWO sharp points
+           with a notch between them, the upper short, the lower further out
            (see jrock-logo.svg). -->
-      <path d="M 352 58 L 50 58 L 22 141 L 352 141 Z" fill="#FFFFFF"/>
+      <path d="M 352 58 L 42 58 L 68 98 L 16 141 L 352 141 Z" fill="#FFFFFF"/>
       <!-- THE HANDLE, starting past the gap that stands in for the bolster. -->
       <path d="M 378 64 L 578 64 Q 612 64 612 100 Q 612 136 578 136 L 378 136 Z"
             fill="#FFFFFF"/>

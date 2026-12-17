@@ -1,4 +1,4 @@
-![JRock's mark: the file name read as a blade, its end cut on a slant to two sharp corners like a Z, with JRock struck into the blade, the dot of .java as the rivet through the handle, and java on the handle](images/jrock-logo.png)
+![JRock's mark: the file name read as a blade, its end two sharp points, the upper short and the lower longer, with JRock struck into the blade, the dot of .java as the rivet through the handle, and java on the handle](images/jrock-logo.png)
 
 # JRock
 

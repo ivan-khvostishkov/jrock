@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.6.1";
+    private static final String VERSION = "6.6.2";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -10477,8 +10477,8 @@ public class JRock {
     }
 
     /**
-     * JRock's mark - the file name read as a blade, pointing left, its end cut on a
-     * slant to two sharp corners rather than a point (see bladeShape): "JRock" struck into
+     * JRock's mark - the file name read as a blade, pointing left, its end two sharp
+     * points rather than one (see bladeShape): "JRock" struck into
      * the blade, the dot of ".java" the rivet in the handle, "java" on the handle - drawn
      * from the same shapes as images/jrock-logo.svg, the picture heading the README on
      * GitHub. Drawn rather than loaded, so the jar stays one class file's worth of JRock
@@ -10498,7 +10498,7 @@ public class JRock {
             g2.translate(x, y);
             double k = width / 640.0;
             g2.scale(k, k);
-            // The blade: a straight back, a straight edge, an end cut on a slant.
+            // The blade: a straight back, a straight edge, an end of two points.
             java.awt.geom.Path2D blade = bladeShape();
             g2.setPaint(new java.awt.LinearGradientPaint(0f, 58f, 0f, 141f,
                     new float[] { 0f, 0.45f, 1f }, new java.awt.Color[] {
@@ -10538,15 +10538,16 @@ public class JRock {
             word(g2, "java", 516, 116, 50f, java.awt.Color.WHITE);
             g2.dispose();
         }
-        // THE BLADE: a straight back and a straight edge, and an end CUT ON A SLANT, like
-        // the diagonal of a Z - two sharp corners, the upper one short and the lower one a
-        // little further out. Crisp, but neither a hunter's point nor a fork: nothing here
-        // is a clip point or a razor's belly. The same path as images/jrock-logo.svg.
+        // THE BLADE: a straight back and a straight edge, and an end of TWO SHARP POINTS
+        // with a notch between them, like the two ends of a Z - the upper point short, the
+        // lower one further out. Not one point, as a hunter's knife has, and not a fork;
+        // and no razor's belly. The same path as images/jrock-logo.svg.
         static java.awt.geom.Path2D bladeShape() {
             java.awt.geom.Path2D b = new java.awt.geom.Path2D.Double();
             b.moveTo(352, 58);
-            b.lineTo(50, 58);                       // the back, to the short upper corner
-            b.lineTo(22, 141);                      // the slant, to the longer lower one
+            b.lineTo(42, 58);                       // the back, to the short upper point
+            b.lineTo(68, 98);                       // in to the notch
+            b.lineTo(16, 141);                      // out to the longer lower point
             b.lineTo(352, 141);                     // the edge: straight, not a belly
             b.closePath();
             return b;
