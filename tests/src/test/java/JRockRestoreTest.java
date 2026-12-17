@@ -97,6 +97,49 @@ class JRockRestoreTest extends JRockGuiFixture {
     }
 
     @Test
+    @DisplayName("a backup an iPhone unzipped and zipped again, as \"__JRock 2\", restores as __JRock")
+    void restoresTheFolderAnIphoneRenamed() throws Exception {
+        awaitReadyCount(1);
+        Path zip = Files.createTempDirectory("jrock-ios").resolve("__JRock 2.zip");
+        try (java.util.zip.ZipOutputStream out =
+                     new java.util.zip.ZipOutputStream(Files.newOutputStream(zip))) {
+            put(out, "__JRock 2/bedrock-key.txt", "ABSK-from-the-phone\n");
+            put(out, "__JRock 2/jrock-log.txt", "[OPERATOR]\n\nHello from the iPhone\n");
+        }
+        Path target = Files.createTempDirectory("jrock-phone");
+        restore(zip, target);
+        assertThat(target.resolve("__JRock/bedrock-key.txt")).hasContent("ABSK-from-the-phone");
+        assertThat(target.resolve("__JRock 2")).doesNotExist();
+        assertThat(logPane().text()).contains("it holds a Bedrock key");
+    }
+
+    @Test
+    @DisplayName("a backup with no key says so, in the line that reports the restore")
+    void saysWhenTheBackupHoldsNoKey() throws Exception {
+        awaitReadyCount(1);
+        Path zip = Files.createTempDirectory("jrock-nokey").resolve("jrock-backup-2612170939.zip");
+        try (java.util.zip.ZipOutputStream out =
+                     new java.util.zip.ZipOutputStream(Files.newOutputStream(zip))) {
+            put(out, "__JRock/bedrock-key.txt", "");
+            put(out, "__JRock/jrock-config.txt", "model$\nxai.grok-4.3\n");
+        }
+        restore(zip, Files.createTempDirectory("jrock-phone"));
+        assertThat(logPane().text()).contains("it holds NO Bedrock key")
+                .contains("its newest file is from");
+    }
+
+    @Test
+    @DisplayName("which folders in a zip are a backup's")
+    void backupFolders() {
+        assertThat(JRock.backupFolderOf("__JRock/jrock-log.txt")).isEqualTo("__JRock/");
+        assertThat(JRock.backupFolderOf("__JRock 2/jrock-log.txt")).isEqualTo("__JRock 2/");
+        assertThat(JRock.backupFolderOf("JRock/jrock-log.txt")).isEqualTo("JRock/");
+        assertThat(JRock.backupFolderOf("__JRock.bak/x.zip")).isNull();
+        assertThat(JRock.backupFolderOf("__JRockX/a")).isNull();
+        assertThat(JRock.backupFolderOf("other/__JRock/a")).isNull();
+    }
+
+    @Test
     @DisplayName("a remembered window is moved and cut to fit the screen")
     void windowFitsTheScreen() {
         java.awt.Rectangle screen = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()

@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.10.0";
+    private static final String VERSION = "6.10.1";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -12872,6 +12872,7 @@ public class JRock {
         new SwingWorker<String, String>() {
             private long files;
             private volatile boolean swapping;   // the old folder is being replaced
+            private volatile long newest;        // the backup's newest file, or 0
 
             // How far it has got, in the log: a restore on a phone's storage takes long
             // enough to look like it has stopped.
@@ -12916,6 +12917,7 @@ public class JRock {
                     long moved = moveTree(staging.resolve(BACKUP_ROOT), root, n -> {
                         if (n % 25 == 0) publish("Restoring: " + n + " of " + total + " files");
                     });
+                    newest = lastUnpackedNewest;
                     if (moved != files) {
                         throw new IOException("only " + moved + " of " + files
                                 + " file(s) arrived in " + root);
@@ -12977,7 +12979,8 @@ public class JRock {
                 workingDir = target;
                 System.setProperty("user.dir", target.toString());
                 applyWindowIdentity(frame);
-                sessionNote = "Restored " + files + " file(s) from " + shown(zip);
+                sessionNote = "Restored " + files + " file(s) from " + shown(zip)
+                        + restoredWhat(newest);
                 // Another key, another endpoint, demo mode on or off: whatever came back
                 // with the folder, the list of models is asked for again (see modelsStale).
                 modelsStale = true;
@@ -12986,6 +12989,26 @@ public class JRock {
                 if (outcome != null) outcome.accept(null);
             }
         }.execute();
+    }
+
+    // WHAT CAME BACK, said with the count: when the folder in the backup was last worked
+    // in, and whether it holds a Bedrock key. A phone's own morning backup restored in
+    // place of the one made on a desktop that afternoon came back exactly as it was -
+    // no key, the old model - and looked like a restore that had lost them.
+    static String restoredWhat(long newest) {
+        StringBuilder what = new StringBuilder();
+        if (newest > 0) {
+            what.append(" - its newest file is from ").append(java.time.Instant.ofEpochMilli(newest)
+                    .atZone(java.time.ZoneId.systemDefault())
+                    .format(DateTimeFormatter.ofPattern("EEE, MMM d, yyyy, h:mm a",
+                            java.util.Locale.ENGLISH)));
+        }
+        String key = readFileQuietly(keyFile());
+        what.append(newest > 0 ? ", and " : " - ")
+            .append(key == null || key.trim().isEmpty()
+                    ? "it holds NO Bedrock key (the folder had none when it was backed up)"
+                    : "it holds a Bedrock key");
+        return what.toString();
     }
 
     // A restore that cannot start says so and stops. In a dialog only: the log it would
@@ -13019,7 +13042,26 @@ public class JRock {
         }
     }
 
+    // The folder an entry of a backup is under, with its slash - or null for an entry
+    // that is not in one. "__JRock/" as JRock writes it, "JRock/" from before 5.3.0, and
+    // "__JRock 2/", "__JRock 3/"... as an iPhone's Files names the folder when it unzips
+    // a backup beside a __JRock it already has, and keeps when it compresses it again:
+    // the same folder under the name the phone gave it, and taken as __JRock.
+    private static final java.util.regex.Pattern BACKUP_FOLDER =
+            java.util.regex.Pattern.compile("^(?:" + java.util.regex.Pattern.quote(BACKUP_ROOT)
+                    + "(?: [0-9]{1,3})?|" + java.util.regex.Pattern.quote(LEGACY_JROCK_DIR) + ")/");
+
+    static String backupFolderOf(String name) {
+        java.util.regex.Matcher m = BACKUP_FOLDER.matcher(name);
+        return m.find() ? m.group() : null;
+    }
+
+    // The time of the newest file the last unpackBackup wrote, from the archive's own
+    // entries (0 when it had none): when the folder in a backup was last worked in.
+    private static volatile long lastUnpackedNewest;
+
     private static long unpackBackup(Path zip, Path target) throws IOException {
+        lastUnpackedNewest = 0;
         Path root = target.resolve(BACKUP_ROOT).toAbsolutePath().normalize();
         String prefix = BACKUP_ROOT + "/";
         String legacyPrefix = LEGACY_JROCK_DIR + "/";
@@ -13033,8 +13075,7 @@ public class JRock {
             AesZip.read(raw, password == null ? null : password.toCharArray(),
                     (name0, directory, data, modified) -> {
                 String name = name0.replace('\\', '/');
-                String held = name.startsWith(prefix) ? prefix
-                            : name.startsWith(legacyPrefix) ? legacyPrefix : null;
+                String held = backupFolderOf(name);
                 if (held == null) return;
                 Path out = root.resolve(name.substring(held.length()))
                         .toAbsolutePath().normalize();
@@ -13050,6 +13091,7 @@ public class JRock {
                 Files.copy(data, out, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
                 if (modified > 0) {
                     setModifiedQuietly(out, java.nio.file.attribute.FileTime.fromMillis(modified));
+                    lastUnpackedNewest = Math.max(lastUnpackedNewest, modified);
                 }
                 written[0]++;
             });
@@ -13070,8 +13112,7 @@ public class JRock {
                 // Zips are written with forward slashes; a backslash in a name is some
                 // other tool's idea of a separator, and means the same thing here.
                 String name = entry.getName().replace('\\', '/');
-                String held = name.startsWith(prefix) ? prefix
-                            : name.startsWith(legacyPrefix) ? legacyPrefix : null;
+                String held = backupFolderOf(name);
                 if (held == null) continue;
                 Path out = root.resolve(name.substring(held.length()))
                         .toAbsolutePath().normalize();
@@ -13087,6 +13128,8 @@ public class JRock {
                 Files.copy(in, out, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
                 if (entry.getLastModifiedTime() != null) {
                     setModifiedQuietly(out, entry.getLastModifiedTime());
+                    lastUnpackedNewest = Math.max(lastUnpackedNewest,
+                            entry.getLastModifiedTime().toMillis());
                 }
                 files++;
             }
