@@ -543,7 +543,9 @@ job, no foundation model either. The clearest example is
 **AWS DeepComposer**, the first generative AI service from AWS — announced on **1 December 2019**,
 on the eve of re:Invent 2019, as a 32-key MIDI keyboard and a console for composing music with
 generative models, and retired on **17 September 2025**. It took notes and gave back notes:
-generative, and neither speech nor writing — music, a code of its own.
+generative, and neither speech nor writing — music, a code of its own. **An audio model, but not
+a speech model**: what it made was sound, and none of that sound was language — which is the line
+between it and a model that hears or speaks words, an LLVM.
 
 ## JRock Web (in the browser)
 
