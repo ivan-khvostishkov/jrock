@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.7.0";
+    private static final String VERSION = "6.7.1";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -7578,7 +7578,8 @@ public class JRock {
 
     private static final String APPEND_TIP = "Send the whole prior dialog with each message, "
             + "so the model follows the conversation (Ctrl+E). Shift+click or Ctrl+Shift+E: "
-            + "pick how many earlier messages go, standalone ones too, counting on from there";
+            + "pin history - pick how many earlier messages go, standalone ones too, "
+            + "counting on from there";
 
     // Asks how many earlier messages go along, and pins Append there (see appendPinned).
     // Cancel changes nothing. EDT.
@@ -7592,7 +7593,7 @@ public class JRock {
                 new javax.swing.SpinnerNumberModel(start, 0, available, 1));
         count.setName("appendPinnedCount");
         javax.swing.JPanel ask = new javax.swing.JPanel(new BorderLayout(0, 8));
-        ask.add(new javax.swing.JLabel("<html>How many earlier messages - a request and "
+        ask.add(new javax.swing.JLabel("<html><b>Pin history.</b> How many earlier messages - a request and "
                 + "an answer are one each - go with the next one?<br>This log has "
                 + available + " - the ones sent without Append count too.<br><br>Every "
                 + "exchange from now on adds two more, until you click Append.</html>"),
@@ -7620,7 +7621,7 @@ public class JRock {
             }
         });
         int answer = javax.swing.JOptionPane.showConfirmDialog(frame, ask,
-                "Append the last ...", javax.swing.JOptionPane.OK_CANCEL_OPTION,
+                "Pin history", javax.swing.JOptionPane.OK_CANCEL_OPTION,
                 javax.swing.JOptionPane.QUESTION_MESSAGE);
         if (answer != javax.swing.JOptionPane.OK_OPTION) return;
         try {
@@ -7634,7 +7635,7 @@ public class JRock {
         historyOn = false;   // the box is the dash, not the tick
         saveConfigQuietly();
         showAppendState(live.extend);
-        log.gray("Append pinned: the last " + n + " message" + (n == 1 ? "" : "s")
+        log.gray("History pinned: the last " + n + " message" + (n == 1 ? "" : "s")
                 + ", standalone ones too, go with the next one, and each exchange adds two. "
                 + "Click Append to leave it.");
         log.gray("");
@@ -7647,7 +7648,7 @@ public class JRock {
         saveConfigQuietly();
         Ui live = ui;
         if (live != null) showAppendState(live.extend);
-        log.gray("Append pinned: off - each message stands alone again.");
+        log.gray("History pinned: off - each message stands alone again.");
         log.gray("");
     }
 
@@ -7725,7 +7726,7 @@ public class JRock {
     }
 
     private static String pinnedTip(int n) {
-        return "Append pinned: the last " + n + " message" + (n == 1 ? "" : "s")
+        return "History pinned: the last " + n + " message" + (n == 1 ? "" : "s")
                 + " go with the next one, standalone ones too, and each exchange adds "
                 + "two. Click to leave it; Shift+click or Ctrl+Shift+E to change the number.";
     }
@@ -9624,12 +9625,13 @@ public class JRock {
         displayF.setName("displayLimit");
         displayF.setSelectedItem(displayLimit > 0 ? String.valueOf(displayLimit) : HISTORY_UNLIMITED);
         displayF.setFont(displayF.getFont().deriveFont(java.awt.Font.PLAIN));
-        displayF.setToolTipText("How many lines of the log the window keeps showing - a "
-                + "message counts as one line, so none is cut in half. Only for speed: the "
+        displayF.setToolTipText("How many log lines the window keeps showing - a whole "
+                + "message is one log line however many lines its text runs to, and each "
+                + "gray line is one, so no message is cut in half. Only for speed: the "
                 + "costs, Append and the log file still have everything.");
         javax.swing.JPanel displayRow = new javax.swing.JPanel(new BorderLayout(12, 0));
         displayRow.add(displayF, BorderLayout.WEST);
-        displayRow.add(new javax.swing.JLabel("lines shown"), BorderLayout.CENTER);
+        displayRow.add(new javax.swing.JLabel("log lines shown"), BorderLayout.CENTER);
 
         // Five tabs, so no one of them is a wall of rows: General for what every send
         // depends on, History for the conversation, Files for includes and the settings
@@ -9666,6 +9668,10 @@ public class JRock {
         row = 0;
         addRow(history, c, row++, "Your name:", operatorF);
         addRow(history, c, row++, "Append limit:", historyRow);
+        // The two words the row counts in, as the README's Glossary defines them: said
+        // once, under the row, because "4 messages" reads as four of mine.
+        addRow(history, c, row++, "", hint("A message is a request or an answer: one "
+                + "exchange is two messages. An answer is only ever the assistant's."));
         addRow(history, c, row++, "Log display limit:", displayRow);
         addRow(history, c, row++, "", cacheF);
         addRow(history, c, row++, "", autoBackupF);
@@ -11692,7 +11698,7 @@ public class JRock {
         keys.add(new String[] {"Ctrl+P", "Print log (or the selected text) / save as PDF"});
         keys.add(new String[] {"Ctrl+D", "Dialog only, Monolog only, everything"});
         keys.add(new String[] {"Ctrl+E", "Toggle Append (send the prior dialog too)"});
-        keys.add(new String[] {"Ctrl+Shift+E", "Append the last N messages, standalone ones too, counting on"});
+        keys.add(new String[] {"Ctrl+Shift+E", "Pin history: append the last N messages, standalone ones too, counting on"});
         keys.add(new String[] {"Ctrl+M", "Window size and position (Configure, Window tab)"});
         keys.add(new String[] {"Ctrl+,", "Configure"});
         keys.add(new String[] {"F1", "Opens this Help window (also Help (F1) in What is in the JRock folder)"});

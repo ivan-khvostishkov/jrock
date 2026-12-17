@@ -477,7 +477,9 @@ asks: what is the difference between a message and an answer?
 | **Prompt** | The text being written in the prompt box, **before** it is sent. Sent, it becomes a **request** (see **Request**, the row above), and *that* is what the models call the prompt: JRock's prompt is the text not sent yet, theirs is the text they were sent. | `__JRock/jrock-prompt.txt`, saved as you type; Ctrl+O / Ctrl+S load and save one. |
 | **Answer** | The assistant's message: what comes back. Also called *the assistant's message*, elsewhere a *response* or a *completion*. **An answer is always a message; a message is not always an answer.** | Written to `-assistant.txt`. **Extra answers** (Configure → History) counts answers only, without the requests they answered. |
 | **Helper request** | An answer addressed to a program rather than to the operator: the model asking one of JRock's agents for something — *"I need your mail: 7 days"*, *"I need the web: search …"* — which the agent fetches and hands back as the next request. Still an answer in JRock's terms; the operator never hears it. | The [push-to-talk](#the-first-agent-push-to-talk-jrockpushtotalkjava) agent's loop (§20): up to five of them in one turn. |
-| **Exchange** | A request and the answer to it. | What the local prompt cache keeps: a request's text, and the answer that followed it. |
+| **Log line** | One entry of the log: **a whole message is one log line**, however many lines its text runs to, and each gray line is one. | What the **Log display limit** (Configure → History) counts: *500 log lines shown*. |
+| **Pinned history** | Append fixed at the last *N* messages, standalone ones included, growing by two with every exchange — set by Shift+click on Append, or Ctrl+Shift+E. | The **Pin history** dialog; the box shows a dash and the count reads `N+ messages`. |
+| **Exchange** | A request and the answer to it — **two messages**. | What the local prompt cache keeps: a request's text, and the answer that followed it. |
 | **Include** (attachment) | A file attached to a request, by a token in the prompt — `@img`, `@txt`, `@audio` and the rest. Part of the request, not a message of its own. | Ctrl+I; copied under `__JRock/includes/`. The three switches about includes head Configure → Files. |
 | **Log** | The record of the conversation **and** of what JRock did: every message, and JRock's own gray lines between them. | The window's upper pane, and `__JRock/jrock-log.txt`. **New log** puts it aside under a date and starts a fresh one. |
 | **Gray line** | A line JRock writes about itself — a file saved, a cost, an error. **Not a message**: never sent to the model, never counted by Append. | Gray in the log; hidden by *Dialog only*. |
@@ -987,17 +989,23 @@ gives its SHA-256 on a `Prices:` line.
   tick it again and the dialog goes on as if they had never been asked. The headers are kept in
   `jrock-log.txt`, so this holds after a restart too.
 
-  **Append the last N, standalone ones too: Ctrl+Shift+E, or Shift+click on Append.** For the
+  **Pinning history: Ctrl+Shift+E, or Shift+click on Append** — append the last *N* messages,
+  standalone ones too. For the
   request you sent standalone and now want to follow up — without clearing the log or sending
-  it again with Append on. A dialog asks how many earlier **messages** go with the next one — a
+  it again with Append on. A dialog, **Pin history**, asks how many earlier **messages** go with the next one — a
   request and an answer count one each — and **every answered message counts**, dated or not.
   The number has the focus, selected, when it opens: **Shift+click, type `3`, Enter**.
   The box then shows a **dash** — not ticked, not empty — and the count **grows by two with every
   exchange that comes back** (the request and its answer), so the conversation goes on from the
   point you pinned it at and nothing before it:
 
+  ![Pinning history: two exchanges in the log, "6 messages + 10 answers" beside Append, and the Pin history dialog asking how many earlier messages go with the next one](images/windows-23-pinning-history.png)
+
+  *Shift+click on Append over a conversation: what goes now is beside the box — 6 messages and
+  10 extra answers, from Configure → History — and the dialog asks how many to pin instead.*
+
   ```
-  Append pinned: the last 2 messages, standalone ones too, go with the next one, and each exchange adds two. Click Append to leave it.
+  History pinned: the last 2 messages, standalone ones too, go with the next one, and each exchange adds two. Click Append to leave it.
   Calling [xai.grok-4.3] at /v1/chat/completions (Append 2+ messages: 2 earlier messages) ...
   ```
 
@@ -5069,6 +5077,11 @@ session report again, so what changed is visible in the log rather than taken on
   window's bottom bar, but it is set once per folder and left (see [**Clock**](#clock) §10).
 **History** — the conversation: requests and answers (see the [Glossary](#glossary))
 
+![Configure's History tab: your name, an Append limit of 6 messages with 10 extra answers, the line saying a message is a request or an answer and one exchange is two messages, a log display limit of 500 log lines, the local prompt cache, the autobackup and the backup password](images/windows-22-configure-history.png)
+
+*The conversation's own tab. Under the Append limit, the two words it counts in: a message is a
+request or an answer, and one exchange is two messages.*
+
 - **Your name** — optional, and the only row here that is about the person rather than the
   machine. Set it and two things follow: the model is told, with the clock, *"The operator
   you are talking to is called Ivan."*, and your own header lines in the transcript end
@@ -5113,9 +5126,10 @@ session report again, so what changed is visible in the log rather than taken on
   no summary, no compaction. **None** is the default; greyed out with no limit, which sends
   every answer anyway. The count beside Append shows both, **`10 messages + 20 answers`**, and so
   does the Calling line: `(Append 10 messages + 20 answers: 30 earlier messages)`.
-- **Log display limit** — how many lines of the log the **window** keeps showing; the oldest go
-  from the top as new ones arrive. **A message counts as one line** — it is one entry in the
-  log, a reference to its file — so none is ever cut in half. It is a **speed** setting only: a
+- **Log display limit** — how many **log lines** the **window** keeps showing; the oldest go
+  from the top as new ones arrive. **A whole message is one log line** however many lines its
+  text runs to — it is one entry in the log, a reference to its file — and each gray line is
+  one (see the [Glossary](#glossary)), so no message is ever cut in half. It is a **speed** setting only: a
   log of tens of thousands of lines is slow to lay out and to scroll, and this keeps the pane
   small. Nothing else changes — the log file keeps every line, the costs at startup add up the
   whole log, Append may send messages the window no longer shows, and Reload, the exports and
@@ -6283,7 +6297,7 @@ second variant** of its plain twin. The same list is in the window itself, behin
 | Ctrl+P | Print log (or the selected text) / save as PDF |
 | Ctrl+D | Dialog only, then Monolog only, then everything again |
 | Ctrl+E | Toggle Append (send the prior dialog too) |
-| Ctrl+Shift+E | **Append the last N messages**, standalone ones too — asks how many; the box shows a dash, the count beside it reads `N+`, and each exchange adds two, until Append is clicked |
+| Ctrl+Shift+E | **Pin history**: append the last N messages, standalone ones too — asks how many; the box shows a dash, the count beside it reads `N+`, and each exchange adds two, until Append is clicked |
 | Ctrl+M | Open Configure on its **Window** tab (size and on-screen position) |
 | Ctrl+, | Configure |
 | F1 | Help |

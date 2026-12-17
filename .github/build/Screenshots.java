@@ -186,7 +186,13 @@ public final class Screenshots {
                  // Configure. No automation can force one include to be read differently
                  // from the rest any more, which is the point: the picture in the README
                  // is of JRock as this folder is configured.
-                 + "include-markdown-references$\ntrue\n\n").getBytes(StandardCharsets.UTF_8));
+                 + "include-markdown-references$\ntrue\n\n"
+                 // The History tab and the pinning scene show NUMBERS, not "Unlimited"
+                 // and "None": an Append limit of 6 messages with 10 extra answers, and a
+                 // log display limit of 500 log lines - what a voice chat is set to.
+                 + "history-limit$\n6\n\n"
+                 + "history-extra-answers$\n10\n\n"
+                 + "display-limit$\n500\n\n").getBytes(StandardCharsets.UTF_8));
         // A key has to be there for a send to be attempted at all. This one is a word:
         // the endpoint above takes whatever arrives without looking at it.
         Files.write(jrockDir.resolve("bedrock-key.txt"),
@@ -246,6 +252,12 @@ public final class Screenshots {
         settle();
         shoot(window, "04-two-turns-history-and-dialog-only");
 
+        // PINNING HISTORY: Shift+click on Append (Ctrl+Shift+E), over the same two
+        // exchanges - the count beside Append saying what goes now (messages and extra
+        // answers), and the dialog asking how many earlier messages to pin. Cancelled,
+        // so the scenes after this one are of the same folder as before.
+        shootPinDialog(window, "23-pinning-history");
+
         // And off again. A tick is part of the window's state, so leaving it on would
         // put every later scene behind a log with its machinery hidden - which is one
         // scene's subject, not a setting for the rest of them.
@@ -256,9 +268,12 @@ public final class Screenshots {
         // reader who has seen only the window has seen none of them. Opened by pressing
         // the real button, which is what makes these pictures of the dialog rather than
         // of a panel built for the occasion.
-        shootTab(window, 0, "05-configure-general");
-        shootTab(window, 1, "06-configure-files");
-        shootTab(window, 2, "07-configure-audio");
+        // By the tab's TITLE, not its place: a tab added between two others (History,
+        // between General and Files) moved every picture after it onto the wrong tab.
+        shootTab(window, "General", "05-configure-general");
+        shootTab(window, "Files", "06-configure-files");
+        shootTab(window, "Audio", "07-configure-audio");
+        shootTab(window, "History", "22-configure-history");
 
         // THE FOLDER'S OWN MENU, standing open: what is in the folder, both merges,
         // backup and restore, the cleanup. The label it hangs from names the folder, and
@@ -355,7 +370,7 @@ public final class Screenshots {
      * be showing, and then for it to be gone - and all of it runs inside the modal loop's
      * own event pumping, which answers invokeAndWait exactly as the outer loop does.
      */
-    private static void shootTab(JFrame window, int tab, String name) {
+    private static void shootTab(JFrame window, String title, String name) {
         javax.swing.JButton configure = button(window, "Configure");
         if (configure == null) {
             System.out.println(name + ": no Configure button in the window");
@@ -368,19 +383,43 @@ public final class Screenshots {
             return;
         }
         javax.swing.JTabbedPane tabs = tabbedPane(dialog);
-        if (tabs != null && tab < tabs.getTabCount()) {
+        int tab = tabs == null ? -1 : tabs.indexOfTab(title);
+        if (tab >= 0) {
             final int index = tab;
             onEdt(() -> tabs.setSelectedIndex(index));
-        } else if (tab > 0) {
+        } else {
             // A tab this build has not got is reported, not photographed again: the
             // browser leaves out Audio, having neither a speaker nor a microphone to
             // choose, and three pictures of one tab would be three copies of it.
-            System.out.println(name + ": no tab " + tab + " in this build's dialog");
+            System.out.println(name + ": no " + title + " tab in this build's dialog");
             close(dialog);
             return;
         }
         settle();
         shoot(dialog, name);
+        close(dialog);
+    }
+
+    /**
+     * The pin-history dialog standing open over the window that opened it, in one
+     * picture: Ctrl+Shift+E's own action, posted (the dialog is modal), then the window's
+     * rectangle read off the screen with the dialog on top of it, then Cancel.
+     */
+    private static void shootPinDialog(JFrame window, String name) {
+        javax.swing.Action pin = window.getRootPane().getActionMap().get("jrock-pin-extend");
+        if (pin == null) {
+            System.out.println(name + ": no pin-history action in this build");
+            return;
+        }
+        SwingUtilities.invokeLater(() -> pin.actionPerformed(
+                new java.awt.event.ActionEvent(window, java.awt.event.ActionEvent.ACTION_PERFORMED, "")));
+        javax.swing.JDialog dialog = awaitDialog(20_000);
+        if (dialog == null) {
+            System.out.println(name + ": the pin-history dialog did not open");
+            return;
+        }
+        settle();
+        shoot(window, name);
         close(dialog);
     }
 

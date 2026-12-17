@@ -124,7 +124,7 @@ class JRockPinnedAppendTest extends JRockGuiFixture {
             }
         });
         press(ask.okButton().target());
-        awaitLogLine("Append pinned: the last 2 messages", REPLY_TIMEOUT_SECONDS);
+        awaitLogLine("History pinned: the last 2 messages", REPLY_TIMEOUT_SECONDS);
         assertThat(selected(append)).describedAs("the box, pinned: not ticked").isFalse();
         assertThat(icon(append)).describedAs("the box, pinned: the dash drawn on it").isTrue();
         assertThat(count()).describedAs("the count, pinned at 2").isEqualTo("2+ messages");
@@ -145,7 +145,7 @@ class JRockPinnedAppendTest extends JRockGuiFixture {
 
         // A click on the box leaves it: empty, and the next message stands alone.
         clickOn(append);
-        awaitLogLine("Append pinned: off", REPLY_TIMEOUT_SECONDS);
+        awaitLogLine("History pinned: off", REPLY_TIMEOUT_SECONDS);
         assertThat(field("appendPinned").get(null)).isEqualTo(-1);
         assertThat(count()).describedAs("the count, out of the pin").isEqualTo("all messages");
         assertThat(selected(append)).isFalse();
