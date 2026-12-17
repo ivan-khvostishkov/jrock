@@ -1574,7 +1574,8 @@ beside *Configure*):
   empty it asks **Overwrite everything?** first. Then `__JRock/` is deleted, the archive is
   unpacked in its place, and JRock **switches to that directory** - re-reading its log and its
   prompt exactly as it does when the working directory is changed in Configure. The first line
-  of the report after it says **what came back**: how many files, when the newest of them is
+  of the report after it says **what came back**: how many files, the zip's size and when it was
+  saved (two zips with one name are told apart by these), when the newest of the files is
   from, and whether the backup holds a Bedrock key — so a backup of a folder that had no key yet
   says so, rather than looking like a restore that lost it. A backup's name is the moment it was
   made (`jrock-backup-2612170939.zip` is 2026-12-17 09:39), which is how to tell a phone's
@@ -1582,8 +1583,9 @@ beside *Configure*):
 
 An archive has to hold a `__JRock/` folder — or a `JRock/` one, as every backup written before
 5.3.0 does, or a `__JRock 2/`, `__JRock 3/`... as an iPhone's Files names it when it unzips a
-backup beside a `__JRock` it already has and compresses it again; their contents all land in
-`__JRock/` — or it is refused, which is what keeps *Load
+backup beside a `__JRock` it already has and compresses it again — or any of those inside one
+folder, as Windows' *Compress to ZIP* puts the folder's own name in front of every entry
+(`jrock-backup-2612170939/__JRock/...`); their contents all land in `__JRock/` — or it is refused, which is what keeps *Load
 from backup* from unpacking some unrelated zip over a working folder; nothing in it can be
 written outside the chosen directory whatever the entry names say. A backup can't be saved
 inside `__JRock/` either - that is the folder being packed. A target directory that still has a

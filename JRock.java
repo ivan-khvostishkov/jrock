@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.10.2";
+    private static final String VERSION = "6.10.3";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -12980,7 +12980,7 @@ public class JRock {
                 System.setProperty("user.dir", target.toString());
                 applyWindowIdentity(frame);
                 sessionNote = "Restored " + files + " file(s) from " + shown(zip)
-                        + restoredWhat(newest);
+                        + " (" + zipFacts(zip) + ")" + restoredWhat(newest);
                 // Another key, another endpoint, demo mode on or off: whatever came back
                 // with the folder, the list of models is asked for again (see modelsStale).
                 modelsStale = true;
@@ -13009,6 +13009,23 @@ public class JRock {
                     ? "it holds NO Bedrock key (the folder had none when it was backed up)"
                     : "it holds a Bedrock key");
         return what.toString();
+    }
+
+    // The archive's size and when it was last written: two backups with one name are
+    // told apart by these, and a restore that brought back the wrong one says so.
+    static String zipFacts(Path zip) {
+        try {
+            long bytes = Files.size(zip);
+            String size = bytes < 1024 ? bytes + " bytes"
+                    : bytes < 1024 * 1024 ? (bytes + 512) / 1024 + " KB"
+                    : String.format(java.util.Locale.ROOT, "%.1f MB", bytes / 1048576.0);
+            return size + ", saved " + Files.getLastModifiedTime(zip).toInstant()
+                    .atZone(java.time.ZoneId.systemDefault())
+                    .format(DateTimeFormatter.ofPattern("EEE, MMM d, yyyy, h:mm a",
+                            java.util.Locale.ENGLISH));
+        } catch (IOException ex) {
+            return "size unknown";
+        }
     }
 
     // A restore that cannot start says so and stops. In a dialog only: the log it would
@@ -13047,9 +13064,16 @@ public class JRock {
     // "__JRock 2/", "__JRock 3/"... as an iPhone's Files names the folder when it unzips
     // a backup beside a __JRock it already has, and keeps when it compresses it again:
     // the same folder under the name the phone gave it, and taken as __JRock.
+    //
+    // AND ANY OF THOSE ONE FOLDER DOWN: Windows' "Compress to ZIP" on a folder puts the
+    // folder's own name in front of every entry, so the __JRock of a backup unzipped
+    // into "jrock-backup-2612170939\", worked in and compressed again comes back as
+    // "jrock-backup-2612170939/__JRock/...". One folder, and no more: the __JRock of a
+    // folder somewhere deep in an archive is somebody else's.
     private static final java.util.regex.Pattern BACKUP_FOLDER =
-            java.util.regex.Pattern.compile("^(?:" + java.util.regex.Pattern.quote(BACKUP_ROOT)
-                    + "(?: [0-9]{1,3})?|" + java.util.regex.Pattern.quote(LEGACY_JROCK_DIR) + ")/");
+            java.util.regex.Pattern.compile("^(?:[^/]+/)??(?:"
+                    + java.util.regex.Pattern.quote(BACKUP_ROOT) + "(?: [0-9]{1,3})?|"
+                    + java.util.regex.Pattern.quote(LEGACY_JROCK_DIR) + ")/");
 
     static String backupFolderOf(String name) {
         java.util.regex.Matcher m = BACKUP_FOLDER.matcher(name);

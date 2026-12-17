@@ -129,6 +129,23 @@ class JRockRestoreTest extends JRockGuiFixture {
     }
 
     @Test
+    @DisplayName("a backup Windows compressed with its folder around it restores, and says its size")
+    void restoresABackupWindowsWrappedInAFolder() throws Exception {
+        awaitReadyCount(1);
+        Path zip = Files.createTempDirectory("jrock-wrapped").resolve("jrock-backup-2612170939.zip");
+        try (java.util.zip.ZipOutputStream out =
+                     new java.util.zip.ZipOutputStream(Files.newOutputStream(zip))) {
+            put(out, "jrock-backup-2612170939/__JRock/bedrock-key.txt", "ABSK-wrapped\r\n");
+            put(out, "jrock-backup-2612170939/__JRock/jrock-log.txt", "[OPERATOR]\r\n\r\nWrapped\r\n");
+        }
+        Path target = Files.createTempDirectory("jrock-phone");
+        restore(zip, target);
+        assertThat(target.resolve("__JRock/bedrock-key.txt")).hasContent("ABSK-wrapped");
+        assertThat(target.resolve("jrock-backup-2612170939")).doesNotExist();
+        assertThat(logPane().text()).contains("bytes, saved ").contains("it holds a Bedrock key");
+    }
+
+    @Test
     @DisplayName("which folders in a zip are a backup's")
     void backupFolders() {
         assertThat(JRock.backupFolderOf("__JRock/jrock-log.txt")).isEqualTo("__JRock/");
@@ -136,7 +153,11 @@ class JRockRestoreTest extends JRockGuiFixture {
         assertThat(JRock.backupFolderOf("JRock/jrock-log.txt")).isEqualTo("JRock/");
         assertThat(JRock.backupFolderOf("__JRock.bak/x.zip")).isNull();
         assertThat(JRock.backupFolderOf("__JRockX/a")).isNull();
-        assertThat(JRock.backupFolderOf("other/__JRock/a")).isNull();
+        // One folder around it, as Windows' Compress to ZIP puts there - and no deeper.
+        assertThat(JRock.backupFolderOf("jrock-backup-2612170939/__JRock/a"))
+                .isEqualTo("jrock-backup-2612170939/__JRock/");
+        assertThat(JRock.backupFolderOf("a/b/__JRock/x")).isNull();
+        assertThat(JRock.backupFolderOf("__JRock/includes/x/__JRock/y")).isEqualTo("__JRock/");
     }
 
     @Test
