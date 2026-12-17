@@ -914,14 +914,14 @@ Dollars per **1 million tokens**, in and out. `*` is any region a model has no l
 for; `>N` is the price of a request of more than *N* input tokens (a long-context row, for the
 whole request); `-` is "known to have none". `#` starts a comment.
 
-**Your own prices, for cost control.** Configure → General → **Price**, under the Model, shows the
-chosen model's price in this region — from the list — and takes another, or one for a model the
-list has never heard of: pick a new model, type what it costs, OK, and every request to it is
-costed from then on. What you set is written to **`__JRock/model-prices.txt`** in the working
-folder, in the same format, and **its lines win over the list's**; empty both fields to take
-yours away again. Edit either file by hand just as well. The model dropdown shows each model's
-price beside its id, and the session report says the configured model's price and where it came
-from — or that it has none, and where to set one.
+**Your own prices, for cost control: a text file, not a form.** A price list is lines per model,
+per region and per request size — a structure a text editor handles and a form does not — so
+prices are **not edited in Configure**. Each working folder has **`__JRock/model-prices.txt`**,
+made at the first start with a comment saying what a line looks like and an example; add a line
+for a model the list has never heard of, or one that overrides the list's price, and **its
+lines win over the list's**. Configure → General says where it is, under the Model. The model
+dropdown shows each model's price beside its id, and the session report says the configured
+model's price and where it came from — or that it has none, and which file to add it to.
 
 The list is part of the [reproducible build](#finally-reproducible-builds) §37: it goes into the
 jar with its line endings as LF, is in `jrock-src.zip` beside `JRock.java`, and `jrock.jar.txt`
@@ -1418,9 +1418,9 @@ from inside the running application, and different for every way of launching it
   place to put one; a key is never copied into a folder it wasn't typed for. It gets a file of
   its own because it's a credential: it can be locked down, kept out of a copy of the
   configuration, or deleted on its own.
-- **`__JRock/model-prices.txt`** — this folder's own model prices, set in Configure → General →
-  **Price** or by hand, in the lines of [the price list](#the-price-list-jrock-model-pricestxt);
-  absent until one is set, and its lines win over the list's.
+- **`__JRock/model-prices.txt`** — this folder's own model prices, edited by hand, in the lines
+  of [the price list](#the-price-list-jrock-model-pricestxt); made at the first start with a
+  comment and an example, and its lines win over the list's.
 - **`__JRock/backup-password.txt`** — the [backup password](#the-backup-password-recommended), on
   one line, written by Configure → History when one is pasted, and absent until then. The one
   file in `__JRock/` that is **never put into a backup**.
@@ -4994,7 +4994,7 @@ that you cannot.
 
 ## Configure dialog (top-left button)
 
-![Configure's General tab: the working and prompts directories, the write-only key, the endpoint, the model, its price per 1M tokens, the model timeout with Clock beside it, and the backups: the autobackup and the backup password](images/windows-05-configure-general.png)
+![Configure's General tab: the working and prompts directories, the write-only key, the endpoint, the model and where its prices are set, the model timeout with Clock beside it, and the backups: the autobackup and the backup password](images/windows-05-configure-general.png)
 
 *Every send depends on this tab, and nothing here is guessed at: the key is write-only, the model
 is a free line over a dropdown of what the key can reach, and each row says which file keeps it.*
@@ -5016,7 +5016,7 @@ its `/` and `-`, and the dialog scrolls one way only — down.
 
 | Tab | Holds | Kept in |
 |---|---|---|
-| **General** | working directory, prompts directory, API key, endpoint, model and its price, the model timeout and Clock, the autobackup of the log and the backup password | `bedrock-key.txt`, and `jrock-config.txt` for the rest |
+| **General** | working directory, prompts directory, API key, endpoint, model (and where its prices are set), the model timeout and Clock, the autobackup of the log and the backup password | `bedrock-key.txt`, and `jrock-config.txt` for the rest |
 | **History** | your name, the Append limit with its extra answers, the Log display limit, the local prompt cache | `jrock-config.txt` |
 | **Files** | the three include switches (Markdown references, processed copies, whether a missing include stops a send), then in: Images DPI, how a PDF is included, how an RTF is, processed copies, Markdown references, whether a missing include stops a send — out: whether an exported DOCX or RTF opens | `jrock-config.txt` |
 | **Audio** | the speaker, the voices, the crackle, the microphone, transcribe, [Mic always on](#mic-always-on) §31 | `jrock-config.txt` — **absent in the browser**, which has neither to choose |
@@ -5053,7 +5053,7 @@ session report again, so what changed is visible in the log rather than taken on
   built into JRock, instead of Bedrock. No key is needed and nothing is sent anywhere; it
   answers with the two answers a real model gave in this README's screenshots, in turn, with
   the token counts they really had, and the price list costs it at **$0**. Ticked, the key, the
-  Model and its Price are greyed out and kept as they are for when it is off; the session
+  Model and the Prices line are greyed out and kept as they are for when it is off; the session
   report says so on its first line about the model. Kept per folder as `demo-mode$`. Fetch URL
   is not a model call and still goes out as ever.
 - **API endpoint** — free text: the **Chat Completions URL every request goes to**, in full
@@ -5076,11 +5076,9 @@ session report again, so what changed is visible in the log rather than taken on
   the list it already has and says it is unchanged. Re-asking regardless would make changing the
   narration voice cost an HTTP round trip to a models endpoint that was going to answer the same
   thing. A restart always asks.
-- **Price** — under the Model: the chosen model's price per 1M tokens, in and out, for this
-  endpoint's region, from [the price list](#the-price-list-jrock-model-pricestxt) §08 — with
-  a line saying where it came from, or that there is none. Change it, or type one for a model the
-  list does not know, and it is kept in `__JRock/model-prices.txt`; empty both fields to take
-  this folder's own price away again.
+- **Prices** — under the Model, a line saying where they are set: `__JRock/model-prices.txt`,
+  edited in any text editor, over [the price list](#the-price-list-jrock-model-pricestxt) §08 in
+  the jar. Not a form: a price list is lines per model, region and request size.
 - **Model timeout** — under the Model: how long a send waits for the answer before giving up, from
   10 seconds to 360, and **60** by default. A reasoning model on a long prompt can need minutes,
   and a quick one that has not answered in ten seconds is not going to. Kept per folder as

@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.8.0";
+    private static final String VERSION = "6.8.1";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -1565,7 +1565,27 @@ public class JRock {
 
     // The same for the key, which is read here but never written: an empty file is
     // created so there is somewhere obvious to put one, and that is all.
+    // The folder's own price list, made if it is not there, with what a line looks like
+    // and how to write one - so there is a file to open the moment somebody wants a price
+    // for a model the list in the jar does not know (see "Model prices").
+    private static void ensureFolderPrices() {
+        if (Files.exists(folderPricesFile())) return;
+        atomicWriteQuietly(folderPricesFile(),
+                "# This folder's model prices, for the cost line under each answer.\n"
+                + "# Lines here win over the price list in jrock.jar (jrock-model-prices.txt).\n"
+                + "#\n"
+                + "#   <model id>  <region or *>  <input $>  <output $>  [>N]\n"
+                + "#\n"
+                + "# Dollars per 1 million tokens, in and out. * is any region without a\n"
+                + "# line of its own; >N is the price of a request of more than N input\n"
+                + "# tokens; - is \"known to have none\". For example:\n"
+                + "#\n"
+                + "#   someone.new-model   us-east-1   3.00   15.00\n"
+                + "#   someone.new-model   us-east-1   6.00   22.50   >200000\n");
+    }
+
     private static void adoptKeyOfWorkingDir() {
+        ensureFolderPrices();
         String stored = readFileQuietly(keyFile());
         if (stored == null) {
             atomicWriteQuietly(keyFile(), "");
@@ -3918,7 +3938,8 @@ public class JRock {
         log.gray(tag != null
                 ? "Price: " + tag + " per 1M tokens (" + priceSource(model(), REGION) + ")"
                 : "Price: none known for " + model() + (REGION == null ? "" : " in " + REGION)
-                  + " - set one in Configure > General > Price to see what each request costs");
+                  + " - add a line for it to " + shown(folderPricesFile())
+                  + " to see what each request costs");
         // Only when the file sets it, and in full: a field that changes what every
         // request asks for has to be visible at the top of the log, not left to be
         // noticed in the raw request of the first send (see CONFIG_REQUEST_EXTRA).
@@ -9007,43 +9028,13 @@ public class JRock {
                     tag == null ? value : value + "   " + tag, index, selected, focused);
         });
 
-        // And the PRICE ROW under it: the chosen model's price in this region, from the
-        // price list, ready to be changed - or empty, ready to be set, for a model the
-        // list has no line for. Written to this folder's __JRock/model-prices.txt on OK.
-        javax.swing.JTextField priceInF = new javax.swing.JTextField(6);
-        javax.swing.JTextField priceOutF = new javax.swing.JTextField(6);
-        priceInF.setName("priceIn");
-        priceOutF.setName("priceOut");
-        javax.swing.JLabel priceNote = new javax.swing.JLabel(" ");
-        priceNote.setFont(priceNote.getFont().deriveFont(java.awt.Font.PLAIN));
-        priceNote.setForeground(java.awt.Color.GRAY);
-        Runnable showPrice = () -> {
-            Object item = modelF.getEditor().getItem();
-            String model = item == null ? "" : item.toString().trim();
-            double[] p = REGION == null ? null : priceFor(model, REGION, 0);
-            priceInF.setText(p == null ? "" : priceText(p[0]));
-            priceOutF.setText(p == null ? "" : priceText(p[1]));
-            String source = REGION == null ? null : priceSource(model, REGION);
-            priceNote.setText(REGION == null ? "no region in the endpoint: no price"
-                    : source != null ? source + ", " + REGION
-                    : "none known - set one for cost control");
-        };
-        modelF.addActionListener(e -> showPrice.run());
-        showPrice.run();
-        javax.swing.JPanel priceRow = new javax.swing.JPanel(
-                new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
-        priceRow.add(new javax.swing.JLabel("in $"));
-        priceRow.add(priceInF);
-        priceRow.add(new javax.swing.JLabel("out $"));
-        priceRow.add(priceOutF);
-        priceRow.add(new javax.swing.JLabel("per 1M tokens"));
-        priceRow.setToolTipText("What this model costs, per 1M tokens in and out - from "
-                + "jrock-model-prices.txt, or set here for a model it does not list. "
-                + "Changed, it is kept in __JRock/model-prices.txt; emptied, this folder's "
-                + "own price is taken away again.");
-        javax.swing.JPanel priceBox = new javax.swing.JPanel(new BorderLayout(0, 2));
-        priceBox.add(priceRow, BorderLayout.NORTH);
-        priceBox.add(priceNote, BorderLayout.SOUTH);
+        // PRICES ARE NOT EDITED HERE. A price list is lines per model, per region and per
+        // request size (see "Model prices") - a structure a text editor handles and a row
+        // of two fields does not. So the row only says where they are, and the dropdown
+        // above shows each model's price as the list gives it.
+        javax.swing.JLabel priceBox = hint("Set in " + shown(folderPricesFile())
+                + " - lines that win over the list in the jar (jrock-model-prices.txt). "
+                + "Edit it in any text editor.");
 
         // Narrate's output device: free text like the model, over a list that is filled
         // the first time somebody opens it (see listOnOpen). Empty by default, and
@@ -9697,16 +9688,14 @@ public class JRock {
             boolean real = !demoF.isSelected();
             keyF.setEnabled(real);
             modelF.setEnabled(real);
-            for (java.awt.Component part : priceBox.getComponents()) part.setEnabled(real);
-            for (java.awt.Component part : ((java.awt.Container) priceBox.getComponent(0))
-                    .getComponents()) part.setEnabled(real);
+            priceBox.setEnabled(real);
         };
         demoF.addActionListener(e -> demoEnables.run());
         demoEnables.run();
         demoModeF = demoF;
         addRow(general, c, row++, "API endpoint:", endpointF);
         addRow(general, c, row++, "Model:", modelF);
-        addRow(general, c, row++, "Price:", priceBox);
+        addRow(general, c, row++, "Prices:", priceBox);
         addRow(general, c, row++, "Model timeout:", timeoutRow);
         // THE BACKUPS, on General: an administrative matter - where the folder's copies
         // go and how they are locked - rather than part of the conversation.
@@ -10046,28 +10035,6 @@ public class JRock {
         String m = (selected == null ? "" : selected.toString().trim());
         if (!m.isEmpty()) { MODEL_ID = m; }
 
-        // The price: kept for this folder only when it differs from what it showed, and
-        // taken away when both fields were emptied. A number that is no number changes
-        // nothing.
-        if (!m.isEmpty() && REGION != null) {
-            String inText = priceInF.getText().trim(), outText = priceOutF.getText().trim();
-            double[] shownPrice = priceFor(m, REGION, 0);
-            if (inText.isEmpty() && outText.isEmpty()) {
-                if (pick(folderPrices(), m, REGION, 0) != null) setFolderPrice(m, REGION, null);
-            } else {
-                try {
-                    double[] priceTyped = { Double.parseDouble(inText.replace(',', '.')),
-                            Double.parseDouble(outText.replace(',', '.')) };
-                    if (priceTyped[0] >= 0 && priceTyped[1] >= 0 && (shownPrice == null
-                            || priceTyped[0] != shownPrice[0]
-                            || priceTyped[1] != shownPrice[1])) {
-                        setFolderPrice(m, REGION, priceTyped);
-                    }
-                } catch (NumberFormatException notANumber) {
-                    // left as it was
-                }
-            }
-        }
         Object timeout = timeoutF.getSelectedItem();
         if (timeout instanceof Integer) { chatTimeoutSeconds = (Integer) timeout; }
 
@@ -11537,7 +11504,7 @@ public class JRock {
             + "for stays yours.\n\n"
             + "bedrock-key.txt - the API key, on a line of its own, so it can be locked "
             + "down or deleted without touching anything else.\n\n"
-            + "model-prices.txt - the prices you set in Configure > General > Price, per 1M "
+            + "model-prices.txt - this folder's own model prices, edited by hand, per 1M "
             + "tokens, in the same lines as jrock-model-prices.txt in the jar - and these "
             + "win over those.\n\n"
             + "backup-password.txt - the backup password (Configure > General), the same "

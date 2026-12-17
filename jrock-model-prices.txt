@@ -1,7 +1,7 @@
 # JRock model prices - what a request costs, for the cost line under each answer and the
-# running total at startup. Plain text: edit it in any editor, or set a model's price in
-# Configure > General > Price, which writes the same kind of line into the working
-# folder's own __JRock/model-prices.txt (and that file wins over this one).
+# running total at startup. Plain text. To add or change a price, write the same kind of
+# line into the working folder's own __JRock/model-prices.txt - made at the first start,
+# with an example - whose lines win over this list's.
 #
 # One line per price:
 #
@@ -102,5 +102,5 @@ mistral.voxtral-small-24b-2507   ap-southeast-2  0.1030  0.3090
 jrock-llvm                       *               0       0
 
 # No price: Kimi K3 and GLM 5.3 (bedrock-runtime only, priced for cross-Region
-# inference alone), and every card that states none. Add a line, or set one in
-# Configure, and the cost line appears.
+# inference alone), and every card that states none. Add a line to
+# __JRock/model-prices.txt, and the cost line appears.
