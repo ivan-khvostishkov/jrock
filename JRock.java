@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.5.0";
+    private static final String VERSION = "6.5.1";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -12615,6 +12615,15 @@ public class JRock {
             if (choice != javax.swing.JOptionPane.OK_OPTION) return;
         }
 
+        // JRock's own writes into the folder being replaced stop here, before the line
+        // below is written: the log autosaving that line, the prompt autosaving a
+        // keystroke, each through a jrock<digits>.tmp that lives a few milliseconds - and
+        // a deletion that met one of those mid-way stopped the restore with half the
+        // folder gone (NoSuchFileException on the .tmp, first seen in the browser, whose
+        // storage is slow enough to make the race likely). What they would have written
+        // belongs to the folder that is going away; the restored one is read afresh.
+        Path heldRoot = root.toAbsolutePath().normalize();
+        writesHeldUnder = heldRoot;
         log.gray("Restoring " + shown(zip) + " into " + shown(target) + " ...");
         sendGate.accept(false);
         new SwingWorker<String, Void>() {
@@ -12627,19 +12636,33 @@ public class JRock {
                 // any backup (see writeBackup), and the folder is about to be replaced.
                 Path keptPassword = root.resolve(backupPasswordFile().getFileName());
                 String password = readFileQuietly(keptPassword);
+                // UNPACKED BESIDE IT FIRST, and only then swapped in: anything that goes
+                // wrong while reading the backup - a wrong password, a damaged zip, a
+                // full disk - leaves the folder as it was.
+                Path staging = target.resolve(BACKUP_ROOT + ".restoring");
                 try {
-                    // AN ENCRYPTED BACKUP IS OPENED WHOLE BEFORE ANYTHING IS DELETED: a
-                    // wrong password, or a damaged file, found halfway through the unpack
-                    // would leave the folder it replaces already gone.
                     checkBackupOpens(zip);
-                    deleteRecursively(root);
-                    files = unpackBackup(zip, target);
+                    deleteRecursively(staging);
+                    files = unpackBackup(zip, staging);
+                    // The swap, with no write of JRock's in flight: any that was running
+                    // finishes first, and any after it is dropped (see writesHeldUnder).
+                    synchronized (WRITE_LOCK) {
+                        deleteRecursively(root);
+                        moveTree(staging.resolve(BACKUP_ROOT), root);
+                    }
+                    deleteRecursively(staging);
+                    if (password != null && !Files.exists(keptPassword)) {
+                        Files.write(keptPassword, password.getBytes(StandardCharsets.UTF_8));
+                    }
                     return null;
                 } catch (IOException ex) {
+                    try {
+                        deleteRecursively(staging);
+                    } catch (IOException ignored) {
+                        // left for the cleanup; the message below is the one that matters
+                    }
                     return "Could not restore " + shown(zip) + " into " + shown(target) + ": "
                             + (ex.getMessage() != null ? ex.getMessage() : ex.toString());
-                } finally {
-                    if (password != null) atomicWriteQuietly(keptPassword, password);
                 }
             }
 
@@ -12651,6 +12674,7 @@ public class JRock {
                 } catch (Exception ex) {
                     failure = "Could not restore " + shown(zip) + " into " + shown(target) + ": " + ex;
                 }
+                writesHeldUnder = null;   // the log and the prompt save again from here on
                 if (failure != null) {
                     log.gray(failure);
                     log.gray("");
@@ -12793,25 +12817,84 @@ public class JRock {
     // Deletes a file or a directory tree, if it is there at all. Used on what JRock owns
     // and is about to write again: the JRock folder a restore replaces, and the earlier
     // xpdf conversion of a PDF under __JRock/includes/.
+    //
+    // A FILE THAT HAS GONE BY THE TIME ITS TURN COMES IS ALREADY DELETED, which is the
+    // whole of what was asked: a temporary file listed and then renamed away by whoever
+    // made it is not a failure. And one that appears in a folder after the folder was
+    // listed is caught by going round again, a few times, before giving up.
     private static void deleteRecursively(Path dir) throws IOException {
-        if (!Files.exists(dir)) return;
+        IOException last = null;
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            if (!Files.exists(dir, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return;
+            try {
+                deleteTreeOnce(dir);
+                return;
+            } catch (java.nio.file.DirectoryNotEmptyException grewMeanwhile) {
+                last = grewMeanwhile;
+            }
+        }
+        throw last;
+    }
+
+    private static void deleteTreeOnce(Path dir) throws IOException {
         Files.walkFileTree(dir, new java.nio.file.SimpleFileVisitor<Path>() {
             @Override
             public java.nio.file.FileVisitResult visitFile(
                     Path file, java.nio.file.attribute.BasicFileAttributes attrs)
                     throws IOException {
-                Files.delete(file);
+                Files.deleteIfExists(file);
                 return java.nio.file.FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public java.nio.file.FileVisitResult visitFileFailed(Path file, IOException failure)
+                    throws IOException {
+                if (failure instanceof java.nio.file.NoSuchFileException) {
+                    return java.nio.file.FileVisitResult.CONTINUE;   // gone already
+                }
+                throw failure;
             }
 
             @Override
             public java.nio.file.FileVisitResult postVisitDirectory(Path d, IOException failure)
                     throws IOException {
-                if (failure != null) throw failure;
-                Files.delete(d);
+                if (failure != null && !(failure instanceof java.nio.file.NoSuchFileException)) {
+                    throw failure;
+                }
+                Files.deleteIfExists(d);
                 return java.nio.file.FileVisitResult.CONTINUE;
             }
         });
+    }
+
+    // Moves a folder to where another has just been deleted: one rename where the
+    // filesystem can, and a copy of every file followed by the deletion of the original
+    // where it cannot (a filesystem that will not rename a folder - the browser's may not).
+    private static void moveTree(Path from, Path to) throws IOException {
+        if (!Files.exists(from)) {
+            Files.createDirectories(to);   // an archive with nothing in its folder
+            return;
+        }
+        try {
+            Files.move(from, to);
+            return;
+        } catch (IOException | UnsupportedOperationException noRename) {
+            // copied instead, below
+        }
+        java.util.List<Path> paths;
+        try (java.util.stream.Stream<Path> walk = Files.walk(from)) {
+            paths = walk.sorted().collect(java.util.stream.Collectors.toList());
+        }
+        for (Path p : paths) {
+            Path dest = to.resolve(from.relativize(p).toString());
+            if (Files.isDirectory(p)) {
+                Files.createDirectories(dest);
+            } else {
+                Files.copy(p, dest, java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                        java.nio.file.StandardCopyOption.COPY_ATTRIBUTES);
+            }
+        }
+        deleteRecursively(from);
     }
 
     // Whether a directory has nothing in it. A directory that isn't there counts as
@@ -26080,8 +26163,15 @@ public class JRock {
         }
     }
 
+    // A folder being replaced by a restore, whose writes are dropped until it is done
+    // (see showRestoreDialog): what the old session would write there belongs to the
+    // folder that is going away. Null the rest of the time.
+    private static volatile Path writesHeldUnder;
+
     private static void atomicWriteQuietly(Path target, String text) {
         synchronized (WRITE_LOCK) {
+            Path held = writesHeldUnder;
+            if (held != null && target.toAbsolutePath().normalize().startsWith(held)) return;
             Path tmp = null;
             try {
                 Path dir = target.toAbsolutePath().getParent();
