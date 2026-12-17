@@ -51,7 +51,7 @@ By Ivan Khvostishkov, with assistance of Kiro, Claude and JetBrains IntelliJ IDE
   - [The conversation](#the-conversation)
   - [The channels: speech, text and images](#the-channels-speech-text-and-images)
   - [Why text is vision too](#why-text-is-vision-too)
-  - [LLVM, not LLM](#llvm-not-llm)
+  - [LLVM, not LLM](#llvm-not-llm) — and foundation models
 - **§06** [JRock Web (in the browser)](#jrock-web-in-the-browser)
 - **§07** [Mobile support for iOS and Android](#mobile-support-for-ios-and-android)
   - [Working with PDFs](#working-with-pdfs)
@@ -526,7 +526,20 @@ ones that accept only text and return only text, and the ones that take or give 
 the everyday name and is understood here; **LLVM** is the accurate one. (Not to be confused with the
 LLVM compiler project, which shares the letters and nothing else.)
 
-**What is not an LLVM: a generative model with no language in it.** The clearest example is
+And every LLVM JRock talks to is a **foundation model** (also said *foundational model*): one
+model, trained once on a vast and broad body of data, that is then put to a great many tasks it
+was not built for one by one — answering, translating, summarising, reading a scanned letter —
+rather than a small model trained for a single job. It is the term Amazon Bedrock itself uses:
+Bedrock is a service for **foundation models (FMs)**, and the model cards JRock reads are theirs.
+
+| Term | Means | In JRock |
+|---|---|---|
+| **Foundation model (FM)** | A large model trained once on broad data, then used for many tasks it was not specifically trained for. Says how a model is made and used, not what it reads. | Every model on Bedrock, and so every model JRock sends to. |
+| **LLM** — large language model | The everyday name for a foundation model that works in language. | Understood everywhere in this README; not the word JRock uses for itself. |
+| **LLVM** — large language and vision model | The accurate name for the same models: language, and the vision of it that text is, or language as speech — whether they take text, images or audio, and give text or speech. **LLVMs are foundation models.** | What JRock calls every model it talks to. |
+
+**What is not an LLVM: a generative model with no language in it** — and, small and made for one
+job, no foundation model either. The clearest example is
 **AWS DeepComposer**, the first generative AI service from AWS — announced on **1 December 2019**,
 on the eve of re:Invent 2019, as a 32-key MIDI keyboard and a console for composing music with
 generative models, and retired on **17 September 2025**. It took notes and gave back notes:
