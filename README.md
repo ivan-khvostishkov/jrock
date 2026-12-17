@@ -974,7 +974,8 @@ gives its SHA-256 on a `Prices:` line.
   **Append the last N, standalone ones too: Ctrl+Shift+E, or Shift+click on Append.** For the
   question you sent standalone and now want to follow up — without clearing the log or sending
   it again with Append on. A dialog asks how many earlier **messages** go with the next one — a
-  question and an answer count one each — and **every answered message counts**, dated or not.
+  request and an answer count one each — and **every answered message counts**, dated or not.
+  The number has the focus, selected, when it opens: **Shift+click, type `3`, Enter**.
   The box then shows a **dash** — not ticked, not empty — and the count **grows by two with every
   exchange that comes back** (the question and its answer), so the conversation goes on from the
   point you pinned it at and nothing before it:
@@ -5259,7 +5260,10 @@ rather than repeated on every row.
   the crackle, not a system beep. It works on the device's own volume and mute (Java Sound's
   *Port* for it), so it applies to everything played there; a device with no such control is
   left as it is, said once in the log. While JRock speaks, a yellow **Speaker** dot blinks to the
-  left of the red **Mic** one in the bottom bar, so the Mic does not move; in half duplex the Mic
+  left of the red **Mic** one in the bottom bar, so the Mic does not move. On the other side,
+  after *Enter*, a dot in JRock's teal blinks while a request is out — while *Stop* is the
+  button — with the **seconds since it was sent** counting up beside it (`7 s`, then `1:05`):
+  how long the model has been thinking; in half duplex the Mic
   is not shown while JRock speaks — it hears nothing then — and the Speaker stands in its place.
   - **Speaker volume** — a slider and the same number typed, 0–100 %. Default 80. **The speaker's
     volume in either mode**: with the tick, the level while narrating; without it, the device's

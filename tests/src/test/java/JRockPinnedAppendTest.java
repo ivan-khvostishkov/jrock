@@ -96,6 +96,20 @@ class JRockPinnedAppendTest extends JRockGuiFixture {
         // robot's keystrokes and clicks can miss a dialog that has not taken the focus
         // (see JRockGuiFixture#press).
         final javax.swing.JSpinner count = ask.spinner("appendPinnedCount").target();
+        // The number has the focus, so a typed digit goes into it, not to OK.
+        final javax.swing.JTextField number =
+                ((javax.swing.JSpinner.DefaultEditor) count.getEditor()).getTextField();
+        org.assertj.swing.timing.Pause.pause(new org.assertj.swing.timing.Condition(
+                "the number to have the dialog's focus") {
+            @Override public boolean test() {
+                return GuiActionRunner.execute(new GuiQuery<Boolean>() {
+                    @Override protected Boolean executeInEDT() {
+                        java.awt.Window w = javax.swing.SwingUtilities.getWindowAncestor(number);
+                        return w != null && w.getMostRecentFocusOwner() == number;
+                    }
+                });
+            }
+        }, org.assertj.swing.timing.Timeout.timeout(10_000));
         GuiActionRunner.execute(new GuiQuery<Void>() {
             @Override
             protected Void executeInEDT() {

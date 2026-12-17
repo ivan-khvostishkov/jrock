@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.4.0";
+    private static final String VERSION = "6.5.0";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -4588,6 +4588,7 @@ public class JRock {
                       + (carried == 1 ? "" : "s") + ") ..."
                     : calling + " ...");
             // The line is not quite silent while the answer is on its way (see crackleOn).
+            requestStartedAt = System.currentTimeMillis();
             requestInFlight = true;
             crackleOn();
             SwingWorker<String[], Void> asking = new SwingWorker<String[], Void>() {
@@ -4786,6 +4787,41 @@ public class JRock {
         // See fitEnter, below, for what "room" means.
         sendSide.add(javax.swing.Box.createHorizontalStrut(ENTER_STRUT));
         sendSide.add(enterSends);
+        // HOW LONG THE MODEL HAS BEEN THINKING: while a request is out - while Stop is the
+        // button - a dot in JRock's teal, blinking like the Mic's and the Speaker's on the
+        // other side, and the seconds since it was sent, counting up. The other two say
+        // what is listening and what is speaking; this says how long the answer has been
+        // on its way, which is the thing anybody waiting wonders about.
+        javax.swing.JLabel waiting = new javax.swing.JLabel("0 s");
+        waiting.setName("waitingIndicator");
+        waiting.setFont(waiting.getFont().deriveFont(java.awt.Font.PLAIN));
+        waiting.setToolTipText("The model is thinking: seconds since the request was sent");
+        boolean[] waitLit = { true };
+        waiting.setIcon(new javax.swing.Icon() {
+            @Override public void paintIcon(java.awt.Component c, java.awt.Graphics g,
+                                            int x, int y) {
+                if (!waitLit[0]) return;
+                java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
+                g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING,
+                        java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(BRAND);
+                g2.fillOval(x, y + 1, 9, 9);
+                g2.dispose();
+            }
+            @Override public int getIconWidth() { return 9; }
+            @Override public int getIconHeight() { return 11; }
+        });
+        waiting.setIconTextGap(5);
+        waiting.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 12, 0, 0));
+        waiting.setVisible(false);
+        new javax.swing.Timer(500, e -> {
+            boolean on = requestInFlight;
+            waitLit[0] = !waitLit[0] || !waiting.isVisible();   // lit the moment it appears
+            if (on) waiting.setText(waitedFor(System.currentTimeMillis() - requestStartedAt));
+            if (on != waiting.isVisible()) waiting.setVisible(on);
+            waiting.repaint();
+        }).start();
+        sendSide.add(waiting);
         javax.swing.JPanel extendSide = new javax.swing.JPanel(
                 new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 0, 0));
         // THE SPEAKER, while JRock is speaking: a yellow dot, blinking, and "Speaker" - the
@@ -6755,6 +6791,8 @@ public class JRock {
     // keeps going; while the agent records or narrates it pauses (see crackleHeld),
     // since the microphone would hear it and the voice would be spoken over.
     private static volatile boolean requestInFlight = false;
+    // When the request in flight was sent, for the Waiting indicator's seconds.
+    private static volatile long requestStartedAt = 0;
     private static volatile boolean crackleForAutomation = false;
 
     // Starts the crackle, if a tone is set and one is not going already. Returns at once.
@@ -7553,12 +7591,33 @@ public class JRock {
                 new javax.swing.SpinnerNumberModel(start, 0, available, 1));
         count.setName("appendPinnedCount");
         javax.swing.JPanel ask = new javax.swing.JPanel(new BorderLayout(0, 8));
-        ask.add(new javax.swing.JLabel("<html>How many earlier messages - a question and "
+        ask.add(new javax.swing.JLabel("<html>How many earlier messages - a request and "
                 + "an answer are one each - go with the next one?<br>This log has "
                 + available + " - the ones sent without Append count too.<br><br>Every "
                 + "exchange from now on adds two more, until you click Append.</html>"),
                 BorderLayout.NORTH);
         ask.add(count, BorderLayout.CENTER);
+        // THE NUMBER HAS THE FOCUS when the dialog opens, all of it selected: Shift+click,
+        // type 3, Enter - and not a keystroke lost to an OK button that has the focus
+        // instead. Enter in the number is OK, as it would be on the button.
+        javax.swing.JFormattedTextField number =
+                ((javax.swing.JSpinner.DefaultEditor) count.getEditor()).getTextField();
+        number.addAncestorListener(new javax.swing.event.AncestorListener() {
+            @Override public void ancestorAdded(javax.swing.event.AncestorEvent e) {
+                SwingUtilities.invokeLater(() -> {
+                    number.requestFocusInWindow();
+                    number.selectAll();
+                });
+            }
+            @Override public void ancestorRemoved(javax.swing.event.AncestorEvent e) { }
+            @Override public void ancestorMoved(javax.swing.event.AncestorEvent e) { }
+        });
+        number.addActionListener(e -> {
+            javax.swing.JRootPane root = SwingUtilities.getRootPane(number);
+            if (root != null && root.getDefaultButton() != null) {
+                SwingUtilities.invokeLater(() -> root.getDefaultButton().doClick());
+            }
+        });
         int answer = javax.swing.JOptionPane.showConfirmDialog(frame, ask,
                 "Append the last ...", javax.swing.JOptionPane.OK_CANCEL_OPTION,
                 javax.swing.JOptionPane.QUESTION_MESSAGE);
@@ -14359,6 +14418,12 @@ public class JRock {
             out.write((byte) (sample >> 8));
         }
         return out.toByteArray();
+    }
+
+    // The Waiting indicator's text: "7 s", and past a minute "1:05".
+    static String waitedFor(long millis) {
+        long s = Math.max(0, millis / 1000);
+        return s < 60 ? s + " s" : (s / 60) + ":" + String.format(java.util.Locale.ROOT, "%02d", s % 60);
     }
 
     // ---- Mic always on ------------------------------------------------------
