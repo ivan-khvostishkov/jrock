@@ -17,3 +17,10 @@
   block, then "Or, if you want to modify the source and run it in place (no build step):",
   then a `sh` block whose only line is `java JRock.java`. Insert new material anywhere
   before that final chapter's ending - never after it, and never in place of it.
+- **Words follow the README's Glossary (§05)**, in the UI, the log, comments, identifiers
+  and the README alike: the operator's message is a **request** (not a "question"), the
+  assistant's is an **answer** (not a "reply"), and both are **messages**; the **prompt** is
+  the text not sent yet; the person is the **operator** (the models' "user"); a model's ask of
+  an agent is a **helper request**; the models are **LLVMs** and **foundation models**.
+  HTTP's "request"/"response", API names ("Chat Completions", "Responses") and e-mail
+  replies keep their own words.

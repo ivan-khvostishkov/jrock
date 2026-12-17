@@ -3889,14 +3889,14 @@ public final class JRockThunderbird {
                         + (sent.failure() == null ? "no reason given" : sent.failure()));
             }
             java.nio.file.Path file = JRock.automationMessageFile("assistant", sent.assistant());
-            if (file == null) throw new Stop("the reply was not written to __JRock/messages/.");
+            if (file == null) throw new Stop("the answer was not written to __JRock/messages/.");
             try {
                 String refined = new String(Files.readAllBytes(file),
                         StandardCharsets.UTF_8).trim();
-                if (refined.isEmpty()) throw new Stop("the reply was empty.");
+                if (refined.isEmpty()) throw new Stop("the answer was empty.");
                 return refined;
             } catch (IOException ex) {
-                throw new Stop("the reply could not be read: " + ex.getMessage());
+                throw new Stop("the answer could not be read: " + ex.getMessage());
             }
         }
     }

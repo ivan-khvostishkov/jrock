@@ -206,7 +206,7 @@ class JRockReplyPayloadTest extends JRockGuiFixture {
         awaitTheWholeExchange();
 
         assertThat(theReply()).describedAs("the reply, as written to __JRock/messages/")
-                .isEqualTo("(no text in the reply; see the raw response below)");
+                .isEqualTo("(no text in the answer; see the raw response below)");
         assertThat(includesDirectory()).describedAs("__JRock/includes/").doesNotExist();
     }
 

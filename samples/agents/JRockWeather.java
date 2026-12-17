@@ -89,7 +89,7 @@ public final class JRockWeather {
             "^(?:(.*?)\\s*,\\s*)?" + LABEL + "\\s*:\\s*(" + NUMBER + ")\\s*,\\s*"
             + LABEL + "\\s*:\\s*(" + NUMBER + ")\\s*$", Pattern.CASE_INSENSITIVE);
 
-    // An address in the model's reply: the first thing that looks like one.
+    // An address in the model's answer: the first thing that looks like one.
     private static final Pattern ADDRESS = Pattern.compile("https?://[^\\s<>\"'`()\\[\\]{}]+",
             Pattern.CASE_INSENSITIVE);
 
@@ -226,11 +226,11 @@ public final class JRockWeather {
         }
     }
 
-    // The address in the model's reply, if it is one this agent answers with (see
+    // The address in the model's answer, if it is one this agent answers with (see
     // invalidAddress).
     private static String address(String reply) {
         Matcher m = ADDRESS.matcher(reply);
-        if (!m.find()) throw new Stop("the model's reply has no address in it: \"" + reply + "\".");
+        if (!m.find()) throw new Stop("the model's answer has no address in it: \"" + reply + "\".");
         String url = m.group().replaceAll("[.,;:!?]+$", "");
         String why = invalidAddress(url);
         if (why != null) throw new Stop(url + " " + why);
@@ -262,7 +262,7 @@ public final class JRockWeather {
         JRock.Sent sent = JRock.automationSend(REPLY_TIMEOUT_MS);
         if (!sent.ok()) throw new Stop("the model did not answer: " + sent.failure());
         String reply = read(JRock.automationMessageFile("assistant", sent.assistant()));
-        if (reply == null) throw new Stop("the reply was not written to __JRock/messages/.");
+        if (reply == null) throw new Stop("the answer was not written to __JRock/messages/.");
         return reply.trim();
     }
 

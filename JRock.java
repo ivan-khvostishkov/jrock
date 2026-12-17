@@ -14,7 +14,7 @@
 //
 // Persistence (crash recovery + full local history):
 //   Everything lives under a "__JRock" subfolder of the working directory (named so it
-//   cannot be mistaken for a folder of the user's own; see JROCK_DIR).
+//   cannot be mistaken for a folder of the operator's own; see JROCK_DIR).
 //   - Prompt: autosaved to __JRock/jrock-prompt.txt on every keystroke (full rewrite
 //     via an atomic temp-file swap, so a crash can't corrupt it).
 //   - Conversation log + dialog: the on-screen transcript is persisted to
@@ -60,7 +60,7 @@
 //   backend retains conversation state (stored responses, previous_response_id,
 //   etc.) server-side. We deliberately avoid that. For security and transparency
 //   JRock stores NOTHING on the backend; all history lives ONLY locally, as plain
-//   visible files in the __JRock/ folder that the user fully owns and controls. This
+//   visible files in the __JRock/ folder that the operator fully owns and controls. This
 //   is the opposite of a browser client, where session data can be squirreled away
 //   non-transparently in cookies, sessionStorage, IndexedDB, etc. Chat Completions
 //   is stateless: each request carries its own context (see "Extend" mode), so
@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.5.3";
+    private static final String VERSION = "6.6.0";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -146,7 +146,7 @@ public class JRock {
     // and can be changed at runtime in the Configure dialog.
     private static String ENDPOINT = DEFAULT_ENDPOINT;
     // Where ENDPOINT came from, phrased for the startup log; null for the built-in
-    // default and once the user sets it in the Configure dialog.
+    // default and once the operator sets it in the Configure dialog.
     private static String endpointSource = null;
 
     // The AWS region, read back out of the endpoint (see regionOfEndpoint): the model
@@ -167,7 +167,7 @@ public class JRock {
     private static final int CHAT_TIMEOUT_DEFAULT    = 60;
     private static volatile int chatTimeoutSeconds   = CHAT_TIMEOUT_DEFAULT;
     private static final int CONNECT_TIMEOUT_SECONDS = 30;
-    // Downloading a page or an image the user asked for (see fetchUrl). Not
+    // Downloading a page or an image the operator asked for (see fetchUrl). Not
     // an API call at all - some other server's, on a link that may well be slow -
     // so it gets the same patience as a completion rather than the model list's.
     private static final int URL_TIMEOUT_SECONDS     = 60;
@@ -350,7 +350,7 @@ public class JRock {
     // kind opens there. One instance PER PURPOSE, because these files live in
     // different places in practice: included documents and images wherever the
     // source material is, exported logs somewhere else again. Keeping them apart means
-    // exporting a log never drops the user where they last included a file - a
+    // exporting a log never drops the operator where they last included a file - a
     // directory away from what they wanted.
     //
     // The two prompt dialogs (Ctrl+O, Ctrl+S) deliberately have NO ChooserDir: both
@@ -376,7 +376,7 @@ public class JRock {
         // Same directory, with a default file name pre-filled (for Save dialogs).
         java.io.File startFile(String name) { return new java.io.File(dir.toFile(), name); }
 
-        // Records where the user ended up, once they've confirmed the dialog.
+        // Records where the operator ended up, once they've confirmed the dialog.
         void remember(javax.swing.JFileChooser chooser) {
             java.io.File current = chooser.getCurrentDirectory();
             if (current != null) dir = current.toPath();
@@ -399,7 +399,7 @@ public class JRock {
 
     // Where the log's selection, or the log, was last saved or exported to, kept in the
     // folder's settings so the next start opens there too. Wanted most in the browser,
-    // where the place a file is saved to is /files/downloads/ (or wherever the user
+    // where the place a file is saved to is /files/downloads/ (or wherever the operator
     // keeps them) and the working directory is somewhere nobody looks; without it every
     // reload sent the save dialog back there. Absent, or a folder that is gone: the
     // working directory, as before. See rememberLogSaveDir.
@@ -945,7 +945,7 @@ public class JRock {
     }
     // All JRock files live under a "__JRock" subfolder of the working directory.
     //
-    // THE TWO UNDERSCORES ARE THE POINT. The working directory is the user's own folder -
+    // THE TWO UNDERSCORES ARE THE POINT. The working directory is the operator's own folder -
     // their documents, their scans, their project - and a subfolder called "JRock" sat in
     // the middle of it looking like one more of their own, sorted in among them and easy
     // to lose. "__JRock" sorts to the top of every listing, reads as something the tool
@@ -953,7 +953,7 @@ public class JRock {
     // the trick __MACOSX plays in a zip, for the same reason.
     //
     // Not ".jrock", deliberately: a leading dot makes the folder hidden on macOS and
-    // Linux and in most file dialogs, and this is a folder the user is invited to open,
+    // Linux and in most file dialogs, and this is a folder the operator is invited to open,
     // read, copy and back up (see folderNotes). Hiding it would be the opposite of what
     // it is for.
     static final String JROCK_DIR = "__JRock";
@@ -1227,7 +1227,7 @@ public class JRock {
 
     // ---- Settings files (__JRock/bedrock-key.txt, __JRock/jrock-config.txt) -----
     // Nothing is read from the environment. Settings live in the working folder, in
-    // files the user can open, edit, copy and back up - the same promise the log and
+    // files the operator can open, edit, copy and back up - the same promise the log and
     // the prompt make. An environment variable is the opposite: set in a shell that is
     // gone by the time anything goes wrong, invisible from inside the running
     // application, and different for every way of launching it.
@@ -1833,10 +1833,10 @@ public class JRock {
     // Up to 5.2.0 the folder was called JRock/; from 5.3.0 it is __JRock/ (see JROCK_DIR).
     // This is the one place that knows both, and it runs before anything reads or writes a
     // file: a folder left under the old name holds the log, the transcript, the key and
-    // the settings, and starting beside it under the new name would look to the user like
+    // the settings, and starting beside it under the new name would look to the operator like
     // every one of those had been lost.
     //
-    // SO NOTHING IS READ UNTIL THE FOLDER HAS ONE NAME. The user is told what has to
+    // SO NOTHING IS READ UNTIL THE FOLDER HAS ONE NAME. The operator is told what has to
     // happen and offered the rename; if it is declined or it fails, JRock stops rather
     // than starts empty. Stopping is recoverable - the folder is still there, and a
     // rename in Explorer is all it takes - while a session started in the wrong folder
@@ -1874,7 +1874,7 @@ public class JRock {
 
         // Both folders, both with something in them: this one cannot be guessed at. A
         // rename would have to merge, and a merge of two logs, two configs and two keys
-        // is a decision about which is yours - so it is handed back to the user whole.
+        // is a decision about which is yours - so it is handed back to the operator whole.
         if (Files.exists(current)) {
             String both = "Two JRock folders are in\n" + workingDir + "\n\n"
                     + LEGACY_JROCK_DIR + "\\ - the name used up to version 5.2.0\n"
@@ -1897,7 +1897,7 @@ public class JRock {
         } catch (IOException | RuntimeException ex) {
             // The usual reason is a file in there being held open - an editor on the log,
             // an Explorer window inside the folder, a sync client mid-upload - and every
-            // one of those is fixed by the user in a second and nothing like it is fixed
+            // one of those is fixed by the operator in a second and nothing like it is fixed
             // by retrying. So: what failed, what to do, and stop.
             refuse("Could not rename the folder",
                     "Renaming\n" + legacy + "\nto\n" + current + "\nfailed:\n"
@@ -1958,7 +1958,7 @@ public class JRock {
 
     // How JRock says it will not work in a folder: one message, in a dialog where there is
     // a screen and on stdout where there is not. At startup there is no log yet - the log
-    // lives in the folder this is about - so this is the whole of what the user gets to
+    // lives in the folder this is about - so this is the whole of what the operator gets to
     // read, and it has to carry the fix as well as the problem.
     private static void refuse(String title, String message) {
         System.out.println(message);
@@ -2047,7 +2047,7 @@ public class JRock {
             }
             System.out.println("Attached: " + (tokens.length() == 0
                     ? input.getText().trim() : tokens));
-            System.out.println("Refer to it by that token in the next --cli question.");
+            System.out.println("Refer to it by that token in the next --cli request.");
             return 0;
         }
 
@@ -2391,7 +2391,7 @@ public class JRock {
     }
 
     // The same setting from the Configure dialog, which replaces whatever
-    // --prompts-dir asked for - the dialog is the later word, and the one the user is
+    // --prompts-dir asked for - the dialog is the later word, and the one the operator is
     // looking at. Unlike the command line, a directory that doesn't exist yet is
     // CREATED: this path was typed or browsed to deliberately, just like the working
     // directory a few lines above it, and refusing it would be the odd one out.
@@ -2491,7 +2491,7 @@ public class JRock {
     private static final DateTimeFormatter STAMP_FMT =
             DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS");
 
-    // Human-readable local date/time in the user's locale (e.g. "Mon, 14 Sep 2026,
+    // Human-readable local date/time in the operator's locale (e.g. "Mon, 14 Sep 2026,
     // 10:01"). Used for the startup line and, with Append on, the dialog header
     // timestamps.
     //
@@ -2554,7 +2554,7 @@ public class JRock {
     //
     // Still not localized, and that is a different question: the sentences are in English
     // because the model reads them, and a model asked in Russian answers in Russian
-    // whatever language it was told the time in. humanNow is the user's copy.
+    // whatever language it was told the time in. humanNow is the operator's copy.
     private static String contextMessage(boolean clock) {
         String who = operatorName.trim();
         if (!clock && who.isEmpty()) return null;
@@ -2942,7 +2942,7 @@ public class JRock {
         // Starts a new log: the old file is RENAMED, not emptied - to jrock-log-<stamp>.txt
         // beside it, stamped like the files in messages/ - and only then is the window
         // cleared and an empty jrock-log.txt written. Nothing is lost: the gray lines
-        // (costs, errors, what was included) stay in the renamed file for the user to
+        // (costs, errors, what was included) stay in the renamed file for the operator to
         // read and delete when they like, as the messages stay in messages/.
         //
         // One atomic rename, under the same lock as every log write, so the file is
@@ -2978,11 +2978,11 @@ public class JRock {
         // Whether there is any content at all (an empty log needs no save prompt).
         boolean isEmpty() { return entries.isEmpty(); }
 
-        // The text the user has highlighted in the log pane, or null when nothing
+        // The text the operator has highlighted in the log pane, or null when nothing
         // is selected. Save log copy and Print narrow themselves to this when it is
         // present, so an excerpt can be exported without the whole transcript. It
         // is the text AS SHOWN (so in "Dialog only" mode the hidden gray lines are
-        // absent), which is what the user selected and therefore expects to get.
+        // absent), which is what the operator selected and therefore expects to get.
         String selectedText() {
             String sel = pane.getSelectedText();
             return (sel == null || sel.isEmpty()) ? null : sel;
@@ -3855,7 +3855,7 @@ public class JRock {
         } else if (installedPrompts() != null) {
             log.gray("Prompts: " + shown(installedPrompts()) + " (beside jrock.jar)");
         }
-        // App identity + local date/time in the user's locale/format.
+        // App identity + local date/time in the operator's locale/format.
         log.gray("JRock version " + VERSION + " - " + humanNow());
         if (hadLog) {
             log.gray("Loaded previous log from __JRock/jrock-log.txt");
@@ -4286,7 +4286,7 @@ public class JRock {
             }
         }
 
-        // Input area for the user's prompt.
+        // Input area for the operator's prompt.
         JTextArea input = new JTextArea(initialPrompt, 3, 20);
         input.setLineWrap(true);
         input.setWrapStyleWord(true);
@@ -4373,11 +4373,12 @@ public class JRock {
                 + "writes the answer into the log under its header (Ctrl+Enter). Every "
                 + "@img, @txt and @audio token in the prompt is checked first and the file "
                 + "behind it sent with the message; one that is missing stops the send, "
-                + "which is a checkbox in Configure. The prompt, the answer and the clock "
+                + "which is a checkbox in Configure. The request, the answer and the clock "
                 + "each get their own file in __JRock/messages/, and the gray lines that "
                 + "follow say what was called, what it cost, and where it went. While "
-                + "an answer is on its way the button reads Stop, a dot added every second, and pressing "
-                + "it - after a question, so a thumb cannot do it by accident - abandons "
+                + "an answer is on its way the button reads Stop..., a teal dot after Enter "
+                + "counts the seconds, and pressing it - after you confirm, so a thumb "
+                + "cannot do it by accident - abandons "
                 + "the answer and frees the button. AWS may still charge for what the "
                 + "model generated: stopping ends the waiting, not the work. Ctrl+Enter "
                 + "never stops anything, so the prompt you are typing meanwhile can end "
@@ -4400,7 +4401,7 @@ public class JRock {
                 "Enter sends the prompt as well as Ctrl+Enter; Shift+Enter is always a "
                 + "new line. Off when JRock starts, and not remembered");
         explains(enterSends, "Enter", "What the Enter key does in the prompt. Ticked, it "
-                + "sends - which is quick for one-line questions. Unticked, it types a new "
+                + "sends - which is quick for one-line requests. Unticked, it types a new "
                 + "line, so a prompt can be written in paragraphs with no risk of half of "
                 + "it going early. Ctrl+Enter always sends and Shift+Enter always types a "
                 + "new line, whichever way this stands.\n\n"
@@ -4543,7 +4544,7 @@ public class JRock {
             String cached = promptCacheOn && history.isEmpty()
                     ? cachedAnswer(prompt, cachedFrom) : null;
             if (cached != null) {
-                log.gray("Local prompt cache: this prompt was answered before - reusing "
+                log.gray("Local prompt cache: this request was answered before - reusing "
                         + shown(cachedFrom[0])
                         + ", with no call to Bedrock.");
                 log.gray("");
@@ -4618,7 +4619,7 @@ public class JRock {
                     crackleOff();   // quiet before a word of the answer is said or shown
                     // Whatever comes out of the block below, one of the two is what an
                     // automation waiting on this send is told (see sendFinished).
-                    String failure = "the reply was lost.";
+                    String failure = "the answer was lost.";
                     try {
                         String[] result = get();
                         // result[0] = "1" success / "0" failure.
@@ -4660,7 +4661,7 @@ public class JRock {
                         log.gray("Stopped waiting for the answer. The request had already "
                                 + "reached the model, so AWS may still charge for the "
                                 + "tokens it generated - there is no cost line for it "
-                                + "here because no reply came back to count.");
+                                + "here because no answer came back to count.");
                         log.gray("Your prompt is untouched.");
                         log.gray("");
                     } catch (Exception ex) {
@@ -4987,7 +4988,7 @@ public class JRock {
         frame.add(split, BorderLayout.CENTER);
         frame.add(buttonBar, BorderLayout.SOUTH);
 
-        // Ctrl+S: save a COPY of the current prompt to a file the user chooses.
+        // Ctrl+S: save a COPY of the current prompt to a file the operator chooses.
         // The persistent jrock-prompt.txt autosave is unaffected.
         frame.getRootPane().getInputMap(javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW).put(
                 KeyStroke.getKeyStroke(KeyEvent.VK_S, InputEvent.CTRL_DOWN_MASK), "jrock-save-prompt");
@@ -4997,7 +4998,7 @@ public class JRock {
             }
         });
 
-        // Ctrl+Shift+S: save a COPY of the current log to a file the user chooses.
+        // Ctrl+Shift+S: save a COPY of the current log to a file the operator chooses.
         // Marks the log as exported (see LogView.markLogCopySaved).
         //
         // It was Ctrl+L, and L read as LOAD - sitting next to Ctrl+O, which really does
@@ -5052,7 +5053,7 @@ public class JRock {
         });
 
         // Ctrl+P opens the system print dialog for the log pane. JTextComponent.print()
-        // handles pagination and shows the native dialog, where the user can pick a
+        // handles pagination and shows the native dialog, where the operator can pick a
         // printer (including "Microsoft Print to PDF" on Windows) or save to PDF.
         frame.getRootPane().getInputMap(javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW).put(
                 KeyStroke.getKeyStroke(KeyEvent.VK_P, InputEvent.CTRL_DOWN_MASK), "jrock-print");
@@ -5218,7 +5219,7 @@ public class JRock {
                 }
             }
         });
-        // Not in the browser, which has no disk of the user's to open anything on and no
+        // Not in the browser, which has no disk of the operator's to open anything on and no
         // shell to hand a name to - the same reason its menu has no such item.
         if (!isCheerpJ()) {
             frame.getRootPane().getInputMap(javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW)
@@ -5423,7 +5424,7 @@ public class JRock {
         // Beside it, for the other kind of address in the log: a file on this machine.
         // Greyed out unless the WHOLE selection looks like a local name, and nothing is
         // started until the click has found something there (see localPathIn). Not in
-        // the browser, where there is no disk of the user's to open anything on and no
+        // the browser, where there is no disk of the operator's to open anything on and no
         // shell to hand a name to.
         javax.swing.JMenuItem openFileItem = isCheerpJ() ? null
                 : addMenuItem(logMenu, "Open local file", () -> {
@@ -5980,7 +5981,7 @@ public class JRock {
     }
 
     // A menu item acting on a text component, which then takes focus back so the
-    // caret is where the user continues typing (or, in the log, so the selection
+    // caret is where the operator continues typing (or, in the log, so the selection
     // they just copied stays highlighted).
     private static javax.swing.JMenuItem addEditItem(javax.swing.JPopupMenu menu, String label,
                                                      javax.swing.text.JTextComponent comp,
@@ -6152,7 +6153,7 @@ public class JRock {
         if (all.isEmpty()) return;      // nothing fetched yet: nothing to filter
 
         // Raised while this code is the one changing the box, so that the events its own
-        // swaps fire are not read back as the user doing something.
+        // swaps fire are not read back as the operator doing something.
         boolean[] filtering = { false };
 
         editor.addKeyListener(new java.awt.event.KeyAdapter() {
@@ -6334,7 +6335,7 @@ public class JRock {
     // ---- Automation API (public) -------------------------------------------
     // The window, driven from outside it: a program in the same JVM does what a user
     // would do by hand - load a prompt, include a file, press Send, read the reply -
-    // while the user watches it happen. See agentic-samples/ for one that chains
+    // while the operator watches it happen. See agentic-samples/ for one that chains
     // the two sample prompts into a document archive.
     //
     // Why a public API at all. Chaining prompts is a habit rather than a one-off (see
@@ -6818,7 +6819,7 @@ public class JRock {
     }
 
     // An automation's crackle waits while the microphone is open or a voice is reading
-    // something out. A request's never does: it is the user waiting on the model.
+    // something out. A request's never does: it is the operator waiting on the model.
     private static boolean crackleHeld() {
         return !requestInFlight && (micOpen() || narration != null);
     }
@@ -7418,10 +7419,10 @@ public class JRock {
                 failure = latch.await(Math.max(0, timeoutMillis),
                         java.util.concurrent.TimeUnit.MILLISECONDS)
                         ? sendFailure
-                        : "no reply within " + timeoutMillis + " ms.";
+                        : "no answer within " + timeoutMillis + " ms.";
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
-                failure = "interrupted while waiting for the reply.";
+                failure = "interrupted while waiting for the answer.";
             }
             onEdt(() -> live.sendGate.accept(false));   // held again between the steps
         }
@@ -8002,7 +8003,7 @@ public class JRock {
     // Mic always on during an automation: true lifts the mute automationBegin put on it,
     // so JRock listens for speech as it does by hand; false puts the mute back, and
     // stops a recording it started where it is. Returns null, or why nothing will be
-    // heard - the setting is the user's, and this only lifts the automation's mute; it
+    // heard - the setting is the operator's, and this only lifts the automation's mute; it
     // never turns the microphone on by itself.
     public static String automationListen(boolean on) {
         String problem = requireAutomation();
@@ -8863,7 +8864,7 @@ public class JRock {
     // the log's backup), Files (Images DPI, how a
     // PDF and an RTF are read), Audio (the speaker and the microphone, where there are
     // any) and Window (its size and where on the screen it sits).
-    // Returns true if the user applied changes (so the caller re-inits the session).
+    // Returns true if the operator applied changes (so the caller re-inits the session).
     //
     // One word per tab, because four titles have to fit side by side across the width of
     // a phone: a title long enough to be a phrase is a tab strip that scrolls, with the
@@ -8892,7 +8893,7 @@ public class JRock {
         javax.swing.JPanel cwdRow = dirRow(frame, cwdF, "Choose working directory");
 
         // The prompts directory, shown as the path actually in effect rather than as
-        // an empty field meaning "wherever the working directory is": the user is being
+        // an empty field meaning "wherever the working directory is": the operator is being
         // asked where their prompts live, and the honest answer is a path. Which is why
         // what happens on OK depends on whether this was EDITED, not on what it contains
         // - see the apply block.
@@ -9457,11 +9458,11 @@ public class JRock {
                 + "[Text: ...](notes.txt) for anything else. A model reads it as the "
                 + "file's place in the text, and the DOCX export places a picture there.");
         javax.swing.JCheckBox cacheF = new javax.swing.JCheckBox(
-                "Local prompt cache: answer a prompt sent before from __JRock/messages/",
+                "Local prompt cache: answer a request sent before from __JRock/messages/",
                 promptCacheOn);
         cacheF.setName("promptCacheOn");
         cacheF.setFont(cacheF.getFont().deriveFont(java.awt.Font.PLAIN));
-        cacheF.setToolTipText("A prompt identical to one answered before - same text, same "
+        cacheF.setToolTipText("A prompt identical to a request answered before - same text, same "
                 + "included files - gets that answer again, with no call to Bedrock. Every "
                 + "file in __JRock/messages/ counts: delete the ones whose answers should not "
                 + "be reused. Not for a prompt that goes with Append's earlier messages.");
@@ -9553,7 +9554,7 @@ public class JRock {
         timeoutF.setSelectedItem(chatTimeoutSeconds);
         timeoutF.setFont(timeoutF.getFont().deriveFont(java.awt.Font.PLAIN));
         timeoutF.setToolTipText("How long a send waits for the model's answer before "
-                + "giving up. A reasoning model on a long prompt can need minutes.");
+                + "giving up. A reasoning model on a long request can need minutes.");
         javax.swing.JPanel timeoutRow = new javax.swing.JPanel(new BorderLayout(12, 0));
         timeoutRow.add(timeoutF, BorderLayout.WEST);
         // Clock, on the same line: it was a checkbox on the main window's bottom bar, but
@@ -9935,7 +9936,7 @@ public class JRock {
             applyPromptsDir(frame, promptsText);
         }
 
-        // API key: only set if the user typed something - an empty field means "keep
+        // API key: only set if the operator typed something - an empty field means "keep
         // whatever is already in effect".
         //
         // Written to the working folder's key file, which is the one place a key is
@@ -11438,7 +11439,7 @@ public class JRock {
     // It is in the Help window and behind the status label beside Configure, which is to
     // say two taps from the window at most. That matters more than it looks: this is
     // where the prompt, the transcript, every message ever sent, the API key and the
-    // settings live, and it is a folder the user is meant to open, read, copy and back
+    // settings live, and it is a folder the operator is meant to open, read, copy and back
     // up. A list of what is in it is what makes that an invitation rather than a dig.
     private static String folderNotes() {
         return
@@ -11596,9 +11597,9 @@ public class JRock {
                : "");
 
         return keyNote
-            + "Clearing the log only clears jrock-log.txt (and the window); the "
-            + "per-message files in __JRock/messages/ are never deleted, so your inputs "
-            + "and outputs are preserved.\n\n"
+            + "New log renames jrock-log.txt aside and starts a fresh one (and clears the "
+            + "window); the per-message files in __JRock/messages/ are never deleted, so "
+            + "your requests and answers are preserved.\n\n"
             + "Clock and the date in the log are two different things. Clock sends the "
             + "model the local time and zone with each message; the date printed after a "
             + "role header, which Append turns on, is written for you and is never sent. "
@@ -12947,7 +12948,7 @@ public class JRock {
     }
 
     // Where CheerpJ starts a JAR in the browser: its own writable mount, which is
-    // the working directory until the user opens one of their own.
+    // the working directory until the operator opens one of their own.
     private static final Path CHEERPJ_HOME = Paths.get("/files");
 
     // Names the window and its taskbar icon after the working directory. Applied at
@@ -12967,7 +12968,7 @@ public class JRock {
     //
     // There is no name at a filesystem root, and none worth showing while the browser
     // sits in CheerpJ's mount: that would title the window "files - JRock" and label
-    // the icon "FIL" after a folder the user never chose. A folder they did choose is
+    // the icon "FIL" after a folder the operator never chose. A folder they did choose is
     // named here exactly as on the desktop.
     private static String titleFolder() {
         if (isCheerpJ() && workingDir.equals(CHEERPJ_HOME)) return null;
@@ -13039,7 +13040,7 @@ public class JRock {
         return img;
     }
 
-    // Opens a URL in the user's default browser (a mailto: in the mail program), which
+    // Opens a URL in the operator's default browser (a mailto: in the mail program), which
     // opens it in a new tab or window by its own settings. java.awt.Desktop first;
     // where that is missing or refuses - some Linux desktops have no BROWSE - the
     // platform's own opener: rundll32 url.dll on Windows, open on macOS, xdg-open
@@ -13097,7 +13098,7 @@ public class JRock {
     // the time anybody clicked anyway. Only after that does an external process see the
     // name.
     //
-    // The name is the user's own choice out of the text in front of them, and the file
+    // The name is the operator's own choice out of the text in front of them, and the file
     // is opened as double-clicking it would open it. A path a model printed into its
     // answer is in the log like any other, so what is opened is worth a glance first -
     // the same glance Explorer asks for.
@@ -13248,7 +13249,7 @@ public class JRock {
     // is none. Only the classic "Desktop" voices are SAPI 5 voices; a newer (OneCore)
     // one that Settings lists may be invisible to System.Speech.
     //
-    // The speaker is the user's to name, and nobody else's. Windows moves its default
+    // The speaker is the operator's to name, and nobody else's. Windows moves its default
     // device to whatever was plugged in last - a headset, a Bluetooth speaker across the
     // room, a monitor's audio - and System.Speech can only play on that default. So SAPI
     // does not play at all here: it renders raw PCM into its stdout, and JRock plays that
@@ -15293,7 +15294,7 @@ public class JRock {
     // own - webkitSpeechRecognition - sends the audio to a server of somebody else's,
     // which is not what JRock promises about a working folder (see transcribeAvailable).
     //
-    // The first recording raises the browser's permission prompt, which is the user's to
+    // The first recording raises the browser's permission prompt, which is the operator's to
     // answer and may take as long as they like: this thread is waiting on it, not the
     // window, and a refusal is a line in the log like any other failure.
     private static void recordInBrowser(JTextArea input, LogView log, boolean extend) {
@@ -15502,7 +15503,7 @@ public class JRock {
     }
 
     // Opens the native print dialog for the log pane. JTextComponent.print()
-    // paginates and shows the dialog, where the user can pick a printer (including
+    // paginates and shows the dialog, where the operator can pick a printer (including
     // "Microsoft Print to PDF" on Windows) or save to PDF.
     //
     // If text is selected in the log pane, only the selection is printed. print()
@@ -15656,7 +15657,7 @@ public class JRock {
     }
 
     // ---- Include file (Ctrl+I) ---------------------------------------------
-    // Lets the user pick files to include, and includes each the way includeFile says:
+    // Lets the operator pick files to include, and includes each the way includeFile says:
     // by its type, read the way the Configure dialog says for the two types with more
     // than one reading (a PDF as page images, an HTML folder or text; an RTF as Markdown
     // or as is), from a processed copy under __JRock/includes/ or where it lies, with or without a
@@ -15719,7 +15720,7 @@ public class JRock {
         // Off the EDT, because a PDF include runs Ghostscript and waits for it: on a
         // big document that is minutes, and on the EDT nothing would repaint for all
         // of them - not the "Converting PDF with Ghostscript: ..." line, not gs's own
-        // page-by-page progress, not even the window. The user would see a frozen
+        // page-by-page progress, not even the window. The operator would see a frozen
         // application and no explanation. Everything that touches a widget from here
         // hops back onto the EDT with onEdt().
         final java.io.File[] files = selected;
@@ -16172,7 +16173,7 @@ public class JRock {
         boolean image = kind.equals("img");
         Path included = includeProcessedCopies ? includeCopyOf(file, act.log, image) : file;
         String as = kind;
-        // Named after the file that was picked, not the copy: that is the one the user
+        // Named after the file that was picked, not the copy: that is the one the operator
         // knows by name.
         String target = act.target(file);
         onEdt(() -> includeOne(act.input, act.log, act.extend, included, as, image, null,
@@ -16297,7 +16298,7 @@ public class JRock {
     //
     // For work started on a background thread that still has to read or change a
     // widget: Swing components are not thread-safe, and the prompt's document in
-    // particular is being edited by the user at the same time.
+    // particular is being edited by the operator at the same time.
     private static void onEdt(Runnable body) {
         if (SwingUtilities.isEventDispatchThread()) {
             body.run();
@@ -16323,7 +16324,7 @@ public class JRock {
     // stays. In the browser build an uploaded file lands in CheerpJ's /uploads, and
     // that is gone after a reload - taking the path INCLUDES remembers with it, so
     // the includes reloaded at the next start would name a file that no longer exists.
-    // A copy under __JRock/includes/ is in the folder the user owns, next to the log that
+    // A copy under __JRock/includes/ is in the folder the operator owns, next to the log that
     // names it.
     //
     // A failed copy is reported and the original included anyway: the point of
@@ -16334,7 +16335,7 @@ public class JRock {
     //
     // An image gets one thing more: a copy is a new file, which is the moment at which
     // it can be made no larger than it needs to be - see downscaledCopy. isImage says
-    // whether to try, the filter the user chose being what decides that.
+    // whether to try, the filter the operator chose being what decides that.
     private static Path includeCopyOf(Path file, LogView log, boolean isImage) {
         Path dir = includesDir();
         try {
@@ -16542,7 +16543,7 @@ public class JRock {
     // left out because a GIF may be an animation and ImageIO would hand back its first
     // frame - a downscale that quietly throws the rest of the file away. WEBP is left
     // out because the JDK has no reader for it at all. Both are copied at full size
-    // instead, which keeps the file the file the user chose.
+    // instead, which keeps the file the file the operator chose.
     private static String imageWriteFormat(String name) {
         String lower = name.toLowerCase(java.util.Locale.ROOT);
         if (lower.endsWith(".png")) return "png";
@@ -16728,7 +16729,7 @@ public class JRock {
         // Dedup: if this exact token is already in the prompt (or, in extend mode,
         // in any prior human turn), don't insert a duplicate - just keep the
         // re-registered mapping above. This avoids duplicate tags after a restart
-        // when the user reattaches files.
+        // when the operator reattaches files.
         boolean alreadyPresent = input.getText().contains(inc.token);
         if (!alreadyPresent && extend) {
             for (String[] turn : limitHistory(log.dialogHistory(), historyLimit, historyExtra)) {
@@ -16769,7 +16770,7 @@ public class JRock {
     // the reload reads back, and the warning about a format the request cannot carry.
     //
     // Two callers put the lines in two different places. includeOne types them into the
-    // prompt, which is an include the user made. saveReplyPayload puts them in the
+    // prompt, which is an include the operator made. saveAnswerPayload puts them in the
     // answer, which is a picture or a recording the model sent back - the same include
     // in every other respect, and deliberately so: one hash, one log format, one set of
     // rules about references, and one thing for the exports to resolve.
@@ -17018,7 +17019,7 @@ public class JRock {
     // An address copied out of a document seldom comes alone: a list dash in front, a
     // comma or a full stop behind, a closing bracket from the sentence it sat in. These
     // cut the address out of that, for Fetch URL and for "Open URL in new tab" in the
-    // log, so the user can copy or select carelessly and still get the address.
+    // log, so the operator can copy or select carelessly and still get the address.
 
     // An address as written in running text: http(s):// or www., up to the first
     // character no URL in a sentence carries. What trails it is then trimmed by
@@ -17305,7 +17306,7 @@ public class JRock {
         }
 
         // The address the bytes really came from, which is not always the one asked
-        // for. It names the file below; the link stays the address the user gave, that
+        // for. It names the file below; the link stays the address the operator gave, that
         // being the one they can go back to.
         URI finalUri = uri;
         try {
@@ -18074,7 +18075,7 @@ public class JRock {
         // Named for the WHOLE of the PDF's name, extension and all - "report.pdf.html"
         // and "report.pdf.txt" - which is how every other conversion names its output
         // (see includesDir). The stem alone would make "report.txt" out of "report.pdf",
-        // and that is a name a text file of the user's own can already have: everything
+        // and that is a name a text file of the operator's own can already have: everything
         // an include is made from shares one folder, so a conversion must not be able to
         // land on top of something that was put there.
         String name = pdf.getFileName().toString();
@@ -19642,7 +19643,7 @@ public class JRock {
     // The file is handed to the first one as a Ghostscript string parameter rather than
     // written into the PostScript, so a Windows path full of backslashes needs no
     // escaping. -dNOSAFER goes with it because SAFER will not let a PostScript program
-    // open a file at all - not even one the user picked in a chooser a moment ago. The
+    // open a file at all - not even one the operator picked in a chooser a moment ago. The
     // second names the file as an ordinary input, which SAFER allows.
     private static int pdfPageCount(String gsConsole, Path pdf, LogView log) {
         if (gsConsole == null) return -1;
@@ -20757,7 +20758,7 @@ public class JRock {
                 // SILENT, because the exception is the answer. Without a handler of its
                 // own the parser prints "[Fatal Error] :2:41: Element type..." to stderr
                 // and THEN throws - and both callers already say what could not be read,
-                // in the log where the user is looking (see svgKey, which turns this into
+                // in the log where the operator is looking (see svgKey, which turns this into
                 // "An inline SVG could not be placed"). The default handler's line is a
                 // second report of the same thing, in a place nobody is reading, in the
                 // middle of whatever else a build or a shell was printing.
@@ -24356,7 +24357,7 @@ public class JRock {
     // user/assistant alternation that several models on mantle insist on.
     //
     // The clock goes out exactly as the checkbox says, for every model and every kind of
-    // include. It is not moved into the user's turn, not dropped behind your back and not
+    // include. It is not moved into the operator's request, not dropped behind your back and not
     // switched off for you when a request also carries a recording: folding it into the
     // message would gain nothing - it is a text model's feature, it makes no
     // difference to a transcription, and a request that quietly disagrees with the checkbox
@@ -24481,7 +24482,7 @@ public class JRock {
                     .build();
             HttpClient client = HttpClient.newBuilder()
                     .connectTimeout(Duration.ofSeconds(CONNECT_TIMEOUT_SECONDS))
-                    // Links move, and a link that has moved is still the link the user
+                    // Links move, and a link that has moved is still the link the operator
                     // pasted. NORMAL rather than ALWAYS: it declines an https address
                     // that redirects to http, which is a downgrade nobody asked for.
                     .followRedirects(HttpClient.Redirect.NORMAL)
@@ -24782,7 +24783,7 @@ public class JRock {
     // family ("any", "ipv4" or "ipv6") is handed to the page's client as the fetch
     // option ipFamily. A browser's own fetch() has no such setting - the browser picks the
     // protocol itself - so the stock client cannot honour it; a client that can (one that
-    // goes through a proxy of the user's, say) says which address it used in <via>:
+    // goes through a proxy of the operator's, say) says which address it used in <via>:
     //   -> "<status>\n<content-type>\n<final url>\n<via>\n<base64 body>"
     static native String browserHttpFetch(String url, int timeoutSeconds, String family);
 
@@ -24870,7 +24871,7 @@ public class JRock {
     // browserNarrate BLOCKS until the reading is over, as browserHttpSend blocks until
     // the reply arrives: the narration runs on a thread of its own either way, and a
     // call that returns when the voice stops is what lets the log say so. "Narrate with"
-    // crosses as the comma-separated list the user typed, and the language this text was
+    // crosses as the comma-separated list the operator typed, and the language this text was
     // found to be in (see narrationLanguage) - the page picks between the voices by them,
     // the way NARRATE_SCRIPT does with Windows' (see narrateInBrowser).
     static native String browserNarrateVoices();
@@ -25201,17 +25202,17 @@ public class JRock {
         int outputSymbols = reply.length();
 
         // A picture or a recording in the reply: saved under __JRock/includes/, with the
-        // reference and the token for it appended to the answer (see saveReplyPayload).
+        // reference and the token for it appended to the answer (see saveAnswerPayload).
         // After the counts above, which measure the model's own text - these two lines
         // are JRock's, and a picture is not text symbols in any case.
-        String payloadLines = saveReplyPayload(resp.body, log);
+        String payloadLines = saveAnswerPayload(resp.body, log);
         if (payloadLines != null) {
             reply = reply.isEmpty() ? payloadLines : reply + "\n\n" + payloadLines;
         }
         if (reply.isEmpty()) {
             // Neither text nor anything saved. An empty turn in the transcript would say
             // nothing at all; the raw response below is where the answer is.
-            reply = "(no text in the reply; see the raw response below)";
+            reply = "(no text in the answer; see the raw response below)";
         }
 
         // Token counts come from the API's "usage" object (best-effort parse).
@@ -25680,7 +25681,7 @@ public class JRock {
     //
     // A content that is not a string means the reply has no text, which "" says: a
     // model answering with a picture sends "content":null and puts the picture in the
-    // binary field beside it (see saveReplyPayload). Taking the next quoted thing in the
+    // binary field beside it (see saveAnswerPayload). Taking the next quoted thing in the
     // JSON for the reply instead would report the name of the field after it as the
     // model's own words.
     private static String extractContent(String json) {
@@ -25765,7 +25766,7 @@ public class JRock {
     //
     // Null when the reply carries no payload, or none that a prompt could carry back -
     // the file is saved either way, and the log says which of the two happened.
-    private static String saveReplyPayload(String responseBody, LogView log) {
+    private static String saveAnswerPayload(String responseBody, LogView log) {
         String[] payload = extractBinaryPayload(responseBody);
         if (payload == null) return null;
 
@@ -25775,7 +25776,7 @@ public class JRock {
             // wrapped it would still be sending the same picture.
             bytes = java.util.Base64.getMimeDecoder().decode(payload[0]);
         } catch (IllegalArgumentException ex) {
-            log.gray("The reply carried " + fmtNum(payload[0].length()) + " characters of "
+            log.gray("The answer carried " + fmtNum(payload[0].length()) + " characters of "
                     + "data that are not base64, so nothing was saved: " + ex.getMessage());
             return null;
         }
@@ -25794,7 +25795,7 @@ public class JRock {
 
         String kind = named == null ? null : includeKindOf(file);
         if (kind == null) {
-            log.gray("What it is is not said in the reply and not in the bytes, so it has "
+            log.gray("What it is is not said in the answer and not in the bytes, so it has "
                     + "no @-token: the file above is the whole of it.");
             return null;
         }
@@ -25827,15 +25828,15 @@ public class JRock {
             Path target = includeCopyTarget(dir, LocalDateTime.now().format(STAMP_FMT)
                     + "." + ext, hash);
             if (Files.exists(target)) {
-                log.gray("The reply's " + ext + " was already saved: " + shown(target));
+                log.gray("The answer's " + ext + " was already saved: " + shown(target));
             } else {
                 Files.write(target, bytes);
-                log.gray("Saved the " + ext + " the reply carried (" + fmtNum(bytes.length)
+                log.gray("Saved the " + ext + " the answer carried (" + fmtNum(bytes.length)
                         + " bytes): " + shown(target));
             }
             return target;
         } catch (IOException | RuntimeException ex) {
-            log.gray("Could not save the " + fmtNum(bytes.length) + " bytes the reply "
+            log.gray("Could not save the " + fmtNum(bytes.length) + " bytes the answer "
                     + "carried into " + shown(dir) + ": " + ex.getMessage());
             return null;
         }
@@ -26118,7 +26119,7 @@ public class JRock {
     // is typically held only a few milliseconds, so we RETRY the move a few times
     // with a short backoff, which resolves it without losing data or leaving junk.
     //
-    // On total failure we DO NOT delete the temp file (leave it for the user to
+    // On total failure we DO NOT delete the temp file (leave it for the operator to
     // inspect/clean up) and only log the cause to STDOUT.
     private static final Object WRITE_LOCK = new Object();
     private static final int WRITE_ATTEMPTS = 5;
@@ -26211,7 +26212,7 @@ public class JRock {
                 }
                 // All atomic attempts failed transiently. Target keeps its previous
                 // contents; the next autosave will retry. Leave the temp file for
-                // the user to inspect/clean up.
+                // the operator to inspect/clean up.
                 System.out.println("[JRock] write failed for " + target
                         + " after " + WRITE_ATTEMPTS + " attempts, tmp=" + tmp
                         + " on thread " + Thread.currentThread().getName()
@@ -26310,7 +26311,7 @@ public class JRock {
                 promptCachePending = null;
             }
             log.gray("Local prompt cache: " + fmtNum(promptCache.size())
-                    + " answered prompt(s) in __JRock/messages/");
+                    + " answered request(s) in __JRock/messages/");
         }
     }
 

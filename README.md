@@ -25,10 +25,10 @@ place. It asks something of you in return, as Vim does: the keys are worth learn
 ([there are twenty](#keyboard-shortcuts) §34), the files are yours to keep, and nothing is hidden
 behind a service that could change its mind.
 
-![A fresh JRock session: the startup report, a question, and the answer with what the send cost](images/windows-03-the-answer-in-the-log.png)
+![A fresh JRock session: the startup report, a request, and the answer with what the send cost](images/windows-03-the-answer-in-the-log.png)
 
 *One turn, in a folder called `Demo` — which is also where the window title and its `DEM` icon
-come from. The question and the attached page are still in the prompt; the answer is above it,
+come from. The request and the attached page are still in the prompt; the answer is above it,
 with the masked raw request and response and the token stats under it. Every picture in this
 README is taken by the build, by driving this program through its own automation API.*
 
@@ -73,7 +73,7 @@ By Ivan Khvostishkov, with assistance of Kiro, Claude and JetBrains IntelliJ IDE
   - [Cleaning up (the window menu)](#cleaning-up-the-window-menu)
 - **§14** [Multimodal includes (Ctrl+I)](#multimodal-includes-ctrli)
   - [What an audio include is sent as](#what-an-audio-include-is-sent-as)
-  - [A picture or a recording in the reply](#a-picture-or-a-recording-in-the-reply)
+  - [A picture or a recording in the answer](#a-picture-or-a-recording-in-the-answer)
   - [Fetching a URL](#fetching-a-url)
   - [Includes that outlive the session](#includes-that-outlive-the-session)
 - **§15** [Converting what you include: PDF, RTF, DOCX, XLSX](#converting-what-you-include-pdf-rtf-docx-xlsx)
@@ -162,8 +162,8 @@ By Ivan Khvostishkov, with assistance of Kiro, Claude and JetBrains IntelliJ IDE
   ([**Clock**](#clock) §10).
 - **Backup and restore the whole working folder** as one `.zip` - by hand, or by itself after
   five minutes of not touching the prompt ([**backup and restore**](#backup-and-restore) §13).
-- **Markdown export** of an answer as **RTF or DOCX**, written in-process — the model replies in
-  Markdown, and a selected reply becomes a document a word processor, or a layout application,
+- **Markdown export** of an answer as **RTF or DOCX**, written in-process — the model answers in
+  Markdown, and a selected answer becomes a document a word processor, or a layout application,
   opens with its headings, tables and **the pictures it was given** intact
   ([**Markdown export**](#markdown-export-rtf-and-docx) §30).
 - **A prompt library in plain files** — a folder of `.txt` prompts you can chain into a
@@ -215,7 +215,7 @@ throughout**:
   standard — no style names, but everything opens it.
 
 The point of all this is a question you never have to ask: *what can this Markdown be converted
-to, and with which tool?* The reply you are reading is **already one keystroke from the shape
+to, and with which tool?* The answer you are reading is **already one keystroke from the shape
 you need it in** — whether that shape is a page out of the printer, a file somebody else can
 edit, or copy flowing into a layout. And the loop closes, because a transcript printed to PDF
 with Ctrl+P can be included straight back as page images in the next prompt.
@@ -476,6 +476,7 @@ asks: what is the difference between a message and an answer?
 | **Request** | The operator's message: what is sent to the model. Also called *the operator's message*, elsewhere a *user message*. **In the models' own terminology this is the *prompt*** — what a model is prompted with — and its answer the *completion* or *response*; JRock keeps the word *prompt* for the text before it is sent (see **Prompt**, the next row). | Written to `-operator.txt` when sent. Its includes go with it. |
 | **Prompt** | The text being written in the prompt box, **before** it is sent. Sent, it becomes a **request** (see **Request**, the row above), and *that* is what the models call the prompt: JRock's prompt is the text not sent yet, theirs is the text they were sent. | `__JRock/jrock-prompt.txt`, saved as you type; Ctrl+O / Ctrl+S load and save one. |
 | **Answer** | The assistant's message: what comes back. Also called *the assistant's message*, elsewhere a *response* or a *completion*. **An answer is always a message; a message is not always an answer.** | Written to `-assistant.txt`. **Extra answers** (Configure → History) counts answers only, without the requests they answered. |
+| **Helper request** | An answer addressed to a program rather than to the operator: the model asking one of JRock's agents for something — *"I need your mail: 7 days"*, *"I need the web: search …"* — which the agent fetches and hands back as the next request. Still an answer in JRock's terms; the operator never hears it. | The [push-to-talk](#the-first-agent-push-to-talk-jrockpushtotalkjava) agent's loop (§20): up to five of them in one turn. |
 | **Exchange** | A request and the answer to it. | What the local prompt cache keeps: a request's text, and the answer that followed it. |
 | **Include** (attachment) | A file attached to a request, by a token in the prompt — `@img`, `@txt`, `@audio` and the rest. Part of the request, not a message of its own. | Ctrl+I; copied under `__JRock/includes/`. The three switches about includes head Configure → Files. |
 | **Log** | The record of the conversation **and** of what JRock did: every message, and JRock's own gray lines between them. | The window's upper pane, and `__JRock/jrock-log.txt`. **New log** puts it aside under a date and starts a fresh one. |
@@ -792,7 +793,7 @@ the **Sponsor** button at the top of this repository ;)
     (`POST /model/{modelId}/count-tokens` → `{"inputTokens": n}`), which prices a prompt
     *before* it is sent and is documented to match what the same input would be charged.
     Mantle has no such operation, and the Chat Completions schema has none either — token
-    counts arrive only in a reply's `usage`, i.e. after paying for it. But not every model
+    counts arrive only in an answer's `usage`, i.e. after paying for it. But not every model
     is on runtime (several of the cards below list no runtime APIs at all), so the count
     would be available for some models and not others — which is the same split that made
     mantle the choice in the first place.
@@ -808,7 +809,7 @@ the **Sponsor** button at the top of this repository ;)
 | API surface | one: **Chat Completions** | per-model operations | one, and *stateful* |
 | Auth | **Bedrock API key**, a Bearer token | SigV4 or a key | — |
 | Where the conversation lives | **in the request**, every time | in the request | on the **backend** |
-| Price before sending | no — `usage` comes back **with the reply** | `CountTokens`, for the models that are on it | — |
+| Price before sending | no — `usage` comes back **with the answer** | `CountTokens`, for the models that are on it | — |
 | What JRock stores on anybody's server | **nothing** | — | a conversation id |
 
 ### HTTP transport
@@ -976,23 +977,23 @@ gives its SHA-256 on a `Prices:` line.
   minute must not be one file). The day and month are abbreviated and the names and their order
   are your locale's own: a header is a role and a date on one line, and spelled out in full it is
   wider than a phone's screen. **`JRock` is written after an answer's time, and your own name
-  after a question's** — if you have given one in [Configure](#configure-dialog-top-left-button) §29;
-  without it a question's header ends at the time. A transcript read a year later is a
+  after a request's** — if you have given one in [Configure](#configure-dialog-top-left-button) §29;
+  without it a request's header ends at the time. A transcript read a year later is a
   conversation between two parties neither of whom is otherwise named on it, and a log from a
   folder an agent works in is one where *who* is the question. That timestamp is also what
   Append goes by:
   it sends **only the messages that were sent with Append ticked**, and their answers. Untick
-  it to ask a **side question**, and the question and its answer stay out of the conversation:
+  it to ask a **side request**, and the request and its answer stay out of the conversation:
   tick it again and the dialog goes on as if they had never been asked. The headers are kept in
   `jrock-log.txt`, so this holds after a restart too.
 
   **Append the last N, standalone ones too: Ctrl+Shift+E, or Shift+click on Append.** For the
-  question you sent standalone and now want to follow up — without clearing the log or sending
+  request you sent standalone and now want to follow up — without clearing the log or sending
   it again with Append on. A dialog asks how many earlier **messages** go with the next one — a
   request and an answer count one each — and **every answered message counts**, dated or not.
   The number has the focus, selected, when it opens: **Shift+click, type `3`, Enter**.
   The box then shows a **dash** — not ticked, not empty — and the count **grows by two with every
-  exchange that comes back** (the question and its answer), so the conversation goes on from the
+  exchange that comes back** (the request and its answer), so the conversation goes on from the
   point you pinned it at and nothing before it:
 
   ```
@@ -1057,7 +1058,7 @@ gives its SHA-256 on a `Prices:` line.
 
   Which is also why **the prompt stays editable while an answer is on its way**: the text that
   went to the model was taken at the moment you pressed Send, so nothing you type afterwards can
-  reach it. Write the next question while this one is being answered.
+  reach it. Write the next prompt while this request is being answered.
 
 - **Stop**, when an answer is taking too long or you have changed your mind. While a
   request is in flight the Send button reads **Stop...**, centred and still, on a **pale teal**
@@ -1068,7 +1069,7 @@ gives its SHA-256 on a `Prices:` line.
 
   ```
   Stopped waiting for the answer. The request had already reached the model, so AWS may still
-  charge for the tokens it generated - there is no cost line for it here because no reply came
+  charge for the tokens it generated - there is no cost line for it here because no answer came
   back to count.
   Your prompt is untouched.
   ```
@@ -1101,7 +1102,7 @@ gives its SHA-256 on a `Prices:` line.
   came back at once and one that took the whole timeout are different problems.
 
   One line, and **nothing at all** when the cost is unknown — a model the price list has no
-  line for, a region it has none for, or a reply that came back without `usage` counts to
+  line for, a region it has none for, or an answer that came back without `usage` counts to
   multiply. The rates themselves are not reprinted per request: they belong to the list, and
   the question a stats block answers is what this one cost. The
   smaller the amount, the more digits it gets — down to a hundredth of a cent — so a cheap
@@ -1122,7 +1123,7 @@ gives its SHA-256 on a `Prices:` line.
 - **The raw request is logged the moment it is sent**, right under the *Calling* line, so what
   went out can be read while the answer is still on its way — a reasoning model can take
   minutes. The answer (or the error), the raw response and the stats follow when it comes back.
-- The **raw request and raw response** are shown for debugging, but prompt/reply/attachment
+- The **raw request and raw response** are shown for debugging, but request/answer/attachment
   content is **masked** (shown by hash/placeholder) so the transcript isn't a noisy duplicate
   and included files stay referenced only by hash. The response `id` is elided after its
   first few characters (`"id":"chatcmpl-abcd<...>"`) — in full it is long enough on its own
@@ -1132,7 +1133,7 @@ gives its SHA-256 on a `Prices:` line.
   carry binary written out as text: a generated image is a megabyte of base64 on one line,
   a recording is the same again, and a model may add a signature of its own of a few
   hundred thousand characters beside either. Masked, what is left of such a response is one
-  readable screen that still says what came back and where it sat in the reply:
+  readable screen that still says what came back and where it sat in the answer:
 
   ```
   {"choices":[{"finish_reason":"stop","index":0,"logprobs":null,"message":{"audio":
@@ -1142,11 +1143,11 @@ gives its SHA-256 on a `Prices:` line.
   ```
 
   A value is masked when it is long (80 characters or more) and made up only of base64,
-  base64url or hex characters, so a reply of prose is never touched — its spaces and
+  base64url or hex characters, so an answer of prose is never touched — its spaces and
   punctuation are outside that alphabet. Field names are never masked, however long: the
   name is what makes the masked line mean anything. The payload itself is not lost by
   being masked here: a picture or a recording is [saved as an
-  include](#a-picture-or-a-recording-in-the-reply) before the dump is built.
+  include](#a-picture-or-a-recording-in-the-answer) before the dump is built.
 - Both headers **name the file that half of the exchange was written to** under
   [`__JRock/messages/`](#persistence-crash-recovery--full-local-history) §11, with the arrow the
   direction it went:
@@ -1158,11 +1159,11 @@ gives its SHA-256 on a `Prices:` line.
 
   The dump is masked and those files are not, so this is one glance from the line in the log
   to the text it stands for, rather than a folder to be searched by the timestamp of a send. A
-  send that failed wrote no reply file, and its response header stays bare.
+  send that failed wrote no answer file, and its response header stays bare.
 
 ![Two timestamped turns with Append and Dialog only both on](images/windows-04-two-turns-history-and-dialog-only.png)
 
-*Append (Ctrl+E) with Dialog only (Ctrl+D): the second question — "Answer from the page only" —
+*Append (Ctrl+E) with Dialog only (Ctrl+D): the second request — "Answer from the page only" —
 is answered against the page attached to the first, because the whole prior dialog was resent.
 Every gray line is hidden, so what's left is a clean, copy-pastable transcript, and the header
 timestamps keep the order of these stateless turns visible.*
@@ -1188,8 +1189,8 @@ is **answered again from that answer, with no call to Bedrock**:
 Local prompt cache: this prompt was answered before - reusing __JRock/messages/20261009-101500-120-assistant.txt, with no call to Bedrock.
 ```
 
-in place of the `Calling [xai.grok-4.3] at /openai/v1/chat/completions ...` line, and the reply is logged as a
-reply like any other. "Answered before" means **any** message in `__JRock/messages/` — not only
+in place of the `Calling [xai.grok-4.3] at /openai/v1/chat/completions ...` line, and the answer is logged as an
+answer like any other. "Answered before" means **any** message in `__JRock/messages/` — not only
 the ones the log still shows: every `-operator.txt` there, by the SHA-256 of its text, paired
 with the `-assistant.txt` written after it. A request that failed has no answer after it and is
 not in the cache. The same text names the same files: its `@img`/`@txt` tokens are hashes, and
@@ -1530,7 +1531,7 @@ Setting it here beats waiting for JRock to grow a checkbox for each one.
 | What you put in it | What happens |
 |---|---|
 | `{"temperature":0.2}` | every request carries it; the startup log prints it in full |
-| `{"modalities":["text","image"]}` | what [a picture in the reply](#a-picture-or-a-recording-in-the-reply) §14 needs from some models |
+| `{"modalities":["text","image"]}` | what [a picture in the answer](#a-picture-or-a-recording-in-the-answer) §14 needs from some models |
 | a field the endpoint rejects | the endpoint's own error, in the log, with the raw request beside it |
 | `{"model":"something-else"}` | goes out as written — JRock has no opinion, including about fields it also sets |
 | a paste missing its last brace | reported in the startup log and ignored; sends carry on without it |
@@ -1653,7 +1654,7 @@ pages deleted — so it is counted and deleted as the one thing it is. That is t
 folder is touched at all.
 
 **`__JRock/messages/` is never touched**, and that is the point of doing this by hand rather than on
-a timer: the messages are the transcript's own evidence — every request and every reply, in full,
+a timer: the messages are the transcript's own evidence — every request and every answer, in full,
 as text — and text is nothing. A thousand exchanges is a few megabytes, and what was actually
 said is the one thing anybody asks for a year later. The log, the prompt, the settings and the key
 are left alone too.
@@ -1811,14 +1812,14 @@ disk are base64-encoded and sent as an `input_audio` content part beside the tex
   {"type":"input_audio","input_audio":{"data":"UklGRiQ...","format":"wav"}}]}
 ```
 
-Nothing is sorted for you — not images before text, not a recording before the question it
+Nothing is sorted for you — not images before text, not a recording before the prompt text it
 belongs to. A prompt's segments and the files between them only mean anything in the order they
 were written, and where the token sits is the one place that order is visible, so it is the one
 place it is decided.
 
 That is worth knowing, because a model can care. Voxtral treats a recording as the prompt rather
 than as something the prompt is about: say *"hello operator"* into it and it says hello back, and
-a question typed in *front* of the audio gets answered as a question about nothing — *"I'd be
+a request typed in *front* of the audio gets answered as a request about nothing — *"I'd be
 happy to help! Please provide the audio you'd like me to transcribe"*, with the recording sitting
 right there in the same message, counted in `prompt_tokens` and all. Its
 [own examples](https://huggingface.co/mistralai/Voxtral-Mini-3B-2507) put the audio chunk first in
@@ -1872,7 +1873,7 @@ remembers it.
 
 **Fetch URL** does not download audio; audio comes from Ctrl+I.
 
-### A picture or a recording in the reply
+### A picture or a recording in the answer
 
 An include works the other way round too. A model that answers with an **image** or with
 **speech** cannot put it in the text: what comes back is base64 in the message's one binary
@@ -1882,7 +1883,7 @@ session** — so the picture is a file you own, in the folder the log names, wit
 own:
 
 ```
-Saved the png the reply carried (175,969 bytes): _'__JRock/includes/20261010-202058-403.png'_
+Saved the png the answer carried (175,969 bytes): _'__JRock/includes/20261010-202058-403.png'_
 Included @img 078adf22bb5d from _'__JRock/includes/20261010-202058-403.png'_ with Markdown reference
 Image: 1004 x 669, 17.0 cm x 11.3 cm @ 150 DPI, 671,676 pixels, 175,969 bytes
 ```
@@ -1894,13 +1895,13 @@ and the **answer itself carries the same two lines an include puts in the prompt
 @img 078adf22bb5d
 ```
 
-That is the point of doing it this way: **select the reply and export it** (Markdown, or
+That is the point of doing it this way: **select the answer and export it** (Markdown, or
 [DOCX](#images-in-the-docx) §30) and the picture is *in* the document, because the reference is
 exactly what the export resolves. It is one include in every other respect as well — the same
 hash, the same line in the log, the same reload of that line at the next start, so the answer
 is still exportable after a restart.
 
-- The **extension comes from the media type** the reply gave the payload — a `png`, a `jpg`,
+- The **extension comes from the media type** the answer gave the payload — a `png`, a `jpg`,
   a `wav`, an `mp3` — which is also what decides the kind of token: an image is `@img`, a
   recording is `@audio`. A payload with no type at all (the Chat Completions audio output
   states its format in the *request*, not in the answer) is read from its own first bytes
@@ -1912,8 +1913,8 @@ is still exportable after a restart.
 - The bytes are written **exactly as they arrived**, unlike an include's processed copy, which
   is downscaled to *Images DPI* on the way in. This one is the model's own output at the size
   it chose.
-- A reply that is *only* a picture has no text, and says so rather than inventing some: a
-  reply whose `content` is `null` is read as no text at all, and what the log shows is the
+- An answer that is *only* a picture has no text, and says so rather than inventing some: a
+  answer whose `content` is `null` is read as no text at all, and what the log shows is the
   reference and the token.
 
 ### Fetching a URL
@@ -2147,9 +2148,9 @@ Warning: @img 4d0c1a77e6b3 is not known - no include of it is recorded in the lo
 A file that is there but has **changed** since it was included still stops the send: it is a
 different file now, and including it again is the fix.
 
-![A question and the page it is about: the hash token, the Markdown reference above it, and the log lines saying what was copied and what it was downscaled to](images/windows-02-a-question-and-a-page-attached.png)
+![A request and the page it is about: the hash token, the Markdown reference above it, and the log lines saying what was copied and what it was downscaled to](images/windows-02-a-question-and-a-page-attached.png)
 
-*A question, and the page it is about: one include is a token in the prompt, a Markdown
+*A request, and the page it is about: one include is a token in the prompt, a Markdown
 reference above it, and two lines in the log saying what was copied and what it was
 downscaled to.*
 
@@ -2538,7 +2539,7 @@ in its folder's `__JRock/jrock-config.txt`.
 JRock does the same thing with **plain text files in a folder you own**. A prompt is a `.txt`
 file; the library is a directory ([the prompts directory](#the-prompts-directory) §04); a variable
 is an [`@txt` / `@img` include token](#multimodal-includes-ctrli) §14; and chaining is you —
-**Ctrl+Shift+S** the part of the reply you want, **Ctrl+I** it into the next prompt.
+**Ctrl+Shift+S** the part of the answer you want, **Ctrl+I** it into the next prompt.
 
 | Bedrock | JRock |
 |---|---|
@@ -2633,15 +2634,15 @@ of every document for reading and further automation.
 2. **Ctrl+I** → the PDF, with the **PDF as page images** filter. Ghostscript rasterises it, one
    PNG per page, and each page's `@img` token lands in the prompt. Page images because layout is
    the whole question here, and a scan has no text layer at all.
-3. **Ctrl+Enter**. The reply is the document as plain text.
-4. **Select that reply in the log and press Ctrl+Shift+S** — with a selection, Ctrl+Shift+S saves *just the
+3. **Ctrl+Enter**. The answer is the document as plain text.
+4. **Select that answer in the log and press Ctrl+Shift+S** — with a selection, Ctrl+Shift+S saves *just the
    selection* ("Save selected text as"), so you get the document and not the transcript around
    it. Save it next to the PDF.
 5. **Ctrl+O** → `jrock-prompt-doc-inventory.txt`. Ctrl+O always opens back in the prompts
    directory, so step 5 is the same two keystrokes as step 1 even though step 4 just saved a
    file somewhere else entirely.
 6. **Ctrl+I** → the `.txt` you just saved, with the **Text files as is** filter. One `@txt` token.
-7. **Ctrl+Enter**. The reply is a base file name.
+7. **Ctrl+Enter**. The answer is a base file name.
 8. **Rename both files to it** — `<name>.pdf` and `<name>.txt`.
 
 The result is a PDF you can identify from the file listing alone, and a text twin of it that
@@ -2919,13 +2920,13 @@ prose: `2026-06-14-DHL-FollowUpOnParcelDelivery-1234567890.pdf` is an ordinary n
 three of those wrapped into a paragraph is a dialog as wide as the desktop with nothing to
 compare down a column.
 
-The name is **found** in that reply rather than assumed to be all of it: the prompt asks for
+The name is **found** in that answer rather than assumed to be all of it: the prompt asks for
 nothing but the name, and a model that adds a sentence about the document anyway should not have
-that sentence turned into a file name. So the reply is searched for the line that looks like one
+that sentence turned into a file name. So the answer is searched for the line that looks like one
 — name characters and little else, few enough spaces to be a name rather than prose — and failing
 that, for a name embedded in a line (`File name: 2020-07-27-FTS-IncomeTaxReturn-2019`). The first
-line that answers wins, the top of a reply being where the answer was asked for. If nothing in
-the reply looks like a file name, the automation stops and shows you the reply, instead of
+line that answers wins, the top of an answer being where the name was asked for. If nothing in
+the answer looks like a file name, the automation stops and shows you the answer, instead of
 renaming your documents to a sentence.
 
 "Name characters" means **letters, not ASCII**. The prompt asks for `A-Za-z0-9` and hyphens,
@@ -2934,7 +2935,7 @@ sanitiser is the safety net for one that does not, and a net held to `A-Za-z0-9`
 letter it did not know into a dash — `2026-09-22-M-nchnerBank-…`, where a dash is exactly the
 character that means *the next part of the name starts*; `MünchnerBank` at least still reads
 right, and is easy to fix by hand. So the test is
-Unicode's own (`\p{L}`), and the reply is normalised to NFC first, so an *ü* is one character and
+Unicode's own (`\p{L}`), and the answer is normalised to NFC first, so an *ü* is one character and
 not a *u* with a combining mark trailing it — the two look identical on screen and only one is
 what the file system and the person searching the folder next year will agree on.
 
@@ -2996,7 +2997,7 @@ What it does *not* do is run headless. It starts the real window and drives it, 
 
 It fails by saying why, in the log and in one dialog: no Bedrock key, initialisation that never
 finished, no Ghostscript (so nothing was included, which is a stop rather than a request that
-asks about a document and attaches none of it), a reply that never came back. Nothing is
+asks about a document and attaches none of it), an answer that never came back. Nothing is
 overwritten — an existing `document.txt` becomes `document-2.txt`, and the same on rename.
 
 ## A second flow: translating (`JRockTranslateToEnglish.java`)
@@ -3056,7 +3057,7 @@ language because a flow is one file, and its right-click entry is named after it
 (*Translate To French*, and so on). The files differ in nothing but the language, its code and
 the class name, so a change to one belongs in all six.
 
-Its one real limit is that a reply is one reply: a very long document can run into the model's
+Its one real limit is that an answer is one answer: a very long document can run into the model's
 own output limit, and what comes back then is a translation that stops in the middle rather than
 an error. JRock sends no `max_tokens` of its own, on purpose — any number it guessed would
 truncate some model's useful output — so the ceiling is whatever the chosen model applies. Split
@@ -3086,10 +3087,10 @@ records from its **Record from** microphone. Let go and the recording goes into 
 way Configure says: an `@audio` token, or with **Transcribe recordings into the prompt** ticked,
 the text Windows heard. The agent waits until it is there (the recording thread has finished,
 transcription included) and presses Send. Sending empties the answer area in the agent's window.
-When the reply comes it is shown there, so the area only ever holds the last answer. The
+When the answer comes it is shown there, so the area only ever holds the last answer. The
 conversation so far is in JRock's window already. Then JRock **reads the whole answer aloud** on its **Narrate on** device, the same way
 Narrate selected text does. The button is ready again while it speaks, and pressing it stops
-the voice, so the microphone doesn't record the last answer as the next question.
+the voice, so the microphone doesn't record the last answer as the next request.
 
 - **Hands-free**, a spoken conversation with both hands free. The **Hands-free** lever under
   the button, or **Ctrl+Shift** (in either order), hands the listening to JRock's own
@@ -3101,8 +3102,8 @@ the voice, so the microphone doesn't record the last answer as the next question
   stops (one still on its way is shown, not read). Nothing else ends it: a turn that fails —
   a recording a Bluetooth headset dropped out of, a request that went wrong — is shown on the
   button, and two seconds later JRock listens again, so you just say it again. The microphone is muted while a
-  question is on its way, and listens again while the answer is read aloud: **start talking
-  and the reading stops**, and what you say is the next question. On speakers JRock would hear
+  request is on its way, and listens again while the answer is read aloud: **start talking
+  and the reading stops**, and what you say is the next request. On speakers JRock would hear
   its own voice and stop itself, so use headphones — or the mute button below.
 - **The button from another agent: `127.0.0.1:47476`.** Connect, send one line, read one line
   back. `on` is the button held down — a recording starts — and `off` is it let go of — what
@@ -3120,7 +3121,7 @@ the voice, so the microphone doesn't record the last answer as the next question
   narrated answer out of the next recording, or say something to somebody in the room without
   saying it to a model. **Say it, then unplug** is the usual order, so a recording that already
   reached the prompt is still sent — the microphone is not needed to send it, and an answer you
-  waited for while the question sat unsent would be the worst of both. Only a recording the
+  waited for while the prompt sat unsent would be the worst of both. Only a recording the
   unplugging cut short, with nothing in the prompt to show for it, is dropped — silently, because
   that is the same gesture arriving as a failure. (The agent asks
   `automationMicReady()` for this: a quiet room and an unplugged microphone are
@@ -3131,19 +3132,19 @@ the voice, so the microphone doesn't record the last answer as the next question
   on, a question the model asked can be answered in the next recording. The whole conversation
   is in JRock's transcript either way.
 - **The recording comes first in the prompt.** That is what Voxtral wants (see
-  [what an audio include is sent as](#what-an-audio-include-is-sent-as) §14): it takes a recording as the question and answers it.
+  [what an audio include is sent as](#what-an-audio-include-is-sent-as) §14): it takes a recording as the request and answers it.
   After it come **the three parts of the appendix** — `jrock-prompt-ptt-answering.txt`
   (how to answer), `-asking.txt` (what it may ask for) and `-doing.txt` (the sentences that make
   something happen), beside the agent — and then the time, on the last line: `Friday, 25
   September 2026, 10:01:34 Europe/Berlin (Central European Summer Time, CEST, UTC+02:00)`, the
   date, the day of the week and the time zone in full, in English. Voxtral does not work with
   JRock's own **Clock**, which goes as a system prompt, so the agent tells it the time this way.
-  The files are read again every turn: edit one, and the next question goes with the new one.
+  The files are read again every turn: edit one, and the next request goes with the new one.
   Without them the agent does not start.
 
   **They are included, not pasted**, and that is the difference between a readable transcript
   and an unreadable one. It was one file pasted into the prompt, which put twenty thousand
-  characters of instructions into the window and into the log **on every turn**: the question
+  characters of instructions into the window and into the log **on every turn**: the request
   and the answer — the only two things anybody opens a transcript for — sat buried between two
   walls of the same text, and debugging a wrong answer meant scrolling past the appendix to find
   it. An [include](#multimodal-includes-ctrli) §14 is one line: JRock copies the file, hashes it, and
@@ -3157,7 +3158,7 @@ the voice, so the microphone doesn't record the last answer as the next question
   **Record from** dropdown to see what this machine has, pick one, and carry on. An answer that
   could not be read aloud still counts as answered: it is on the screen.
 - **A turn that brings no answer says so out loud**, in one fixed phrase: **"Error. Should I
-  try again?"** — for a send that failed, a reply that never came, and a reply that arrived
+  try again?"** — for a send that failed, an answer that never came, and an answer that arrived
   empty, which is a failed turn to anyone listening however well the request itself went.
   Hands-free, nobody is looking at the window, and a silence where an answer should be says
   nothing about whether one is still coming; the phrase is nothing like an answer, so it cannot
@@ -3291,28 +3292,28 @@ the voice, so the microphone doesn't record the last answer as the next question
   hear the sentence before anything is prepared, so no appointment is touched that you did not
   hear named, and anything with another participant on it comes back refused with who they
   are.
-- **One question, as many fetches as it takes.** The model only finds out what it needs by
+- **One request, as many fetches as it takes.** The model only finds out what it needs by
   reading what it has just been given: *"I need your mail: 7 days"*, and then one message off
   that list **by the id on its line** — an id it could not have known before the list arrived;
   a site's front page, and then *follow* the section that was actually asked about. So a turn
-  goes round as often as it has to — fetch, send, read the reply — until the reply is an answer
-  instead of another request, **five fetches at the most**. The calendar, the mail, the post and
+  goes round as often as it has to — fetch, send, read the answer — until the answer is one for the operator
+  instead of another **helper request**, **five fetches at the most**. The calendar, the mail, the post and
   the web all work this way; the location and the weather stay once a turn, because neither
   changes between two sends.
 
-  Two things end a turn early, and both end it the same way. **The same request twice** is a
+  Two things end a turn early, and both end it the same way. **The same helper request twice** is a
   model going in circles: the second fetch hands back exactly what the first one did, so it
-  cannot be the thing that unsticks it. And the **sixth** fetch is where a question asked across
+  cannot be the thing that unsticks it. And the **sixth** fetch is where a request spoken across
   a room has to be answered with what there is. Either way the operator hears the usual
   **"Something went wrong. Should I try again?"** and the window shows what the model kept asking for — because
   *"I need your mail: message 0d613e"*, read out to somebody who asked what their post says, is
   the machine talking to itself while they are still waiting.
 
-  **And a turn that ends on a request is never read out**, however it got there. The one that
+  **And a turn that ends on a helper request is never read out**, however it got there. The one that
   found this: a letter was filed, the paper docs agent took longer than its socket allowed to say
   so, the loop broke with the model's *"I need the post: file it"* still in hand — and that was
-  what the room heard, about a letter that had in fact been filed. A reply that still matches one
-  of these request shapes is now treated as the failure it is: shown in the window, named in the
+  what the room heard, about a letter that had in fact been filed. An answer that still matches one
+  of these helper-request shapes is now treated as the failure it is: shown in the window, named in the
   log, and the fixed phrase is what gets spoken.
 - **The web.** When the whole answer is *"I need the web: …"* — `site zdnet.com`,
   `search <words>`, `docs <question with the product in it>`,
@@ -3329,7 +3330,7 @@ the voice, so the microphone doesn't record the last answer as the next question
   show it or read it aloud. It sends `#here` to the
   [geo location agent](#a-third-agent-geo-location-jrockgeolocationjava) §22 and gives the model the line that
   comes back, unchanged, as the next prompt, e.g. `Munich, Bavaria, Lat: 48.13, Lon: 11.59`.
-  The reply to that is the turn's answer. Once a turn: a place does not change between two
+  What the model answers to that is the turn's answer. Once a turn: a place does not change between two
   sends, so a model that asks twice has its turn ended rather than answered. The model knows
   which question the location answers only with Append on.
 - **Calendar.** When the whole answer is *"I need your calendar for today"* — or *"… for this
@@ -3542,7 +3543,7 @@ The window is compact, four rows: what belongs together shares one.
 - **Looking things up on openstreetmap.org goes through the agent's own JRock.** For example,
   to name the place at some coordinates:
   1. `jrock-prompt-gps-to-place-url.txt` asks the model for a web address on openstreetmap.org.
-  2. The first `http(s)://` address in the reply is **checked**: it must parse as a Java URL,
+  2. The first `http(s)://` address in the answer is **checked**: it must parse as a Java URL,
      use `https`, have no user name, use port 443 or none, and be `openstreetmap.org` itself or
      one of its subdomains.
   3. JRock's [Fetch URL](#fetching-a-url) §14 fetches it into `jrock-prompt-gps-to-place-name.txt`.
@@ -4931,7 +4932,7 @@ nothing more subtle than that. What each one does, in full:
 | `automationSetPrompt(String text)` | Replaces the prompt's text, the cursor at the end. |
 | `automationInclude(Path file)` | **Ctrl+I, from a path** — and the kind is the file's own business: its extension and this folder's include settings decide, exactly as the include dialog would. What an agent wants nearly always: a PDF as images, as xpdf HTML or as xpdf text according to *Include a PDF as*, an RTF as Markdown or as its markup, a picture with or without its reference line, each from a copy under `__JRock/includes/` or where it lies — all of which are settings of the folder, and nothing an agent should repeat in its own source. |
 | `automationFetchUrl(String url)` | [Fetch URL](#fetching-a-url) §14 (Ctrl+U), for a URL given: the page goes in at the cursor, as a link and an include. A refused URL is a returned reason, not a dialog. Fails when nothing was inserted. |
-| `automationClearPrompt()` | Empties the prompt. A send leaves it as sent, so a new question every turn clears it first. |
+| `automationClearPrompt()` | Empties the prompt. A send leaves it as sent, so a new request every turn clears it first. |
 | `automationSetAppend(boolean on)` | Ticks or unticks [**Append**](#the-conversation-log-and-the-prompt-cache) as clicking it does, saved in the folder's settings. **Not put back** by `automationEnd`: a flow that reads one document per send turns it off so each stands alone, and the operator ticks it again if they want to talk the results over. |
 | `automationStartRecording()` | Start recording (Ctrl+Space): records from Configure's **Record from** microphone, and returns once it is listening. No microphone set is a refusal, not a dialog. |
 | `automationStopRecording(long millis)` | Stop recording (Ctrl+Space again), and waits until the recording is in the prompt — an `@audio` token, or the transcribed text with **Transcribe** on. Fails when nothing reached the prompt. |
@@ -5058,7 +5059,7 @@ session report again, so what changed is visible in the log rather than taken on
   machine. Set it and two things follow: the model is told, with the clock, *"The operator
   you are talking to is called Ivan."*, and your own header lines in the transcript end
   with it (`[HUMAN OPERATOR] · Fri, 16 Oct 2026, 14:22 · Ivan`), where the model's end with
-  `JRock`. A question sent with Append off has your name too, without the time
+  `JRock`. A request sent with Append off has your name too, without the time
   (`[HUMAN OPERATOR] · Ivan`): the time on a header is what marks a message as part of the
   conversation Append sends. Kept per folder as `operator$`, because a folder is often an agent's rather than a
   person's. Empty is the whole of "not set": nothing is sent, and nothing is shown.
@@ -5080,7 +5081,7 @@ session report again, so what changed is visible in the log rather than taken on
 - **Append limit** — how much of the conversation [**Append**](#conversation-log) §09 sends with each
   message — which is only ever the messages that were sent with Append ticked: **the last *N*
   messages, exactly** — a request and an answer count one each, so **4** is four messages, cut
-  where the count falls, even between a request and its answer. A question that was never
+  where the count falls, even between a request and its answer. A request that was never
   answered is not counted, and does not go. **0** sends none of them: the prompt alone (plus the
   extra answers below). **Unlimited** (the default, `-1` in the config) sends it all. Pick from the
   list or type a whole number; **anything else — `-1`, `-`, a word — reads as Unlimited**, so a
@@ -5092,7 +5093,7 @@ session report again, so what changed is visible in the log rather than taken on
   **assistant's answers** from before it go too — the answers alone, without the operator
   messages they answered, in their order and word for word. Limit **10** and **20** extra sends
   the 20 answers before the last ten messages, then those ten. Limit **0** and **20** extra sends
-  the last 20 answers alone and no question at all — a **long-term memory** of what the model
+  the last 20 answers alone and no request at all — a **long-term memory** of what the model
   said, with only the new prompt asked. It is for voice chats, where a request is mostly the cost
   of a recording and says little, while the model should still remember what *it* said exactly —
   no summary, no compaction. **None** is the default; greyed out with no limit, which sends
@@ -5178,9 +5179,9 @@ rather than repeated on every row.
   microphone is open or a voice is reading out, so it is neither recorded nor talked over. **It is
   not narration**: it plays whatever *Speaker on only while narrating* says, and always at **100 %**
   of the device's volume, whatever *Speaker volume* is — it is a quiet sound to begin with, and
-  this dropdown is what turns it on and off. Seconds pass between a question and its answer; in a window
+  this dropdown is what turns it on and off. Seconds pass between a request and its answer; in a window
   being watched that is plain enough, but hands-free, across a room, silence says nothing about
-  whether the question was even heard. **Seven tones, and they are notes** — *C, D, E, F, G, A,
+  whether the request was even heard. **Seven tones, and they are notes** — *C, D, E, F, G, A,
   B flat*, one octave from middle C — because the choice is there for a reason worth stating: one
   machine runs several JRocks, one per agent, **sharing a speaker**, so a tone each turns
   *"something is thinking"* into *"the browser is thinking"*. They were five filter settings
@@ -5907,7 +5908,7 @@ it is included or transcribed like any other.
 - **The two seconds before it was heard are in the recording.** Speech is recognised *by having
   been spoken* — about 0.2 s of voice, and a syllable or two to be sure it is not a door — so the
   words that did the recognising were already over by the time anything was being kept, and a
-  question came out as *"…varisch, what is the weather"*. The microphone's last **2 s** are
+  request came out as *"…varisch, what is the weather"*. The microphone's last **2 s** are
   therefore held in a ring buffer all the time it is listening, and that is what the recording
   starts with: you can simply start talking, with no word to be heard by first. The log says how
   much of the before went in, and those seconds of room tone trouble no recognizer.
@@ -6399,7 +6400,7 @@ Nine pages, in this order:
    **Unticking one that is already there removes it**, and the page says which file will go.
 
    A third tick adds **JRock Assistant CLI** to the Start menu: the same folder, the same key,
-   the same log and the same prompt library, with the questions typed at a prompt and the
+   the same log and the same prompt library, with the requests typed at a prompt and the
    answers printed (JRock's own `--cli`). It points at **java.exe** rather than `javaw.exe`,
    because that is what gets a console window — and a prompt nobody can see is not a prompt.
    Off unless it is already there, read rather than assumed, like the login entry: an installer
@@ -6526,7 +6527,7 @@ cannot rot unnoticed.
 
 ## No window at all: `--cli`
 
-A shell version, for a question that does not need a window:
+A shell version, for a request that does not need a window:
 
 ```sh
 java JRock.java --cli                       # ask, read, ask again; Ctrl+C or an empty line ends it
@@ -6558,7 +6559,7 @@ desktop features that happen to live in the same file.
 ```
 $ java JRock.java --include figures.txt
 Attached: @txt b26e46c5cfd7
-Refer to it by that token in the next --cli question.
+Refer to it by that token in the next --cli request.
 
 $ java JRock.java --cli "@txt b26e46c5cfd7 what was the revenue? Answer with the number only."
 1,240,000
@@ -6566,9 +6567,9 @@ $ java JRock.java --cli "@txt b26e46c5cfd7 what was the revenue? Answer with the
 
 **The saved prompt is read and then dropped.** Read, because an include is only mapped back to
 its file if something *refers* to it, so the prompt has to be in front of the reload — and
-dropped, because a shell asks a fresh question every time and carrying yesterday's prompt into
-today's question would send it. It is not written over either: the prompt file keeps what it
-held until something is actually asked, and then holds the question. What is attached is listed
+dropped, because a shell sends a fresh request every time and carrying yesterday's prompt into
+today's request would send it. It is not written over either: the prompt file keeps what it
+held until something is actually asked, and then holds the request. What is attached is listed
 at startup with the token to mention it by, since a hash nobody has been shown is a file they
 cannot refer to.
 

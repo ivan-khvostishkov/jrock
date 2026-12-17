@@ -43,7 +43,7 @@ class JRockPromptCacheTest extends JRockGuiFixture {
             assertThat(sent.ok()).describedAs("the send, answered: " + sent.failure()).isTrue();
             assertThat(read(JRock.automationMessageFile("assistant", sent.assistant()))).isEqualTo("4.");
             assertThat(logPane().text())
-                    .contains("Local prompt cache: this prompt was answered before - reusing "
+                    .contains("Local prompt cache: this request was answered before - reusing "
                             + "_'__JRock/messages/20260101-100005-000-assistant.txt'_, with no call "
                             + "to Bedrock.")
                     .doesNotContain("Calling ");
@@ -100,7 +100,7 @@ class JRockPromptCacheTest extends JRockGuiFixture {
             assertThat(JRock.automationSetPrompt("What is 2+2?")).isNull();
             assertThat(JRock.automationSend(SEND_TIMEOUT_MS).ok()).isFalse();
             assertThat(logPane().text()).contains("Calling ")
-                    .doesNotContain("this prompt was answered before");
+                    .doesNotContain("this request was answered before");
         } finally {
             JRock.automationEnd("done");
         }

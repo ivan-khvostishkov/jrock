@@ -773,13 +773,13 @@ public final class JRockBrowser {
                     + (sent.failure() == null ? "no reason given" : sent.failure()));
         }
         Path file = JRock.automationMessageFile("assistant", sent.assistant());
-        if (file == null) throw new Stop("the reply was not written to __JRock/messages/.");
+        if (file == null) throw new Stop("the answer was not written to __JRock/messages/.");
         String reply = textOf(file);
-        if (reply == null) throw new Stop("the reply could not be read.");
+        if (reply == null) throw new Stop("the answer could not be read.");
         java.util.regex.Matcher found =
                 java.util.regex.Pattern.compile("https://\\S+").matcher(reply);
         if (!found.find()) {
-            throw new Stop("the model's reply has no address in it: \"" + reply.trim() + "\".");
+            throw new Stop("the model's answer has no address in it: \"" + reply.trim() + "\".");
         }
         String url = found.group().replaceAll("[.,;:!?)\\]\"']+$", "");
         String site = checkedHost(url, " for a parcel");
@@ -2292,14 +2292,14 @@ public final class JRockBrowser {
                     : sent.failure()));
         }
         java.nio.file.Path file = JRock.automationMessageFile("assistant", sent.assistant());
-        if (file == null) throw new Stop("the reply was not written to __JRock/messages/.");
+        if (file == null) throw new Stop("the answer was not written to __JRock/messages/.");
         try {
             String markdown = new String(Files.readAllBytes(file),
                     StandardCharsets.UTF_8).trim();
-            if (markdown.isEmpty()) throw new Stop("the reply was empty.");
+            if (markdown.isEmpty()) throw new Stop("the answer was empty.");
             return markdown;
         } catch (IOException ex) {
-            throw new Stop("the reply could not be read: " + ex.getMessage());
+            throw new Stop("the answer could not be read: " + ex.getMessage());
         }
     }
 

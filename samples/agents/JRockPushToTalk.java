@@ -21,7 +21,7 @@
 //      token, or with "Transcribe recordings into the prompt" ticked, as the text
 //      Windows heard. That is JRock's setting to decide, not this agent's.
 //   4. As soon as the prompt has it, the agent presses Send - which empties the answer
-//      area in its own window - waits for the reply, and shows it there. Only the last
+//      area in its own window - waits for the answer, and shows it there. Only the last
 //      answer: the conversation so far is in JRock's window already.
 //   5. And JRock reads the whole answer aloud, on its Configure > Narrate on device,
 //      while the button is already ready for the next turn. Pressing it stops the
@@ -724,7 +724,7 @@ public final class JRockPushToTalk {
         if (withParts == null) throw new Stop("the prompt could not be read.");
         check(JRock.automationSetPrompt(withParts.replaceAll("\\s+$", "")
                 + "\n\nThe current date and time is " + now() + ".\n"));
-        String answer = sendAndRead("Waiting for the reply\u2026");
+        String answer = sendAndRead("Waiting for the answer\u2026");
         // A request for the location or the weather is not shown or read aloud: the
         // operator did not ask for it, and what it asks for goes to the model instead.
         // Those two are once a turn - the location, then the weather for it, is a turn
@@ -758,7 +758,7 @@ public final class JRockPushToTalk {
                 }
                 check(JRock.automationClearPrompt());
                 check(JRock.automationSetPrompt(here[0]));
-                answer = sendAndRead("Sent the location, waiting for the reply\u2026");
+                answer = sendAndRead("Sent the location, waiting for the answer\u2026");
             } else if (calendar.matches()) {
                 // What is in the calendar is read off this machine by the calendar agent
                 // (JRockThunderbird.java), out of Thunderbird's own offline copy -
@@ -776,7 +776,7 @@ public final class JRockPushToTalk {
                 check(JRock.automationClearPrompt());
                 check(JRock.automationSetPrompt(events[0]));
                 remember(events[0], "the calendar");
-                answer = sendAndRead("Sent the calendar, waiting for the reply\u2026");
+                answer = sendAndRead("Sent the calendar, waiting for the answer\u2026");
             } else if (mail.matches()) {
                 // The mail is read off this machine by the Thunderbird agent, out of
                 // Thunderbird's own search index. Nothing is fetched, no server is
@@ -808,7 +808,7 @@ public final class JRockPushToTalk {
                 } else {
                     check(JRock.automationSetPrompt(mailbox[0]));
                 }
-                answer = sendAndRead("Sent the mail, waiting for the reply\u2026");
+                answer = sendAndRead("Sent the mail, waiting for the answer\u2026");
             } else if (post.matches()) {
                 // The paper post, off the paper docs agent - which has no model of its own:
                 // it looks in the scanner's folder, and drives the doc inventory flow
@@ -847,10 +847,10 @@ public final class JRockPushToTalk {
                         note = "Letter not included: " + problem;
                         break;
                     }
-                    answer = sendAndRead("Sent the letter, waiting for the reply\u2026");
+                    answer = sendAndRead("Sent the letter, waiting for the answer\u2026");
                 } else {
                     check(JRock.automationSetPrompt(letters[0]));
-                    answer = sendAndRead("Sent the post, waiting for the reply\u2026");
+                    answer = sendAndRead("Sent the post, waiting for the answer\u2026");
                 }
             } else if (web.matches()) {
                 // A page off the web, read by the browser agent: it photographs the page
@@ -874,7 +874,7 @@ public final class JRockPushToTalk {
                 check(JRock.automationClearPrompt());
                 check(JRock.automationSetPrompt(page[0]));
                 remember(page[0], "the page");
-                answer = sendAndRead("Sent the page, waiting for the reply\u2026");
+                answer = sendAndRead("Sent the page, waiting for the answer\u2026");
             } else if (!askedWeather && weather.matches()) {
                 askedWeather = true;
                 String[] report = weather(weather.group(1));
@@ -952,7 +952,7 @@ public final class JRockPushToTalk {
                     : asking != null ? "the model was still asking for " + asking : null;
             if (why != null) report("that turn ended without an answer: " + why + ".");
             return join(note, alarm, event, moved, renamed, marked, drafted, noted, saved,
-                    reply.isBlank() ? "The reply was empty." : "No answer: " + why + ".",
+                    reply.isBlank() ? "The answer was empty." : "No answer: " + why + ".",
                     sayFailed());
         }
         String silent = sayAnswer();
@@ -1251,7 +1251,7 @@ public final class JRockPushToTalk {
         JRock.Sent sent = JRock.automationSend(REPLY_TIMEOUT_MS);
         if (!sent.ok()) throw new Stop(sent.failure());
         String answer = read(JRock.automationMessageFile("assistant", sent.assistant()));
-        if (answer == null) throw new Stop("the reply was not written to __JRock/messages/.");
+        if (answer == null) throw new Stop("the answer was not written to __JRock/messages/.");
         return answer;
     }
 
@@ -1775,7 +1775,7 @@ public final class JRockPushToTalk {
         check(JRock.automationSetPrompt(prompt));
         String document = sendAndRead("Sent the instruction, waiting for the document…");
         if (document == null || document.isBlank()) {
-            return "No document written: the reply was empty.";
+            return "No document written: the answer was empty.";
         }
         // What was written is now the document to hand (see remember): "and save it as
         // well" or "put that in the post folder too" has something to act on.
