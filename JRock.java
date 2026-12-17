@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.7.1";
+    private static final String VERSION = "6.7.2";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -12784,8 +12784,7 @@ public class JRock {
                 Files.createDirectories(out.getParent());
                 Files.copy(data, out, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
                 if (modified > 0) {
-                    Files.setLastModifiedTime(out,
-                            java.nio.file.attribute.FileTime.fromMillis(modified));
+                    setModifiedQuietly(out, java.nio.file.attribute.FileTime.fromMillis(modified));
                 }
                 written[0]++;
             });
@@ -12822,7 +12821,7 @@ public class JRock {
                 Files.createDirectories(out.getParent());
                 Files.copy(in, out, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
                 if (entry.getLastModifiedTime() != null) {
-                    Files.setLastModifiedTime(out, entry.getLastModifiedTime());
+                    setModifiedQuietly(out, entry.getLastModifiedTime());
                 }
                 files++;
             }
@@ -12901,6 +12900,19 @@ public class JRock {
         });
     }
 
+    // A restored file's time, as the backup kept it - where the filesystem lets it be
+    // set. THE BROWSER'S DOES NOT: CheerpJ's storage answers "Invalid argument" to
+    // setting a file's time, and a restore that failed on it failed on the first file,
+    // in the browser, every time. A file's time is worth keeping; it is not worth a
+    // restore.
+    private static void setModifiedQuietly(Path file, java.nio.file.attribute.FileTime time) {
+        try {
+            Files.setLastModifiedTime(file, time);
+        } catch (IOException | UnsupportedOperationException | SecurityException refused) {
+            // left at the time it was written, which is now
+        }
+    }
+
     // Moves a folder to where another has just been deleted: one rename where the
     // filesystem can, and a copy of every file followed by the deletion of the original
     // where it cannot (a filesystem that will not rename a folder - the browser's may not).
@@ -12924,8 +12936,12 @@ public class JRock {
             if (Files.isDirectory(p)) {
                 Files.createDirectories(dest);
             } else {
-                Files.copy(p, dest, java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-                        java.nio.file.StandardCopyOption.COPY_ATTRIBUTES);
+                Files.copy(p, dest, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                try {
+                    setModifiedQuietly(dest, Files.getLastModifiedTime(p));
+                } catch (IOException noTime) {
+                    // the copy is what matters; its time is a courtesy
+                }
             }
         }
         deleteRecursively(from);
