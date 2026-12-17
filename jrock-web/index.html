@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>JRock 6.10.1 in the browser</title>
+  <title>JRock 6.10.2 in the browser</title>
 
   <!-- The tab's icon, and a phone home screen's: the same rounded teal "JR" tile the
        program's own window wears, drawn by .github/build/Favicon.java from the same
@@ -246,7 +246,7 @@
 
 <body>
   <header>
-    <h1><a class="brand" href="https://github.com/ivan-khvostishkov/jrock" target="_blank" rel="noopener">JRock</a> in the browser<span class="version" id="webVersion">v6.10.1</span></h1>
+    <h1><a class="brand" href="https://github.com/ivan-khvostishkov/jrock" target="_blank" rel="noopener">JRock</a> in the browser<span class="version" id="webVersion">v6.10.2</span></h1>
     <span class="spacer"></span>
     <button id="filesBtn" class="secondary">Files...</button>
     <button id="runBtn" disabled>Run JRock</button>
@@ -308,7 +308,7 @@
         <button id="filesExport" title="Download everything this browser stores for this page, as it is">Export dump</button>
         <button id="filesImport" class="secondary" title="Replace this browser's store with a dump exported earlier, then reload">Import dump...</button>
         <input id="filesImportFile" type="file" accept=".jrockweb" hidden />
-        <span class="meta" id="filesStatus"></span>
+        <span class="meta" id="filesStatus" style="white-space: pre-line; overflow-wrap: anywhere"></span>
         <span class="note">Deleting a folder deletes everything in it. <code>uploads/</code>
         and <code>downloads/</code> are CheerpJ's own and stay; <code>downloads/</code> keeps
         what JRock saved there across reloads, and its Empty button clears it out.
@@ -794,7 +794,7 @@
       // THE PAGE'S VERSION, the same as jrock.jar's (VERSION in JRock.java) and sw.js's -
       // checked by JRockWebVersionTest, so the three cannot drift apart. It is in the
       // header, and in the browser tab's title.
-      var WEB_VERSION = "6.10.1";
+      var WEB_VERSION = "6.10.2";
       document.title = "JRock " + WEB_VERSION + " in the browser";
 
       if ("serviceWorker" in navigator && window.isSecureContext) {
@@ -2211,8 +2211,44 @@
             }
           }
         }
-        // Quoted because `delete` is a JS keyword, and this is Java's method.
-        if (await file["delete"]()) tally.deleted++; else tally.failed++;
+        // java.nio's delete and not java.io.File's: File.delete answers false and
+        // nothing else, and "2 could not be deleted" with no word of why is a report
+        // nobody can act on. Files.delete throws, and what it throws names the cause -
+        // a folder not empty, a file not there, access refused. Each failure is kept
+        // with its path and that cause, and the report shows them.
+        try {
+          var lib = await javaLib();
+          var JFiles = await lib.java.nio.file.Files;
+          // Quoted because `delete` is a JS keyword, and this is Java's method.
+          await JFiles["delete"](await file.toPath());
+          tally.deleted++;
+        } catch (e) {
+          tally.failed++;
+          var why = await javaReason(e);
+          if (await file.isDirectory()) {
+            var left = await file.list();
+            if (left && left.length) {
+              var shown = [];
+              for (var k = 0; k < left.length && k < 5; k++) shown.push(await asText(left[k]));
+              why += " - it still holds " + shown.join(", ")
+                  + (left.length > 5 ? " and " + (left.length - 5) + " more" : "");
+            }
+          }
+          tally.why.push(path + ": " + why);
+        }
+      }
+
+      // What a Java exception says about itself, as one line: its class's short name
+      // and its message.
+      async function javaReason(e) {
+        try {
+          var message = await asText(await e.getMessage());
+          var type = await asText(await (await e.getClass()).getSimpleName());
+          if (type || message) return (type || "Error") + (message ? ": " + message : "");
+        } catch (ignored) {
+          // not a Java exception: said as JavaScript says it, below
+        }
+        return String(e && e.message ? e.message : e);
       }
 
       // Every name ending in "~" under a folder, found before anything is deleted so
@@ -2340,7 +2376,7 @@
         }
         filesBusy = true;
         filesSay("Deleting " + entry.path + " ...");
-        var tally = { deleted: 0, failed: 0, kept: 0 };
+        var tally = { deleted: 0, failed: 0, kept: 0, why: [] };
         try {
           await deleteTree(entry.path, tally);
           filesRender(await entriesOf(filesCwd));
@@ -2362,7 +2398,7 @@
         }
         filesBusy = true;
         filesSay("Emptying " + entry.path + " ...");
-        var tally = { deleted: 0, failed: 0, kept: 0 };
+        var tally = { deleted: 0, failed: 0, kept: 0, why: [] };
         try {
           var JFile = await javaFileClass();
           var names = await (await new JFile(entry.path)).list();
@@ -2382,9 +2418,12 @@
       }
 
       function filesReport(tally) {
+        var why = tally.why || [];
         return "Deleted " + tally.deleted + (tally.deleted === 1 ? " item" : " items")
             + (tally.failed ? ", " + tally.failed + " could not be deleted" : "")
-            + (tally.kept ? ", " + tally.kept + " left alone" : "") + ".";
+            + (tally.kept ? ", " + tally.kept + " left alone" : "") + "."
+            + (why.length ? "\n" + why.slice(0, 8).join("\n")
+                + (why.length > 8 ? "\n... and " + (why.length - 8) + " more" : "") : "");
       }
 
       async function filesSweep() {
@@ -2405,7 +2444,7 @@
             filesSay("Nothing deleted.");
             return;
           }
-          var tally = { deleted: 0, failed: 0, kept: 0 };
+          var tally = { deleted: 0, failed: 0, kept: 0, why: [] };
           for (var i = 0; i < found.length; i++) {
             filesSay("Deleting " + found[i] + " ... (" + (i + 1) + " of "
                     + found.length + ")");
