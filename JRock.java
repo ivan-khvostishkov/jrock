@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.1.2";
+    private static final String VERSION = "6.1.3";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -4252,6 +4252,8 @@ public class JRock {
         frame.setMinimumSize(new java.awt.Dimension(WINDOW_MIN_W, WINDOW_MIN_H));
 
         JTextPane output = new JTextPane();
+        // Before anything is written into it: a new kit is a new document.
+        output.setEditorKit(new LogEditorKit());
         output.setEditable(false);
         output.setMargin(new java.awt.Insets(8, 8, 8, 8));
 
@@ -10430,6 +10432,90 @@ public class JRock {
         }
         @Override public boolean getScrollableTracksViewportWidth()  { return true; }
         @Override public boolean getScrollableTracksViewportHeight() { return false; }
+    }
+
+    // ---- Wrapping the log: long names break after / and \ --------------------------
+    // SWING WRAPS AT SPACES ONLY, by the line-break rules of its BreakIterator, and an
+    // address or a path has none: https://bedrock-mantle.us-east-1.api.aws/v1/chat/
+    // completions is one word to it. And a paragraph's narrowest is its widest word, so
+    // one such word wider than the window makes the whole pane stop wrapping and grow a
+    // horizontal scroll bar - on a phone, at the first start, under the endpoint line.
+    //
+    // So the log's text views say they can be as narrow as a single character, and a
+    // word that does not fit on a line is broken where a reader would break it:
+    //   1. at a space, as before, when there is one on the line;
+    //   2. else AFTER the last / or \ that fits - a path breaks between its folders, an
+    //      address between its parts;
+    //   3. else after the last of _ - . ? & = , ; : that fits;
+    //   4. else at the last character that fits.
+    // Only where it is drawn: nothing is inserted into the text, so a selection, a copy
+    // and the file on disk keep the name whole.
+    static final class LogEditorKit extends javax.swing.text.StyledEditorKit {
+        private final javax.swing.text.ViewFactory factory = new javax.swing.text.ViewFactory() {
+            private final javax.swing.text.ViewFactory styled = LogEditorKit.super.getViewFactory();
+            @Override public javax.swing.text.View create(javax.swing.text.Element elem) {
+                if (javax.swing.text.AbstractDocument.ContentElementName.equals(elem.getName())) {
+                    return new WrappingLabelView(elem);
+                }
+                return styled.create(elem);
+            }
+        };
+        @Override public javax.swing.text.ViewFactory getViewFactory() { return factory; }
+    }
+
+    // Where a long word may break, best first: after a separator of folders, then after
+    // one of the punctuation a name is made of.
+    static final String WRAP_AFTER_FIRST = "/\\";
+    static final String WRAP_AFTER_THEN = "_-.?&=,;:";
+
+    // The end of the first line of a word that has to be broken, as an offset into it:
+    // after the last separator that fits in "fits" characters, else the last character
+    // that fits. At least 1, so a line always moves on.
+    static int wrapPoint(CharSequence word, int fits) {
+        int limit = Math.min(fits, word.length());
+        for (String set : new String[] { WRAP_AFTER_FIRST, WRAP_AFTER_THEN }) {
+            for (int i = limit; i > 0; i--) {
+                if (set.indexOf(word.charAt(i - 1)) >= 0) return i;
+            }
+        }
+        return Math.max(1, limit);
+    }
+
+    static final class WrappingLabelView extends javax.swing.text.LabelView {
+        WrappingLabelView(javax.swing.text.Element elem) { super(elem); }
+
+        // As narrow as need be: a long word no longer sets the paragraph's width.
+        @Override public float getMinimumSpan(int axis) {
+            return axis == javax.swing.text.View.X_AXIS ? 0 : super.getMinimumSpan(axis);
+        }
+
+        @Override public javax.swing.text.View breakView(int axis, int p0, float pos, float len) {
+            javax.swing.text.View broken = super.breakView(axis, p0, pos, len);
+            if (axis != javax.swing.text.View.X_AXIS || broken == this) return broken;
+            int end = broken.getEndOffset();
+            if (end >= getEndOffset()) return broken;
+            try {
+                javax.swing.text.Document doc = getDocument();
+                // A break in the middle of a word is the only one changed: at a space, or
+                // right after a separator, it already is where a reader would put it.
+                String around = doc.getText(end - 1, 2);
+                if (Character.isWhitespace(around.charAt(0))
+                        || Character.isWhitespace(around.charAt(1))
+                        || WRAP_AFTER_FIRST.indexOf(around.charAt(0)) >= 0) {
+                    return broken;
+                }
+                // The word the break fell in, from its start on this line.
+                int from = p0;
+                String line = doc.getText(p0, end - p0);
+                int space = Math.max(line.lastIndexOf(' '), line.lastIndexOf('\t'));
+                if (space >= 0) return broken;   // a space on the line: it broke on purpose
+                int at = wrapPoint(line, line.length());
+                if (at >= line.length()) return broken;
+                return createFragment(from, from + at);
+            } catch (javax.swing.text.BadLocationException ex) {
+                return broken;
+            }
+        }
     }
 
     // A caption and a link after it, wrapped to width, which opens url when clicked.
