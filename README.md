@@ -483,7 +483,7 @@ asks: what is the difference between a message and an answer?
 | **Include** (attachment) | A file attached to a request, by a token in the prompt — `@img`, `@txt`, `@audio` and the rest. Part of the request, not a message of its own. | Ctrl+I; copied under `__JRock/includes/`. The three switches about includes head Configure → Files. |
 | **Log** | The record of the conversation **and** of what JRock did: every message, and JRock's own gray lines between them. | The window's upper pane, and `__JRock/jrock-log.txt`. **New log** puts it aside under a date and starts a fresh one. |
 | **Gray line** | A line JRock writes about itself — a file saved, a cost, an error. **Not a message**: never sent to the model, never counted by Append. | Gray in the log; hidden by *Dialog only*. |
-| **History** | The messages **Append** sends with a new request, so the model sees the conversation so far. | Configure → History: the Append limit, extra answers, the display limit, the prompt cache, the log's backup. |
+| **History** | The messages **Append** sends with a new request, so the model sees the conversation so far. | Configure → History: the Append limit, extra answers, the display limit, the prompt cache. |
 | **Clock** | The date and time sent with a request. Not a message: not shown, not counted, not sent again. | `<stamp>-clock.txt`, when Clock is ticked. |
 
 ### The channels: speech, text and images
@@ -1587,7 +1587,7 @@ backup, and the next keystroke arms it again.
 
 **A backup holds your Bedrock key** — `__JRock/bedrock-key.txt` is in it like every other file —
 and a zip is a file that travels: copied to a network share, synced by OneDrive or Google Drive,
-attached to a mail. So a backup can be locked. Configure → **History** → **Backup password**,
+attached to a mail. So a backup can be locked. Configure → **General** → **Backup password**,
 right under *Autobackup*, takes one by **Paste** alone, exactly as the API key does: masked, never
 shown, never prefilled, blank keeps the one there is. It is written to
 **`__JRock/backup-password.txt`**, one line, and from then on **every** backup — *Backup log...*
@@ -4990,7 +4990,7 @@ that you cannot.
 
 ## Configure dialog (top-left button)
 
-![Configure's General tab: the working and prompts directories, the write-only key, the endpoint, the model, its price per 1M tokens, and the model timeout with Clock beside it](images/windows-05-configure-general.png)
+![Configure's General tab: the working and prompts directories, the write-only key, the endpoint, the model, its price per 1M tokens, the model timeout with Clock beside it, and the backups: the autobackup and the backup password](images/windows-05-configure-general.png)
 
 *Every send depends on this tab, and nothing here is guessed at: the key is write-only, the model
 is a free line over a dropdown of what the key can reach, and each row says which file keeps it.*
@@ -5012,8 +5012,8 @@ its `/` and `-`, and the dialog scrolls one way only — down.
 
 | Tab | Holds | Kept in |
 |---|---|---|
-| **General** | working directory, prompts directory, API key, endpoint, model and its price, the model timeout and Clock | `bedrock-key.txt`, and `jrock-config.txt` for the rest |
-| **History** | your name, the Append limit with its extra answers, the Log display limit, the local prompt cache, the autobackup of the log | `jrock-config.txt` |
+| **General** | working directory, prompts directory, API key, endpoint, model and its price, the model timeout and Clock, the autobackup of the log and the backup password | `bedrock-key.txt`, and `jrock-config.txt` for the rest |
+| **History** | your name, the Append limit with its extra answers, the Log display limit, the local prompt cache | `jrock-config.txt` |
 | **Files** | the three include switches (Markdown references, processed copies, whether a missing include stops a send), then in: Images DPI, how a PDF is included, how an RTF is, processed copies, Markdown references, whether a missing include stops a send — out: whether an exported DOCX or RTF opens | `jrock-config.txt` |
 | **Audio** | the speaker, the voices, the crackle, the microphone, transcribe, [Mic always on](#mic-always-on) §31 | `jrock-config.txt` — **absent in the browser**, which has neither to choose |
 | **Window** | where the window is and how big ([Ctrl+M](#the-window-its-size-place-title-and-icon) §29) | `window$` |
@@ -5075,9 +5075,20 @@ session report again, so what changed is visible in the log rather than taken on
   and a quick one that has not answered in ten seconds is not going to. Kept per folder as
   `model-timeout$`. **Clock** sits on the same line, after *seconds*: it used to be on the
   window's bottom bar, but it is set once per folder and left (see [**Clock**](#clock) §10).
+- **Autobackup log to __JRock.bak/** — after the Model timeout, and **off by default**: after five
+  minutes without the cursor moving in the prompt, the whole `__JRock/` folder is zipped into
+  `jrock-backup-yymmddhhmm.zip` in the working directory, with the Send button held for as
+  long as it takes (see [**backup and restore**](#backup-and-restore) §13). Reported at startup
+  only when it is **on**, so the zips it leaves in the working directory are no surprise.
+- **Backup password** — under it, and **recommended**: pasted, never shown, kept in
+  `__JRock/backup-password.txt`, and from then on every backup — by hand or automatic — is an
+  AES-256 encrypted zip that leaves the password out (see
+  [**the backup password**](#the-backup-password-recommended) §13). The line under the field says
+  whether one is set.
+
 **History** — the conversation: requests and answers (see the [Glossary](#glossary))
 
-![Configure's History tab: your name, an Append limit of 6 messages with 10 extra answers, the line saying a message is a request or an answer and one exchange is two messages, a log display limit of 500 log lines, the local prompt cache, the autobackup and the backup password](images/windows-22-configure-history.png)
+![Configure's History tab: your name, an Append limit of 6 messages with 10 extra answers, the line saying a message is a request or an answer and one exchange is two messages, a log display limit of 500 log lines, and the local prompt cache](images/windows-22-configure-history.png)
 
 *The conversation's own tab. Under the Append limit, the two words it counts in: a message is a
 request or an answer, and one exchange is two messages.*
@@ -5090,16 +5101,6 @@ request or an answer, and one exchange is two messages.*
   (`[HUMAN OPERATOR] · Ivan`): the time on a header is what marks a message as part of the
   conversation Append sends. Kept per folder as `operator$`, because a folder is often an agent's rather than a
   person's. Empty is the whole of "not set": nothing is sent, and nothing is shown.
-- **Autobackup log to __JRock.bak/** — near the bottom of the tab, and **off by default**: after five
-  minutes without the cursor moving in the prompt, the whole `__JRock/` folder is zipped into
-  `jrock-backup-yymmddhhmm.zip` in the working directory, with the Send button held for as
-  long as it takes (see [**backup and restore**](#backup-and-restore) §13). Reported at startup
-  only when it is **on**, so the zips it leaves in the working directory are no surprise.
-- **Backup password** — under it, and **recommended**: pasted, never shown, kept in
-  `__JRock/backup-password.txt`, and from then on every backup — by hand or automatic — is an
-  AES-256 encrypted zip that leaves the password out (see
-  [**the backup password**](#the-backup-password-recommended) §13). The line under the field says
-  whether one is set.
 - **Messages and answers — the two words, and the difference.** A **message** is either side of
   the conversation: **yours** (the operator's message, a request) or **the assistant's** (its
   message, an answer). An **answer** is only ever the assistant's. So *4 messages* is two

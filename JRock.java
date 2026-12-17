@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.7.2";
+    private static final String VERSION = "6.7.3";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -3935,7 +3935,7 @@ public class JRock {
                     + " - backups are encrypted (AES-256)");
         } else {
             log.gray("Backup password: none - backups are plain zips, and they hold the "
-                    + "Bedrock key. Recommended: Configure > History > Backup password.");
+                    + "Bedrock key. Recommended: Configure > General > Backup password.");
         }
         if (isCheerpJ()) {
             // No device to report in the browser: the page speaks through whatever it
@@ -8860,9 +8860,9 @@ public class JRock {
     // ---- Configure dialog --------------------------------------------------
     // Five tabs, each named in one word so all five fit across a phone's screen:
     // General (working directory, prompts directory, API key - a write-only
-    // override - endpoint, model and its timeout), History (the conversation: your
-    // name, the Append limit and extra answers, the display limit, the prompt cache,
-    // the log's backup), Files (Images DPI, how a
+    // override - endpoint, model and its timeout, the backups), History (the
+    // conversation: your name, the Append limit and extra answers, the display limit,
+    // the prompt cache), Files (Images DPI, how a
     // PDF and an RTF are read), Audio (the speaker and the microphone, where there are
     // any) and Window (its size and where on the screen it sits).
     // Returns true if the operator applied changes (so the caller re-inits the session).
@@ -9658,23 +9658,9 @@ public class JRock {
         addRow(general, c, row++, "Model:", modelF);
         addRow(general, c, row++, "Price:", priceBox);
         addRow(general, c, row++, "Model timeout:", timeoutRow);
-
-        // THE HISTORY TAB: the conversation itself - the operator's name in it, how many
-        // messages go with a request (and how many extra answers), how much of the log is
-        // shown, answers kept to be given again, and the log's backup. Everything here is
-        // about requests and answers (see the README's Glossary), which is why it is a tab
-        // of its own rather than the bottom half of General.
-        javax.swing.JPanel history = new javax.swing.JPanel(new java.awt.GridBagLayout());
-        row = 0;
-        addRow(history, c, row++, "Your name:", operatorF);
-        addRow(history, c, row++, "Append limit:", historyRow);
-        // The two words the row counts in, as the README's Glossary defines them: said
-        // once, under the row, because "4 messages" reads as four of mine.
-        addRow(history, c, row++, "", hint("A message is a request or an answer: one "
-                + "exchange is two messages. An answer is only ever the assistant's."));
-        addRow(history, c, row++, "Log display limit:", displayRow);
-        addRow(history, c, row++, "", cacheF);
-        addRow(history, c, row++, "", autoBackupF);
+        // THE BACKUPS, on General: an administrative matter - where the folder's copies
+        // go and how they are locked - rather than part of the conversation.
+        addRow(general, c, row++, "", autoBackupF);
         // THE BACKUP PASSWORD, after the autobackup it applies to (and to Backup log as
         // well): the key's rules exactly - masked on the desktop, plain in the browser
         // for the reason given at the key, opens blank, is never prefilled or shown, and
@@ -9688,13 +9674,28 @@ public class JRock {
                 + "Autobackup, with AES-256 - kept in __JRock/backup-password.txt, never "
                 + "shown, and never put into a backup itself. Blank keeps the one there is.");
         addPasteMenu(backupPasswordF, null);
-        addRow(history, c, row++, "Backup password:",
+        addRow(general, c, row++, "Backup password:",
                 isCheerpJ() ? pasteRow(backupPasswordF, "password") : backupPasswordF);
-        addRow(history, c, row++, "", hint(backupPassword() != null
+        addRow(general, c, row++, "", hint(backupPassword() != null
                 ? "Set: backups are encrypted (AES-256). Paste a new one to change it."
                 : "Recommended: a backup holds your Bedrock key. Paste one to encrypt "
                   + "every backup (AES-256)."));
 
+        // THE HISTORY TAB: the conversation itself - the operator's name in it, how many
+        // messages go with a request (and how many extra answers), how much of the log is
+        // shown, and answers kept to be given again. Everything here is
+        // about requests and answers (see the README's Glossary), which is why it is a tab
+        // of its own rather than the bottom half of General.
+        javax.swing.JPanel history = new javax.swing.JPanel(new java.awt.GridBagLayout());
+        row = 0;
+        addRow(history, c, row++, "Your name:", operatorF);
+        addRow(history, c, row++, "Append limit:", historyRow);
+        // The two words the row counts in, as the README's Glossary defines them: said
+        // once, under the row, because "4 messages" reads as four of mine.
+        addRow(history, c, row++, "", hint("A message is a request or an answer: one "
+                + "exchange is two messages. An answer is only ever the assistant's."));
+        addRow(history, c, row++, "Log display limit:", displayRow);
+        addRow(history, c, row++, "", cacheF);
         // The Files tab, by file type: the type in bold down the left, how it is read on
         // the right, and under each one the folder its copy or its conversion is written
         // to - the folder only, because that is the one thing about a file type that
@@ -11484,7 +11485,7 @@ public class JRock {
             + "model-prices.txt - the prices you set in Configure > General > Price, per 1M "
             + "tokens, in the same lines as jrock-model-prices.txt in the jar - and these "
             + "win over those.\n\n"
-            + "backup-password.txt - the backup password (Configure > History), the same "
+            + "backup-password.txt - the backup password (Configure > General), the same "
             + "way: one line, never shown, and never itself put into a backup. With it, "
             + "every backup is an AES-256 encrypted zip.\n\n"
             + "jrock-config.txt - every other setting of this folder: endpoint, model, "
@@ -12327,7 +12328,7 @@ public class JRock {
                     if (password == null) {
                         throw new IOException("the backup is encrypted, and no backup password "
                                 + "is set: paste the one it was made with into Configure > "
-                                + "History > Backup password, then load it again");
+                                + "General > Backup password, then load it again");
                     }
                     int inner = innerMethod(extra);
                     byte[] salt = new byte[SALT];
