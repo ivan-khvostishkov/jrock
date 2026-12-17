@@ -29,20 +29,20 @@
       <!-- THE BLADE: a straight back, a straight edge, and an end of TWO sharp points
            with a notch between them, the upper short, the lower further out
            (see jrock-logo.svg). -->
-      <path d="M 352 58 L 42 58 L 68 98 L 16 141 L 352 141 Z" fill="#FFFFFF"/>
+      <path d="M 404 72 L 40 72 L 62 100 L 12 128 L 404 128 Z" fill="#FFFFFF"/>
       <!-- THE HANDLE, starting past the gap that stands in for the bolster. -->
-      <path d="M 378 64 L 578 64 Q 612 64 612 100 Q 612 136 578 136 L 378 136 Z"
+      <path d="M 428 50 L 584 50 Q 628 50 628 100 Q 628 150 584 150 L 428 150 Z"
             fill="#FFFFFF"/>
       <!-- THE NAME, struck through the blade. -->
-      <text x="208" y="112" text-anchor="middle" fill="#000000"
-            font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="58"
+      <text x="222" y="117" text-anchor="middle" fill="#000000"
+            font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="50"
             font-weight="700" letter-spacing="1">JRock</text>
       <!-- AND THE LANGUAGE, through the handle. -->
-      <text x="519" y="116" text-anchor="middle" fill="#000000"
+      <text x="556" y="119" text-anchor="middle" fill="#000000"
             font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="50"
             font-weight="600" letter-spacing="1">java</text>
       <!-- THE RIVET: the dot of ".java", a hole through the handle. -->
-      <circle cx="406" cy="100" r="10.5" fill="#000000"/>
+      <circle cx="458" cy="100" r="12" fill="#000000"/>
     </mask>
   </defs>
 
