@@ -2156,7 +2156,7 @@ downscaled to.*
 
 ## Converting what you include: PDF, RTF, DOCX, XLSX
 
-![Configure's Files tab: Images DPI, how a PDF and an RTF are included, processed copies, Markdown references, and whether a missing include stops a send](images/windows-06-configure-files.png)
+![Configure's Files tab: first the three include switches - Markdown references, processed copies, and whether a missing include stops a send - then Images DPI and how a PDF and an RTF are included](images/windows-06-configure-files.png)
 
 *Which conversion each kind of file gets is a setting, and this is where they are: the DPI a page
 is rendered at, the two include modes, and what JRock keeps beside the original.*
@@ -4968,7 +4968,7 @@ that you cannot.
 
 ## Configure dialog (top-left button)
 
-![Configure's General tab: the working and prompts directories, the write-only key, the endpoint, the model, the model timeout with Clock beside it, your name, the autobackup to __JRock.bak/, the Append limit, the Log display limit and the prompt cache](images/windows-05-configure-general.png)
+![Configure's General tab: the working and prompts directories, the write-only key, the endpoint, the model, its price per 1M tokens, and the model timeout with Clock beside it](images/windows-05-configure-general.png)
 
 *Every send depends on this tab, and nothing here is guessed at: the key is write-only, the model
 is a free line over a dropdown of what the key can reach, and each row says which file keeps it.*
