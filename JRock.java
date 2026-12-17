@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.10.3";
+    private static final String VERSION = "6.10.4";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -4877,6 +4877,11 @@ public class JRock {
         // other side, and the seconds since it was sent, counting up. The other two say
         // what is listening and what is speaking; this says how long the answer has been
         // on its way, which is the thing anybody waiting wonders about.
+        //
+        // IN ENTER'S PLACE, not beside it: on a phone the two together ran into the
+        // Append count ("9 sessages"), and while a request is out Enter does nothing -
+        // nothing can be sent until the answer is in. So the slot after Send is Enter's
+        // when idle and the timer's while waiting (see fitEnter, which decides both).
         javax.swing.JLabel waiting = new javax.swing.JLabel("0 s");
         waiting.setName("waitingIndicator");
         waiting.setFont(waiting.getFont().deriveFont(java.awt.Font.PLAIN));
@@ -4897,13 +4902,12 @@ public class JRock {
             @Override public int getIconHeight() { return 11; }
         });
         waiting.setIconTextGap(5);
-        waiting.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 12, 0, 0));
         waiting.setVisible(false);
         new javax.swing.Timer(500, e -> {
-            boolean on = requestInFlight;
             waitLit[0] = !waitLit[0] || !waiting.isVisible();   // lit the moment it appears
-            if (on) waiting.setText(waitedFor(System.currentTimeMillis() - requestStartedAt));
-            if (on != waiting.isVisible()) waiting.setVisible(on);
+            if (requestInFlight) {
+                waiting.setText(waitedFor(System.currentTimeMillis() - requestStartedAt));
+            }
             waiting.repaint();
         }).start();
         sendSide.add(waiting);
@@ -5050,14 +5054,26 @@ public class JRock {
             }
             int taken = extendSide.getPreferredSize().width
                     + send.getPreferredSize().width + ENTER_STRUT;
-            int enter = enterTick.getPreferredSize().width;
-            boolean fits = enterTick.isVisible()
-                    ? taken + enter <= room
-                    : taken + enter + CELL_W <= room;   // a cell of hysteresis
-            if (fits != enterTick.isVisible()) {
-                enterTick.setVisible(fits);
-                buttonBar.revalidate();
+            // One slot, Enter's or the timer's: the timer while a request is out, when
+            // Enter has nothing to do, and Enter the rest of the time - each only where
+            // it fits, with a cell of hysteresis against flicker.
+            boolean busy = requestInFlight;
+            javax.swing.JComponent slot = busy ? waiting : enterTick;
+            javax.swing.JComponent other = busy ? enterTick : waiting;
+            int width = slot.getPreferredSize().width;
+            boolean fits = slot.isVisible()
+                    ? taken + width <= room
+                    : taken + width + CELL_W <= room;
+            boolean changed = false;
+            if (other.isVisible()) {
+                other.setVisible(false);
+                changed = true;
             }
+            if (fits != slot.isVisible()) {
+                slot.setVisible(fits);
+                changed = true;
+            }
+            if (changed) buttonBar.revalidate();
         };
         buttonBar.addComponentListener(new java.awt.event.ComponentAdapter() {
             @Override public void componentResized(java.awt.event.ComponentEvent e) {
