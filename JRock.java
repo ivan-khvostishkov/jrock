@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.9.0";
+    private static final String VERSION = "6.9.1";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -10274,21 +10274,49 @@ public class JRock {
     static void fitTabsToScreen(javax.swing.JTabbedPane tabs) {
         java.awt.Rectangle screen = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
                 .getMaximumWindowBounds();
-        // The dialog's borders, its scroll bar and the tab's own insets.
         // The dialog's borders, its scroll bar and the tab pane's own edges.
         int room = screen.width - 78;   // a vertical scroll bar included
         for (int i = 0; i < tabs.getTabCount(); i++) {
             java.awt.Component tab = tabs.getComponentAt(i);
             for (int pass = 0; pass < 3; pass++) {
-                int excess = tab.getPreferredSize().width - room;
-                if (excess <= 0) break;
-                narrowWithin(tab, excess);
+                if (tab.getPreferredSize().width <= room) break;
+                // Each component wraps only by as much as IT runs past the right edge,
+                // where it is laid out now: a checkbox that ends well inside the edge is
+                // left on one line, however wide the one long row that made the tab
+                // too wide. (Narrowing every one by the tab's whole excess wrapped short
+                // labels at arbitrary places, halfway across a wide screen.)
+                layOutAt(tab, tab.getPreferredSize());
+                narrowWithin(tab, tab, room);
                 if (tab instanceof java.awt.Container) ((java.awt.Container) tab).invalidate();
             }
         }
     }
 
-    private static void narrowWithin(java.awt.Component c, int excess) {
+    // Lays a tree out at a size without showing it, so where each component would sit
+    // is known: the parent's layout sizes its children, then each child lays out its own.
+    private static void layOutAt(java.awt.Component c, java.awt.Dimension size) {
+        c.setSize(size);
+        if (!(c instanceof java.awt.Container)) return;
+        java.awt.Container k = (java.awt.Container) c;
+        k.doLayout();
+        for (java.awt.Component child : k.getComponents()) {
+            layOutAt(child, child.getSize());
+        }
+    }
+
+    // How far past the right edge c would run: its left edge in the tab plus the width
+    // it asks for, less the room there is.
+    private static int overRight(java.awt.Component c, java.awt.Component tab, int room) {
+        int x = 0;
+        for (java.awt.Component k = c; k != null && k != tab; k = k.getParent()) x += k.getX();
+        return x + c.getPreferredSize().width - room;
+    }
+
+    private static void narrowWithin(java.awt.Component c, java.awt.Component tab, int room) {
+        boolean leaf = c instanceof javax.swing.JToggleButton || c instanceof javax.swing.JLabel
+                || c instanceof javax.swing.text.JTextComponent;
+        int excess = leaf ? overRight(c, tab, room) : 0;
+        if (leaf && excess <= 0) return;
         if (c instanceof javax.swing.JToggleButton) {
             javax.swing.JToggleButton b = (javax.swing.JToggleButton) c;
             String text = b.getText();
@@ -10338,7 +10366,7 @@ public class JRock {
         }
         if (c instanceof java.awt.Container) {
             for (java.awt.Component k : ((java.awt.Container) c).getComponents()) {
-                narrowWithin(k, excess);
+                narrowWithin(k, tab, room);
             }
         }
     }
