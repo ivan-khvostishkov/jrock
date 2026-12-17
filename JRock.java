@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.6.4";
+    private static final String VERSION = "6.6.5";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -12836,16 +12836,28 @@ public class JRock {
     // A FILE THAT HAS GONE BY THE TIME ITS TURN COMES IS ALREADY DELETED, which is the
     // whole of what was asked: a temporary file listed and then renamed away by whoever
     // made it is not a failure. And one that appears in a folder after the folder was
-    // listed is caught by going round again, a few times, before giving up.
+    // listed is caught by going round again - many times, a few milliseconds apart,
+    // because a writer that makes and removes a temporary file in a loop leaves one
+    // there about half the time, and three tries were three coin tosses lost on a fast
+    // machine (JRockRestoreRaceTest, on CI). Twenty is a million to one.
+    private static final int DELETE_ATTEMPTS = 20;
+    private static final long DELETE_RETRY_MS = 3;
+
     private static void deleteRecursively(Path dir) throws IOException {
         IOException last = null;
-        for (int attempt = 1; attempt <= 3; attempt++) {
+        for (int attempt = 1; attempt <= DELETE_ATTEMPTS; attempt++) {
             if (!Files.exists(dir, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return;
             try {
                 deleteTreeOnce(dir);
                 return;
             } catch (java.nio.file.DirectoryNotEmptyException grewMeanwhile) {
                 last = grewMeanwhile;
+                try {
+                    Thread.sleep(DELETE_RETRY_MS);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
             }
         }
         throw last;
