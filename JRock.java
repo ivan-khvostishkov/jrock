@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.2.0";
+    private static final String VERSION = "6.3.0";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -1188,6 +1188,10 @@ public class JRock {
     // The two settings files (see "Settings files"): the credential on its own, and
     // everything else beside it.
     private static Path keyFile()          { return jrockDir().resolve("bedrock-key.txt"); }
+    // The backup password, like the key: written by Configure (History), never shown,
+    // and never itself in a backup - a zip that carried its own password would be locked
+    // with the key taped to it.
+    private static Path backupPasswordFile() { return jrockDir().resolve("backup-password.txt"); }
     private static Path configFile()       { return jrockDir().resolve("jrock-config.txt"); }
 
     // ---- What is in there, and what is not (leftovers) -------------------------
@@ -1221,7 +1225,8 @@ public class JRock {
     private static java.util.Set<String> jrockDirOwnNames() {
         java.util.Set<String> own = new java.util.LinkedHashSet<>();
         for (Path path : java.util.Arrays.asList(promptFile(), logFile(), logsDir(),
-                includesDir(), urlsDir(), wavDir(), keyFile(), configFile())) {
+                includesDir(), urlsDir(), wavDir(), keyFile(), backupPasswordFile(),
+                configFile())) {
             own.add(path.getFileName().toString());
         }
         return own;
@@ -4037,6 +4042,14 @@ public class JRock {
         // working directory are no surprise.
         if (autoBackupLog) {
             log.gray("Autobackup log: on");
+        }
+        // A backup holds the Bedrock key, so whether it is locked is said every start.
+        if (backupPassword() != null) {
+            log.gray("Backup password: set in " + shown(backupPasswordFile())
+                    + " - backups are encrypted (AES-256)");
+        } else {
+            log.gray("Backup password: none - backups are plain zips, and they hold the "
+                    + "Bedrock key. Recommended: Configure > History > Backup password.");
         }
         if (isCheerpJ()) {
             // No device to report in the browser: the page speaks through whatever it
@@ -8911,6 +8924,8 @@ public class JRock {
     // a phone: a title long enough to be a phrase is a tab strip that scrolls, with the
     // tab nobody can see being the one they are looking for.
     private static final String CONFIGURE_GENERAL_TAB = "General";
+    // The open Configure dialog's backup password field, read by its OK (EDT only).
+    private static javax.swing.text.JTextComponent backupPasswordF;
     // The conversation: who you are in it, how much of it goes with a request, how much of
     // it is shown, kept and answered again (see the README's Glossary for its words).
     private static final String CONFIGURE_HISTORY_TAB = "History";
@@ -9661,6 +9676,25 @@ public class JRock {
         addRow(history, c, row++, "Log display limit:", displayRow);
         addRow(history, c, row++, "", cacheF);
         addRow(history, c, row++, "", autoBackupF);
+        // THE BACKUP PASSWORD, after the autobackup it applies to (and to Backup log as
+        // well): the key's rules exactly - masked on the desktop, plain in the browser
+        // for the reason given at the key, opens blank, is never prefilled or shown, and
+        // goes in by Paste alone. Recommended, because a backup holds the Bedrock key and
+        // a zip is a file that travels: a network share, a cloud drive, a mail.
+        backupPasswordF = isCheerpJ()
+                ? new javax.swing.JTextField(24)
+                : new javax.swing.JPasswordField(24);
+        backupPasswordF.setName("backupPassword");
+        backupPasswordF.setToolTipText("Encrypts every backup, made by hand or by "
+                + "Autobackup, with AES-256 - kept in __JRock/backup-password.txt, never "
+                + "shown, and never put into a backup itself. Blank keeps the one there is.");
+        addPasteMenu(backupPasswordF, null);
+        addRow(history, c, row++, "Backup password:",
+                isCheerpJ() ? pasteRow(backupPasswordF, "password") : backupPasswordF);
+        addRow(history, c, row++, "", hint(backupPassword() != null
+                ? "Set: backups are encrypted (AES-256). Paste a new one to change it."
+                : "Recommended: a backup holds your Bedrock key. Paste one to encrypt "
+                  + "every backup (AES-256)."));
 
         // The Files tab, by file type: the type in bold down the left, how it is read on
         // the right, and under each one the folder its copy or its conversion is written
@@ -9929,6 +9963,17 @@ public class JRock {
             if (!key.equals(apiKey)) modelsStale = true;
             apiKey = key;
             saveKeyQuietly(apiKey);
+        }
+
+        // The backup password, the same way: written only when something was pasted.
+        if (backupPasswordF != null) {
+            char[] pasted = (backupPasswordF instanceof javax.swing.JPasswordField)
+                    ? ((javax.swing.JPasswordField) backupPasswordF).getPassword()
+                    : backupPasswordF.getText().toCharArray();
+            String password = new String(pasted).trim();
+            java.util.Arrays.fill(pasted, '\0');
+            if (!password.isEmpty()) atomicWriteQuietly(backupPasswordFile(), password + "\n");
+            backupPasswordF = null;
         }
 
         // Endpoint + model (free text).
@@ -11399,6 +11444,9 @@ public class JRock {
             + "for stays yours.\n\n"
             + "bedrock-key.txt - the API key, on a line of its own, so it can be locked "
             + "down or deleted without touching anything else.\n\n"
+            + "backup-password.txt - the backup password (Configure > History), the same "
+            + "way: one line, never shown, and never itself put into a backup. With it, "
+            + "every backup is an AES-256 encrypted zip.\n\n"
             + "jrock-config.txt - every other setting of this folder: endpoint, model, "
             + "Images DPI, Append limit, the speaker and microphone, and the checkboxes "
             + "Configure and the window remember.\n\n"
@@ -11889,6 +11937,12 @@ public class JRock {
         if (parent != null) Files.createDirectories(parent);
 
         java.util.List<Path> paths = walkForBackup(root);
+        Path passwordFile = backupPasswordFile().toAbsolutePath().normalize();
+        paths.removeIf(p -> p.toAbsolutePath().normalize().equals(passwordFile));
+
+        // With a backup password, the same files go into an AES-256 zip instead.
+        String password = backupPassword();
+        if (password != null) return writeEncryptedBackup(zip, root, paths, password);
 
         long files = 0, bytes = 0, skipped = 0;
         byte[] buffer = new byte[8192];
@@ -11933,6 +11987,427 @@ public class JRock {
             }
         }
         return new long[] { files, bytes, skipped };
+    }
+
+    // The backup password, or null when there is none (no file, or an empty one).
+    static String backupPassword() {
+        String stored = readFileQuietly(backupPasswordFile());
+        if (stored == null) return null;
+        String password = stored.trim();
+        return password.isEmpty() ? null : password;
+    }
+
+    // The same walk as writeBackup's, written as a WinZip AES-256 zip (see AesZip): each
+    // file compressed and encrypted, every one of them under the password.
+    private static long[] writeEncryptedBackup(Path zip, Path root, java.util.List<Path> paths,
+                                               String password) throws IOException {
+        long files = 0, bytes = 0, skipped = 0;
+        try (AesZip.Writer out = new AesZip.Writer(Files.newOutputStream(zip),
+                password.toCharArray())) {
+            for (Path path : paths) {
+                String name = BACKUP_ROOT + "/" + zipName(root.relativize(path));
+                if (Files.isDirectory(path)) {
+                    out.directory(name.endsWith("/") ? name : name + "/");
+                    continue;
+                }
+                if (!Files.isRegularFile(path) || inFlightWrite(path)) continue;
+                java.io.InputStream in;
+                try {
+                    in = Files.newInputStream(path);
+                } catch (IOException gone) {
+                    skipped++;
+                    continue;
+                }
+                try (java.io.InputStream stream = in) {
+                    java.nio.file.attribute.FileTime when = modifiedOrNull(path);
+                    bytes += out.file(name, stream,
+                            when == null ? System.currentTimeMillis() : when.toMillis());
+                    files++;
+                }
+            }
+        }
+        return new long[] { files, bytes, skipped };
+    }
+
+    // ---- AES-encrypted zips (the backup password) ---------------------------------
+    // THE WINZIP AES FORMAT (AE-2), which 7-Zip, WinRAR, WinZip and JRock itself open:
+    // each entry compressed as usual, then encrypted with AES-256 in counter mode under a
+    // key derived from the password with PBKDF2-HMAC-SHA1 (1000 rounds, a fresh 16-byte
+    // salt per entry), and sealed with an HMAC-SHA1 so a wrong password or a damaged file
+    // is caught rather than unpacked into garbage. All of it from the JDK's own
+    // javax.crypto: nothing added to the jar, and the same code in the browser.
+    //
+    // What it does NOT hide: the names of the files and how big they are, which a zip
+    // keeps outside the encrypted data. The contents - the keys, the log, the messages -
+    // are what is locked.
+    //
+    // Only what JRock writes is read back: sizes in the local headers, no data
+    // descriptors, no zip64. A JRock backup never needs more.
+    static final class AesZip {
+        static final int METHOD_AES = 99;
+        private static final int SALT = 16, VERIFY = 2, MAC = 10, KEY = 32, ROUNDS = 1000;
+
+        private AesZip() { }
+
+        // The two AES-256 keys and the 2-byte password check, from the password and a salt.
+        private static byte[] derive(char[] password, byte[] salt) throws IOException {
+            try {
+                javax.crypto.SecretKeyFactory f =
+                        javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA1");
+                return f.generateSecret(new javax.crypto.spec.PBEKeySpec(
+                        password, salt, ROUNDS, (2 * KEY + VERIFY) * 8)).getEncoded();
+            } catch (java.security.GeneralSecurityException ex) {
+                throw new IOException("no PBKDF2 here: " + ex.getMessage(), ex);
+            }
+        }
+
+        // AES in WinZip's counter mode: a 16-byte little-endian counter from 1.
+        static final class Ctr {
+            private final javax.crypto.Cipher aes;
+            private final byte[] counter = new byte[16];
+            private final byte[] stream = new byte[16];
+            private int used = 16;
+
+            Ctr(byte[] key) throws IOException {
+                try {
+                    aes = javax.crypto.Cipher.getInstance("AES/ECB/NoPadding");
+                    aes.init(javax.crypto.Cipher.ENCRYPT_MODE,
+                            new javax.crypto.spec.SecretKeySpec(key, "AES"));
+                } catch (java.security.GeneralSecurityException ex) {
+                    throw new IOException("no AES here: " + ex.getMessage(), ex);
+                }
+            }
+
+            void apply(byte[] b, int off, int len) throws IOException {
+                for (int i = off; i < off + len; i++) {
+                    if (used == 16) {
+                        for (int k = 0; k < 16 && ++counter[k] == 0; k++) { }
+                        try {
+                            aes.doFinal(counter, 0, 16, stream, 0);
+                        } catch (java.security.GeneralSecurityException ex) {
+                            throw new IOException(ex.getMessage(), ex);
+                        }
+                        used = 0;
+                    }
+                    b[i] ^= stream[used++];
+                }
+            }
+        }
+
+        private static javax.crypto.Mac mac(byte[] key) throws IOException {
+            try {
+                javax.crypto.Mac m = javax.crypto.Mac.getInstance("HmacSHA1");
+                m.init(new javax.crypto.spec.SecretKeySpec(key, "HmacSHA1"));
+                return m;
+            } catch (java.security.GeneralSecurityException ex) {
+                throw new IOException("no HMAC-SHA1 here: " + ex.getMessage(), ex);
+            }
+        }
+
+        // MS-DOS date and time, local, as a zip header holds them.
+        static int dosTime(long millis) {
+            java.time.LocalDateTime t = java.time.LocalDateTime.ofInstant(
+                    java.time.Instant.ofEpochMilli(millis), java.time.ZoneId.systemDefault());
+            if (t.getYear() < 1980) t = java.time.LocalDateTime.of(1980, 1, 1, 0, 0);
+            return ((t.getYear() - 1980) << 25) | (t.getMonthValue() << 21)
+                    | (t.getDayOfMonth() << 16) | (t.getHour() << 11)
+                    | (t.getMinute() << 5) | (t.getSecond() >> 1);
+        }
+
+        static long dosMillis(int dos) {
+            try {
+                return java.time.LocalDateTime.of(((dos >> 25) & 0x7f) + 1980,
+                        (dos >> 21) & 0x0f, (dos >> 16) & 0x1f, (dos >> 11) & 0x1f,
+                        (dos >> 5) & 0x3f, (dos & 0x1f) * 2)
+                        .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli();
+            } catch (java.time.DateTimeException bad) {
+                return -1;
+            }
+        }
+
+        // Writes the zip as it goes; the central directory at close.
+        static final class Writer implements java.io.Closeable {
+            private final java.io.OutputStream out;
+            private final char[] password;
+            private final java.io.ByteArrayOutputStream central = new java.io.ByteArrayOutputStream();
+            private final java.security.SecureRandom random = new java.security.SecureRandom();
+            private long written;
+            private int entries;
+
+            Writer(java.io.OutputStream out, char[] password) {
+                this.out = new java.io.BufferedOutputStream(out, 1 << 16);
+                this.password = password;
+            }
+
+            void directory(String name) throws IOException {
+                header(name, 0, 0, 0, 0, dosTime(System.currentTimeMillis()), false, true);
+            }
+
+            // One file, compressed then encrypted; returns its size before both.
+            long file(String name, java.io.InputStream in, long modified) throws IOException {
+                java.io.ByteArrayOutputStream packed = new java.io.ByteArrayOutputStream();
+                long size = 0;
+                java.util.zip.Deflater deflater = new java.util.zip.Deflater(
+                        java.util.zip.Deflater.DEFAULT_COMPRESSION, true);
+                try (java.util.zip.DeflaterOutputStream d =
+                             new java.util.zip.DeflaterOutputStream(packed, deflater)) {
+                    byte[] buf = new byte[8192];
+                    for (int n; (n = in.read(buf)) > 0; ) {
+                        d.write(buf, 0, n);
+                        size += n;
+                    }
+                } finally {
+                    deflater.end();
+                }
+                byte[] data = packed.toByteArray();
+                byte[] salt = new byte[SALT];
+                random.nextBytes(salt);
+                byte[] keys = derive(password, salt);
+                new Ctr(java.util.Arrays.copyOfRange(keys, 0, KEY)).apply(data, 0, data.length);
+                javax.crypto.Mac mac = mac(java.util.Arrays.copyOfRange(keys, KEY, 2 * KEY));
+                byte[] seal = java.util.Arrays.copyOf(mac.doFinal(data), MAC);
+                long compressed = (long) SALT + VERIFY + data.length + MAC;
+                if (compressed > 0xFFFFFFFFL || size > 0xFFFFFFFFL) {
+                    throw new IOException(name + " is too big for a backup zip (over 4 GB)");
+                }
+                header(name, 0, compressed, size, 8, dosTime(modified), true, false);
+                out.write(salt);
+                out.write(keys, 2 * KEY, VERIFY);
+                out.write(data);
+                out.write(seal);
+                written += compressed;
+                return size;
+            }
+
+            private void header(String name, int crc, long compressed, long size, int inner,
+                                int dos, boolean aes, boolean dir) throws IOException {
+                if (entries >= 0xFFFF) throw new IOException("too many files for a backup zip");
+                byte[] n = name.getBytes(StandardCharsets.UTF_8);
+                byte[] extra = aes ? new byte[] { 0x01, (byte) 0x99, 7, 0, 2, 0, 'A', 'E', 3,
+                        (byte) inner, 0 } : new byte[0];
+                int version = aes ? 51 : 20;
+                int flags = 0x0800 | (aes ? 1 : 0);
+                int method = aes ? METHOD_AES : 0;
+                long offset = written;
+                java.io.ByteArrayOutputStream h = new java.io.ByteArrayOutputStream();
+                le32(h, 0x04034b50); le16(h, version); le16(h, flags); le16(h, method);
+                le32(h, dos); le32(h, crc); le32(h, (int) compressed); le32(h, (int) size);
+                le16(h, n.length); le16(h, extra.length); h.write(n); h.write(extra);
+                byte[] local = h.toByteArray();
+                out.write(local);
+                written += local.length;
+
+                le32(central, 0x02014b50); le16(central, version); le16(central, version);
+                le16(central, flags); le16(central, method); le32(central, dos);
+                le32(central, crc); le32(central, (int) compressed); le32(central, (int) size);
+                le16(central, n.length); le16(central, extra.length); le16(central, 0);
+                le16(central, 0); le16(central, 0); le32(central, dir ? 0x10 : 0);
+                le32(central, (int) offset); central.write(n); central.write(extra);
+                entries++;
+            }
+
+            @Override public void close() throws IOException {
+                try {
+                    byte[] cd = central.toByteArray();
+                    out.write(cd);
+                    java.io.ByteArrayOutputStream end = new java.io.ByteArrayOutputStream();
+                    le32(end, 0x06054b50); le16(end, 0); le16(end, 0);
+                    le16(end, entries); le16(end, entries);
+                    le32(end, cd.length); le32(end, (int) written); le16(end, 0);
+                    out.write(end.toByteArray());
+                    out.flush();
+                } finally {
+                    java.util.Arrays.fill(password, '\0');
+                    out.close();
+                }
+            }
+
+            private static void le16(java.io.ByteArrayOutputStream o, int v) {
+                o.write(v); o.write(v >>> 8);
+            }
+            private static void le32(java.io.ByteArrayOutputStream o, int v) {
+                o.write(v); o.write(v >>> 8); o.write(v >>> 16); o.write(v >>> 24);
+            }
+        }
+
+        // What a reader hands over for each entry.
+        interface Visitor {
+            void entry(String name, boolean directory, java.io.InputStream data, long modified)
+                    throws IOException;
+        }
+
+        // Thrown before anything of a file is read when the zip is not one JRock can read
+        // this way - a plain zip written by java.util.zip, with data descriptors - so the
+        // caller reads it the ordinary way instead.
+        static final class NotAesZip extends IOException {
+            NotAesZip() { super("not an AES zip"); }
+        }
+
+        // Reads a zip JRock wrote, entry by entry, decrypting with the password (null when
+        // there is none - an encrypted entry is then refused, saying so). True when any
+        // entry was encrypted.
+        static boolean read(java.io.InputStream raw, char[] password, Visitor visitor)
+                throws IOException {
+            java.io.DataInputStream in = new java.io.DataInputStream(
+                    new java.io.BufferedInputStream(raw, 1 << 16));
+            boolean any = false, sawFile = false;
+            while (true) {
+                int sig = le32(in);
+                if (sig != 0x04034b50) break;   // the central directory: done
+                in.readFully(new byte[2]);      // version needed
+                int flags = le16(in), method = le16(in), dos = le32(in);
+                le32(in);                       // crc
+                long compressed = le32(in) & 0xFFFFFFFFL, size = le32(in) & 0xFFFFFFFFL;
+                int nameLen = le16(in), extraLen = le16(in);
+                byte[] n = new byte[nameLen];
+                in.readFully(n);
+                byte[] extra = new byte[extraLen];
+                in.readFully(extra);
+                String name = new String(n, (flags & 0x0800) != 0
+                        ? StandardCharsets.UTF_8 : StandardCharsets.ISO_8859_1);
+                if ((flags & 0x08) != 0) {
+                    if (any || sawFile) throw new IOException("unexpected data descriptor in "
+                            + name);
+                    throw new NotAesZip();
+                }
+                long modified = dosMillis(dos);
+                boolean directory = name.endsWith("/");
+                java.io.InputStream body = new BoundedStream(in, compressed);
+                if (method == METHOD_AES) {
+                    any = true;
+                    if (password == null) {
+                        throw new IOException("the backup is encrypted, and no backup password "
+                                + "is set: paste the one it was made with into Configure > "
+                                + "History > Backup password, then load it again");
+                    }
+                    int inner = innerMethod(extra);
+                    byte[] salt = new byte[SALT];
+                    byte[] check = new byte[VERIFY];
+                    in.readFully(salt);
+                    in.readFully(check);
+                    byte[] keys = derive(password, salt);
+                    if (keys[2 * KEY] != check[0] || keys[2 * KEY + 1] != check[1]) {
+                        throw new IOException("the backup password does not open this "
+                                + "backup - it was made with a different one");
+                    }
+                    long dataLen = compressed - SALT - VERIFY - MAC;
+                    if (dataLen < 0) throw new IOException("damaged entry: " + name);
+                    DecryptingStream plain = new DecryptingStream(new BoundedStream(in, dataLen),
+                            new Ctr(java.util.Arrays.copyOfRange(keys, 0, KEY)),
+                            mac(java.util.Arrays.copyOfRange(keys, KEY, 2 * KEY)));
+                    java.util.zip.Inflater inflater = inner == 8
+                            ? new java.util.zip.Inflater(true) : null;
+                    java.io.InputStream content = inflater != null
+                            ? new java.util.zip.InflaterInputStream(plain, inflater) : plain;
+                    try {
+                        visitor.entry(name, directory, content, modified);
+                        content.transferTo(java.io.OutputStream.nullOutputStream());
+                    } finally {
+                        if (inflater != null) inflater.end();
+                    }
+                    plain.drain();
+                    byte[] seal = new byte[MAC];
+                    in.readFully(seal);
+                    if (!java.security.MessageDigest.isEqual(seal, plain.seal())) {
+                        throw new IOException("the backup is damaged: " + name + " does not "
+                                + "match its seal");
+                    }
+                } else if (method == 0 || method == 8) {
+                    if (!directory) sawFile = true;
+                    java.util.zip.Inflater inflater = method == 8
+                            ? new java.util.zip.Inflater(true) : null;
+                    java.io.InputStream content = inflater != null
+                            ? new java.util.zip.InflaterInputStream(body, inflater) : body;
+                    try {
+                        visitor.entry(name, directory, content, modified);
+                    } finally {
+                        if (inflater != null) inflater.end();
+                    }
+                    ((BoundedStream) body).drain();
+                } else {
+                    throw new IOException("unsupported compression in " + name);
+                }
+            }
+            return any;
+        }
+
+        private static int innerMethod(byte[] extra) {
+            for (int i = 0; i + 4 <= extra.length; ) {
+                int id = (extra[i] & 0xff) | (extra[i + 1] & 0xff) << 8;
+                int len = (extra[i + 2] & 0xff) | (extra[i + 3] & 0xff) << 8;
+                if (id == 0x9901 && len >= 7 && i + 4 + 7 <= extra.length) {
+                    return (extra[i + 9] & 0xff) | (extra[i + 10] & 0xff) << 8;
+                }
+                i += 4 + len;
+            }
+            return 8;
+        }
+
+        private static int le16(java.io.DataInputStream in) throws IOException {
+            int a = in.readUnsignedByte(), b = in.readUnsignedByte();
+            return a | b << 8;
+        }
+        private static int le32(java.io.DataInputStream in) throws IOException {
+            return le16(in) | le16(in) << 16;
+        }
+
+        // At most n bytes of the stream under it, and never more.
+        static final class BoundedStream extends java.io.FilterInputStream {
+            private long left;
+            BoundedStream(java.io.InputStream in, long n) { super(in); left = n; }
+            @Override public int read() throws IOException {
+                if (left <= 0) return -1;
+                int b = super.read();
+                if (b >= 0) left--;
+                return b;
+            }
+            @Override public int read(byte[] b, int off, int len) throws IOException {
+                if (left <= 0) return -1;
+                int n = super.read(b, off, (int) Math.min(len, left));
+                if (n > 0) left -= n;
+                return n;
+            }
+            @Override public void close() { }   // the zip goes on after this entry
+            void drain() throws IOException {
+                while (left > 0) {
+                    long n = super.skip(left);
+                    if (n <= 0) {
+                        if (super.read() < 0) throw new java.io.EOFException();
+                        n = 1;
+                    }
+                    left -= n;
+                }
+            }
+        }
+
+        // Decrypts what it reads, and seals what it decrypted.
+        static final class DecryptingStream extends java.io.FilterInputStream {
+            private final Ctr ctr;
+            private final javax.crypto.Mac mac;
+            DecryptingStream(java.io.InputStream in, Ctr ctr, javax.crypto.Mac mac) {
+                super(in);
+                this.ctr = ctr;
+                this.mac = mac;
+            }
+            @Override public int read() throws IOException {
+                byte[] one = new byte[1];
+                return read(one, 0, 1) < 0 ? -1 : one[0] & 0xff;
+            }
+            @Override public int read(byte[] b, int off, int len) throws IOException {
+                int n = super.read(b, off, len);
+                if (n > 0) {
+                    mac.update(b, off, n);
+                    ctr.apply(b, off, n);
+                }
+                return n;
+            }
+            @Override public void close() { }
+            void drain() throws IOException {
+                byte[] buf = new byte[8192];
+                while (read(buf, 0, buf.length) > 0) { }
+            }
+            byte[] seal() { return java.util.Arrays.copyOf(mac.doFinal(), MAC); }
+        }
     }
 
     // The files and folders to pack, sorted - retried, because a walk stats what it
@@ -12121,12 +12596,23 @@ public class JRock {
             // Returns null when it went well, or the line to log when it did not.
             @Override
             protected String doInBackground() {
+                // The password of the folder being restored into stays: it is not in
+                // any backup (see writeBackup), and the folder is about to be replaced.
+                Path keptPassword = root.resolve(backupPasswordFile().getFileName());
+                String password = readFileQuietly(keptPassword);
                 try {
+                    // AN ENCRYPTED BACKUP IS OPENED WHOLE BEFORE ANYTHING IS DELETED: a
+                    // wrong password, or a damaged file, found halfway through the unpack
+                    // would leave the folder it replaces already gone.
+                    checkBackupOpens(zip);
                     deleteRecursively(root);
                     files = unpackBackup(zip, target);
                     return null;
                 } catch (IOException ex) {
-                    return "Could not restore " + shown(zip) + " into " + shown(target) + ": " + ex;
+                    return "Could not restore " + shown(zip) + " into " + shown(target) + ": "
+                            + (ex.getMessage() != null ? ex.getMessage() : ex.toString());
+                } finally {
+                    if (password != null) atomicWriteQuietly(keptPassword, password);
                 }
             }
 
@@ -12183,10 +12669,62 @@ public class JRock {
     // A ZIP WRITTEN BEFORE 5.3.0 HAS "JRock/..." ENTRIES, and is taken too - its contents
     // land in __JRock/ under the new name. A backup is kept precisely so it can be loaded
     // one day; the day the folder was renamed is no day to start refusing the old ones.
+    // Reads an encrypted backup through to the end with the backup password, checking
+    // the password and every entry's seal, and writing nothing. A plain zip is not read.
+    private static void checkBackupOpens(Path zip) throws IOException {
+        String password = backupPassword();
+        try (java.io.InputStream raw = Files.newInputStream(zip)) {
+            AesZip.read(raw, password == null ? null : password.toCharArray(),
+                    (name, directory, data, modified) -> { });
+        } catch (AesZip.NotAesZip plain) {
+            // a plain zip: nothing to check before it is unpacked
+        }
+    }
+
     private static long unpackBackup(Path zip, Path target) throws IOException {
         Path root = target.resolve(BACKUP_ROOT).toAbsolutePath().normalize();
         String prefix = BACKUP_ROOT + "/";
         String legacyPrefix = LEGACY_JROCK_DIR + "/";
+        long[] written = { 0 };
+        // A zip JRock wrote itself - an encrypted one above all - is read entry by entry
+        // here, decrypting with the backup password of the folder this JRock is in: the
+        // password a backup is loaded with is the one it was made with. A plain zip from
+        // before, or from another tool, is read the ordinary way below.
+        String password = backupPassword();
+        try (java.io.InputStream raw = Files.newInputStream(zip)) {
+            AesZip.read(raw, password == null ? null : password.toCharArray(),
+                    (name0, directory, data, modified) -> {
+                String name = name0.replace('\\', '/');
+                String held = name.startsWith(prefix) ? prefix
+                            : name.startsWith(legacyPrefix) ? legacyPrefix : null;
+                if (held == null) return;
+                Path out = root.resolve(name.substring(held.length()))
+                        .toAbsolutePath().normalize();
+                if (!out.startsWith(root)) {
+                    throw new IOException("the archive holds an entry outside "
+                            + BACKUP_ROOT + "/: " + name0);
+                }
+                if (directory) {
+                    Files.createDirectories(out);
+                    return;
+                }
+                Files.createDirectories(out.getParent());
+                Files.copy(data, out, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                if (modified > 0) {
+                    Files.setLastModifiedTime(out,
+                            java.nio.file.attribute.FileTime.fromMillis(modified));
+                }
+                written[0]++;
+            });
+            if (written[0] == 0 && !Files.isDirectory(root)) {
+                throw new IOException("there is no " + prefix + " folder in the archive (nor a "
+                        + legacyPrefix + " one from before version 5.3.0), so this is not a "
+                        + "JRock backup");
+            }
+            return written[0];
+        } catch (AesZip.NotAesZip plain) {
+            // read the ordinary way, below
+        }
         long files = 0;
         try (java.util.zip.ZipInputStream in = new java.util.zip.ZipInputStream(
                 Files.newInputStream(zip))) {

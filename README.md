@@ -63,6 +63,7 @@ By Ivan Khvostishkov, with assistance of Kiro, Claude and JetBrains IntelliJ IDE
   - [Extra request fields (`request-extra`)](#extra-request-fields-request-extra)
 - **§12** [Keeping the folder: backup, restore, cleaning up](#keeping-the-folder-backup-restore-cleaning-up)
   - [Backup and restore](#backup-and-restore)
+  - [The backup password (recommended)](#the-backup-password-recommended)
   - [Cleaning up (the window menu)](#cleaning-up-the-window-menu)
 - **§13** [Multimodal includes (Ctrl+I)](#multimodal-includes-ctrli)
   - [What an audio include is sent as](#what-an-audio-include-is-sent-as)
@@ -1280,6 +1281,9 @@ from inside the running application, and different for every way of launching it
   place to put one; a key is never copied into a folder it wasn't typed for. It gets a file of
   its own because it's a credential: it can be locked down, kept out of a copy of the
   configuration, or deleted on its own.
+- **`__JRock/backup-password.txt`** — the [backup password](#the-backup-password-recommended), on
+  one line, written by Configure → History when one is pasted, and absent until then. The one
+  file in `__JRock/` that is **never put into a backup**.
 - **`__JRock/jrock-config.txt`** — the **endpoint**, the **model** and the **images DPI**, so the
   next start comes up the way you left it. Seeded with the settings in effect when the folder
   has none. Per folder rather than per user on purpose: it is what lets one folder's
@@ -1442,6 +1446,42 @@ dialog at all, into `__JRock.bak/` as well. Backups never follow the folder a do
 saved to: in the browser that is `/files/downloads/`, and a backup written there is handed away
 as a download. Once per idle spell, not every five minutes - a window left open overnight has one
 backup, and the next keystroke arms it again.
+
+### The backup password (recommended)
+
+**A backup holds your Bedrock key** — `__JRock/bedrock-key.txt` is in it like every other file —
+and a zip is a file that travels: copied to a network share, synced by OneDrive or Google Drive,
+attached to a mail. So a backup can be locked. Configure → **History** → **Backup password**,
+right under *Autobackup*, takes one by **Paste** alone, exactly as the API key does: masked, never
+shown, never prefilled, blank keeps the one there is. It is written to
+**`__JRock/backup-password.txt`**, one line, and from then on **every** backup — *Backup log...*
+by hand and *Autobackup* alike — is an **AES-256 encrypted zip**:
+
+- the [WinZip AES](https://www.winzip.com/en/support/aes-encryption/) format (AE-2): every file
+  compressed, then encrypted with **AES-256** under a key derived from the password
+  (PBKDF2-HMAC-SHA1, a fresh salt per file), and sealed with an HMAC, so a wrong password or a
+  damaged zip is caught rather than unpacked into garbage. **7-Zip, WinRAR and WinZip open it**
+  with the password; Windows Explorer's own zip folder does not;
+- made with the JDK's own `javax.crypto` — nothing added to the jar, and the same in the browser;
+- **the password is never in a backup**: `backup-password.txt` is left out of every zip, and a
+  restore keeps the target folder's own instead of deleting it with the rest;
+- **Load from backup** opens an encrypted backup with the password of the folder JRock is in —
+  the one it was made with — and **checks the whole zip before deleting anything**: a wrong
+  password or a damaged file stops the restore with the folder untouched, saying which it was;
+- what it does **not** hide is the **names and sizes** of the files, which a zip keeps outside
+  the encrypted data.
+
+The startup log says every time which it is — `Backup password: set in __JRock/backup-password.txt
+- backups are encrypted (AES-256)`, or that there is none and backups hold the key in the clear.
+Older backups, and plain ones, still load as before.
+
+**Against a quantum computer**, AES-256 itself holds: the best known quantum attack (Grover's
+search) halves its strength to about 128 bits, still out of reach. The weak point is the password,
+and where it is kept — a file on a disk is readable by whatever reads that disk. For data that
+has to stay secret for decades, keep the secret **off the disk altogether**: on a hardware token
+with post-quantum cryptography — the [YubiKey PQC beta](https://www.yubico.com/pqc-beta-program),
+ML-KEM and ML-DSA, a public beta since 3 November 2026, for testing rather than production — or
+sealed inside a **TPM** or an **HSM**, and never written to a file.
 
 A backup is taken of a folder JRock is still writing to, and it is written to survive that. The
 prompt is autosaved by writing a `jrock<digits>.tmp` beside it and moving it into place, so those
@@ -4890,11 +4930,16 @@ session report again, so what changed is visible in the log rather than taken on
   (`[HUMAN OPERATOR] · Ivan`): the time on a header is what marks a message as part of the
   conversation Append sends. Kept per folder as `operator$`, because a folder is often an agent's rather than a
   person's. Empty is the whole of "not set": nothing is sent, and nothing is shown.
-- **Autobackup log to __JRock.bak/** — the last row of the tab, and **off by default**: after five
+- **Autobackup log to __JRock.bak/** — near the bottom of the tab, and **off by default**: after five
   minutes without the cursor moving in the prompt, the whole `__JRock/` folder is zipped into
   `jrock-backup-yymmddhhmm.zip` in the working directory, with the Send button held for as
   long as it takes (see [**backup and restore**](#backup-and-restore) §12). Reported at startup
   only when it is **on**, so the zips it leaves in the working directory are no surprise.
+- **Backup password** — under it, and **recommended**: pasted, never shown, kept in
+  `__JRock/backup-password.txt`, and from then on every backup — by hand or automatic — is an
+  AES-256 encrypted zip that leaves the password out (see
+  [**the backup password**](#the-backup-password-recommended) §12). The line under the field says
+  whether one is set.
 - **Messages and answers — the two words, and the difference.** A **message** is either side of
   the conversation: **yours** (the operator's message, a request) or **the assistant's** (its
   message, an answer). An **answer** is only ever the assistant's. So *4 messages* is two
@@ -6124,6 +6169,15 @@ Next, or a button on it such as page 1's *Stop them all now* — a line naming t
 window's own first line does — `── 2 of 9 · Where
 everything goes ──` — so each line below it is plainly that step's. A page whose button did
 nothing has no heading.
+
+> **Install JRock on a local disk — never on a network share, and never in a synced cloud
+> folder** such as OneDrive, Google Drive, Dropbox or iCloud Drive. The working folders hold
+> your Bedrock key, every message and every include, written many times a minute: a sync
+> client copies all of it to somebody's server and can lock or roll back a file JRock is in the
+> middle of writing, and a share can vanish mid-write. **Drop it on your own computer's
+> desktop**, or anywhere else on its own disk, and move data between machines the way it is
+> meant to travel: a **[backup with a password](#the-backup-password-recommended)**, copied over
+> whatever network you like.
 
 One Swing wizard, one Java source file, no build step — shipped **at the root of every
 release artifact**, beside `jrock.jar`. Unpack a release, and from that folder:

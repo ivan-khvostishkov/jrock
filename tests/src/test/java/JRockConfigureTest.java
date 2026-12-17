@@ -206,12 +206,12 @@ class JRockConfigureTest extends JRockGuiFixture {
         field("requestExtra").set(null, "");   // left as it was found
     }
 
-    /** The dialog's one JPasswordField: the Bedrock API key row. */
+    /** The Bedrock API key row: the dialog's JPasswordField that is not the backup password's. */
     private JTextComponentFixture apiKeyField(JOptionPaneFixture dialog) {
         return dialog.textBox(new GenericTypeMatcher<JPasswordField>(JPasswordField.class) {
             @Override
             protected boolean isMatching(JPasswordField field) {
-                return true;
+                return !"backupPassword".equals(field.getName());
             }
         });
     }
