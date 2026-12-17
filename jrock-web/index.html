@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>JRock 6.1.4 in the browser</title>
+  <title>JRock 6.1.5 in the browser</title>
 
   <!-- The tab's icon, and a phone home screen's: the same rounded teal "JR" tile the
        program's own window wears, drawn by .github/build/Favicon.java from the same
@@ -246,7 +246,7 @@
 
 <body>
   <header>
-    <h1><a class="brand" href="https://github.com/ivan-khvostishkov/jrock" target="_blank" rel="noopener">JRock</a> in the browser<span class="version" id="webVersion">v6.1.4</span></h1>
+    <h1><a class="brand" href="https://github.com/ivan-khvostishkov/jrock" target="_blank" rel="noopener">JRock</a> in the browser<span class="version" id="webVersion">v6.1.5</span></h1>
     <span class="spacer"></span>
     <button id="filesBtn" class="secondary">Files...</button>
     <button id="runBtn" disabled>Run JRock</button>
@@ -794,7 +794,7 @@
       // THE PAGE'S VERSION, the same as jrock.jar's (VERSION in JRock.java) and sw.js's -
       // checked by JRockWebVersionTest, so the three cannot drift apart. It is in the
       // header, and in the browser tab's title.
-      var WEB_VERSION = "6.1.4";
+      var WEB_VERSION = "6.1.5";
       document.title = "JRock " + WEB_VERSION + " in the browser";
 
       if ("serviceWorker" in navigator && window.isSecureContext) {
@@ -988,6 +988,15 @@
           return cv ? cv.parentElement : container;
         }
 
+        // THE WINDOW UNDER THE FINGER, which after the long press is the menu: CheerpJ
+        // draws a popup as a window of its own (a div.cjWindow of its own, over the
+        // main one), and an event sent to the main window's element never reaches it.
+        function windowAt(x, y) {
+          var el = document.elementFromPoint(x, y);
+          var w = el && el.closest ? el.closest(".cjWindow") : null;
+          return w || cheerpjTarget();
+        }
+
         function pointer(type, x, y, extra) {
           var init = {
             bubbles: true, cancelable: true, view: window,
@@ -995,7 +1004,7 @@
             clientX: x, clientY: y
           };
           for (var k in extra) init[k] = extra[k];
-          cheerpjTarget().dispatchEvent(new PointerEvent(type, init));
+          windowAt(x, y).dispatchEvent(new PointerEvent(type, init));
         }
 
         function rightClickAt(x, y) {
@@ -1007,7 +1016,7 @@
           }
           pointer("pointerdown", x, y, { button: 2, buttons: 2 });
           pointer("pointerup",   x, y, { button: 2, buttons: 0 });
-          cheerpjTarget().dispatchEvent(new MouseEvent("contextmenu", {
+          windowAt(x, y).dispatchEvent(new MouseEvent("contextmenu", {
             bubbles: true, cancelable: true, view: window,
             button: 2, clientX: x, clientY: y
           }));
