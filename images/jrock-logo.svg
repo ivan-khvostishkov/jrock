@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  JRock's wordmark: the file name read as a knife.
+  JRock's wordmark: the file name read as a blade - the friendly kind, as a Swiss army
+  knife is the friendly end of the toolbox, not a hunter's.
 
   "JRock.java" has the shape of one already - a long part, a dot, a short part - so the
   logo is not a picture added to the name but the name set along the thing it describes.
@@ -9,6 +10,11 @@
 
   The knife points LEFT, which no catalogue photograph does, because the name has to read
   left to right and the blade is the first word.
+
+  NO POINT AND NO BELLY. A single sharp tip and a curved razor edge read as a hunting
+  knife, and a hunting knife reads as being cut. So the back and the edge are straight, and
+  the end is CUT ON A SLANT, like the diagonal of a Z: two sharp corners, the upper one
+  short and the lower one a little further out - crisp, but not a point, and not a fork.
 
   Steel is the only non-brand colour here, and it is what makes the two halves read as
   blade and handle rather than as two boxes. The teal is #0F8B8D: BRAND in JRock.java, the
@@ -21,7 +27,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 200" width="640" height="200"
      role="img" aria-labelledby="t d">
   <title id="t">JRock</title>
-  <desc id="d">A knife pointing left: "JRock" on the blade, the dot of ".java" as the
+  <desc id="d">A blade pointing left, its end cut on a slant to two sharp corners like a Z: "JRock" on the blade, the dot of ".java" as the
     rivet in the handle, and "java" on the handle.</desc>
 
   <defs>
@@ -37,16 +43,15 @@
     </linearGradient>
   </defs>
 
-  <!-- THE BLADE: a straight spine, a straight CLIP down to the point, and a curved belly.
-       The clip is what makes it a knife - drawn with a curve instead, the two curves meet
-       at too shallow an angle and the tip comes out blunt, which reads as a wedge or a
-       shoe. A straight line into a curve gives a point. -->
-  <path d="M 352 58 L 130 58 L 14 100 Q 140 146 352 141 Z"
+  <!-- THE BLADE: a straight back and a straight edge, and an end cut on a slant from a
+       short upper corner to a lower one a little further out. The same path as
+       bladeShape() in JRock.java. -->
+  <path d="M 352 58 L 50 58 L 22 141 L 352 141 Z"
         fill="url(#steel)" stroke="#9AA8AE" stroke-width="2"/>
   <!-- The light along the spine, and the ground bevel above the edge. -->
   <path d="M 136 69 L 344 69" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"
         opacity="0.75"/>
-  <path d="M 34 105 Q 142 136 348 132" fill="none" stroke="#FFFFFF" stroke-width="2.5"
+  <path d="M 96 132 L 344 132" fill="none" stroke="#FFFFFF" stroke-width="2.5"
         stroke-linecap="round" opacity="0.55"/>
 
   <!-- THE BOLSTER: the collar between blade and handle, and the full stop's own weight. -->

@@ -1,4 +1,4 @@
-![JRock's mark: the file name read as a knife, with JRock struck into the blade, the dot of .java as the rivet through the handle, and java on the handle](images/jrock-logo.png)
+![JRock's mark: the file name read as a blade, its end cut on a slant to two sharp corners like a Z, with JRock struck into the blade, the dot of .java as the rivet through the handle, and java on the handle](images/jrock-logo.png)
 
 # JRock
 
@@ -5337,7 +5337,7 @@ IntelliJ IDEA. That line wraps on a screen too narrow for it, such as a phone's.
 
 ### Help (the button on the first line)
 
-JRock's mark at the top — the knife of the logo heading this README — then which JRock this is
+JRock's mark at the top — the blade of the logo heading this README — then which JRock this is
 (*JRock version … (c) 2026 NoSocial.Net*) and what it is. Then the whole **Shortcuts** list,
 **The JRock folder** — every file and subfolder JRock can keep in the working folder, each with
 the line that says what it holds (see

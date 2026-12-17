@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.6.0";
+    private static final String VERSION = "6.6.1";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -10477,7 +10477,8 @@ public class JRock {
     }
 
     /**
-     * JRock's mark - the file name read as a knife, pointing left: "JRock" struck into
+     * JRock's mark - the file name read as a blade, pointing left, its end cut on a
+     * slant to two sharp corners rather than a point (see bladeShape): "JRock" struck into
      * the blade, the dot of ".java" the rivet in the handle, "java" on the handle - drawn
      * from the same shapes as images/jrock-logo.svg, the picture heading the README on
      * GitHub. Drawn rather than loaded, so the jar stays one class file's worth of JRock
@@ -10497,10 +10498,8 @@ public class JRock {
             g2.translate(x, y);
             double k = width / 640.0;
             g2.scale(k, k);
-            // The blade: a straight spine, a straight clip to the point, a curved belly.
-            java.awt.geom.Path2D blade = new java.awt.geom.Path2D.Double();
-            blade.moveTo(352, 58); blade.lineTo(130, 58); blade.lineTo(14, 100);
-            blade.quadTo(140, 146, 352, 141); blade.closePath();
+            // The blade: a straight back, a straight edge, an end cut on a slant.
+            java.awt.geom.Path2D blade = bladeShape();
             g2.setPaint(new java.awt.LinearGradientPaint(0f, 58f, 0f, 141f,
                     new float[] { 0f, 0.45f, 1f }, new java.awt.Color[] {
                         new java.awt.Color(0xF2F5F6), new java.awt.Color(0xDCE3E6),
@@ -10517,7 +10516,7 @@ public class JRock {
             g2.setColor(new java.awt.Color(255, 255, 255, 140));
             g2.setStroke(new java.awt.BasicStroke(2.5f, java.awt.BasicStroke.CAP_ROUND,
                     java.awt.BasicStroke.JOIN_ROUND));
-            g2.draw(new java.awt.geom.QuadCurve2D.Double(34, 105, 142, 136, 348, 132));
+            g2.drawLine(96, 132, 344, 132);
             // The bolster.
             g2.setColor(new java.awt.Color(0x0A6A6C));
             g2.fill(new java.awt.geom.RoundRectangle2D.Double(348, 52, 26, 96, 14, 14));
@@ -10539,6 +10538,20 @@ public class JRock {
             word(g2, "java", 516, 116, 50f, java.awt.Color.WHITE);
             g2.dispose();
         }
+        // THE BLADE: a straight back and a straight edge, and an end CUT ON A SLANT, like
+        // the diagonal of a Z - two sharp corners, the upper one short and the lower one a
+        // little further out. Crisp, but neither a hunter's point nor a fork: nothing here
+        // is a clip point or a razor's belly. The same path as images/jrock-logo.svg.
+        static java.awt.geom.Path2D bladeShape() {
+            java.awt.geom.Path2D b = new java.awt.geom.Path2D.Double();
+            b.moveTo(352, 58);
+            b.lineTo(50, 58);                       // the back, to the short upper corner
+            b.lineTo(22, 141);                      // the slant, to the longer lower one
+            b.lineTo(352, 141);                     // the edge: straight, not a belly
+            b.closePath();
+            return b;
+        }
+
         private static void word(java.awt.Graphics2D g2, String text, int cx, int baseline,
                                  float size, java.awt.Color colour) {
             java.util.Map<java.awt.font.TextAttribute, Object> a = new java.util.HashMap<>();
