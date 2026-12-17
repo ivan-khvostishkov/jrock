@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.9.2";
+    private static final String VERSION = "6.9.3";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -9054,9 +9054,11 @@ public class JRock {
         // request size (see "Model prices") - a structure a text editor handles and a row
         // of two fields does not. So the row only says where they are, and the dropdown
         // above shows each model's price as the list gives it.
-        javax.swing.JLabel priceBox = hint("Set in " + shown(folderPricesFile())
-                + " - lines that win over the list in the jar (jrock-model-prices.txt). "
-                + "Edit it in any text editor.");
+        // One line, a phone's width: the file's name is the whole hint, and the rest is
+        // the tooltip.
+        javax.swing.JLabel priceBox = hint("Edit __JRock/model-prices.txt");
+        priceBox.setToolTipText("Prices per model, in a text file: its lines win over the "
+                + "list in the jar (jrock-model-prices.txt). Edit it in any text editor.");
 
         // Narrate's output device: free text like the model, over a list that is filled
         // the first time somebody opens it (see listOnOpen). Empty by default, and
@@ -9697,8 +9699,8 @@ public class JRock {
         // DEMO MODE, right under the key it makes unnecessary: JRock LLVM, built in (see
         // demoMode). Ticked, the key, the model and its price are greyed out - none of
         // them is what a request goes to - and are kept as they are for when it is off.
-        javax.swing.JCheckBox demoF = new javax.swing.JCheckBox("Demo mode: chat with "
-                + DEMO_MODEL_NAME + ", built in - no key, nothing sent anywhere", demoMode);
+        javax.swing.JCheckBox demoF = new javax.swing.JCheckBox("Demo mode: "
+                + DEMO_MODEL_NAME + ", offline", demoMode);
         demoF.setName("demoMode");
         demoF.setFont(demoF.getFont().deriveFont(java.awt.Font.PLAIN));
         demoF.setToolTipText("Every request goes to " + DEMO_MODEL_NAME + ", a stand-in "
@@ -9737,10 +9739,14 @@ public class JRock {
         addPasteMenu(backupPasswordF, null);
         addRow(general, c, row++, "Backup password:",
                 isCheerpJ() ? pasteRow(backupPasswordF, "password") : backupPasswordF);
-        addRow(general, c, row++, "", hint(backupPassword() != null
-                ? "Set: backups are encrypted (AES-256). Paste a new one to change it."
-                : "Recommended: a backup holds your Bedrock key. Paste one to encrypt "
-                  + "every backup (AES-256)."));
+        // One line, a phone's width; the reason is the tooltip.
+        javax.swing.JLabel backupHint = hint(backupPassword() != null
+                ? "Set: backups are AES-256" : "Recommended: backups hold the key");
+        backupHint.setToolTipText(backupPassword() != null
+                ? "Backups are encrypted (AES-256). Paste a new password to change it."
+                : "A backup holds your Bedrock key. Paste a password to encrypt every "
+                  + "backup (AES-256).");
+        addRow(general, c, row++, "", backupHint);
 
         // THE HISTORY TAB: the conversation itself - the operator's name in it, how many
         // messages go with a request (and how many extra answers), how much of the log is
