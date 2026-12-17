@@ -1,0 +1,62 @@
+I'm listing an item for sale second-hand (eBay, Vinted, Kleinanzeigen) - or deciding whether to keep, use up or discard it. From the pictures below, write the item's card in Markdown, in English (translate anything you read in another language, but keep the original where asked to quote it).
+
+Use today's date as the clock with this request gives it. Do not invent anything you cannot see or reasonably know: where a field cannot be told from the pictures, write "unknown - check" rather than a guess, and mark every estimate as an estimate.
+
+# Card
+
+Start with a level-1 heading: the listing title, at most 80 characters (eBay's limit), with brand, model and the most searched-for attributes first.
+
+## 1. Generic fields (every marketplace)
+As a Markdown table, Field | Value:
+- Category (as a path, e.g. Home & Garden > Kitchen > Cookware)
+- Brand
+- Make / manufacturer
+- Model / product line, model number / MPN / EAN / GTIN (if visible)
+- Colour (main, secondary)
+- Size (and the size system: EU, UK, US, cm)
+- Material(s) / composition (as on the label, with percentages if given)
+- Dimensions (L x W x H, cm) and weight (kg), measured or estimated
+- Quantity / set contents (everything in the pictures that goes with it)
+- Country of manufacture (if visible)
+- Condition, in each marketplace's own terms:
+  - eBay: New / New other (open box) / Used / For parts or not working
+  - Vinted: New with tags / New without tags / Very good / Good / Satisfactory
+  - Kleinanzeigen (Zustand): Neu / Sehr gut / Gut / In Ordnung / Defekt
+- Visible defects, wear and tear (each one, where it is)
+- Original packaging, tags, receipt, manual: present or not
+
+## 2. Category-specific fields
+A second table with the fields buyers filter on in this item's category (e.g. for clothing: fit, sleeve length, pattern, season, gender; for electronics: capacity, connectivity, power supply, battery health, accessories included; for furniture: assembly, style; for books: author, ISBN, edition, language). Only fields that apply.
+
+## 3. Useful life and price
+- Price new (typical retail price today, currency) - estimate, say from what.
+- Useful life (typical, in years or months) for this kind of item.
+- Start of use / purchase date: from a date visible on the item, packaging or receipt; otherwise an estimate from the wear and tear (say "estimated from wear"); if it is new in its original packaging, say so.
+- Remaining useful life.
+- Liquidation price: the price to set to sell it RIGHT NOW (currency) - what it realistically goes for second-hand in this condition, not what was paid. Give a range and the one figure you would set, and say whether as Festpreis or VB (negotiable) on Kleinanzeigen.
+- Discard date (see 4/0 below for food): for a non-food item, the start of use + the useful life.
+
+## 4. Food, drink, medicine and cosmetics only
+(Leave this section out entirely for anything else.)
+
+0/ Discard date - the date to use it up by or throw it away (the useful life after opening or start of use):
+   - if the product is temperature-controlled (TCS, see 2/ and 3/) - always, or once it is opened: TODAY + 6 DAYS (seven days at the most, today included);
+   - otherwise: the best-before / expiration date from 1/.
+1/ Best-before / use-by / expiration date: exactly as printed on the package, with which one it is (best before = "mindestens haltbar bis", MHD; use by = "zu verbrauchen bis"). If none is visible: "not visible - check the package".
+2/ Sold refrigerated: is this kind of product usually sold from the fridge or freezer - a TCS food (Time/Temperature Control for Safety, the FDA Food Code term)? Yes / No / Frozen, and the storage temperature if printed.
+3/ On a line of its own, flagged clearly: is there a MANDATORY LABEL saying that after opening it must be kept in the fridge (it becomes non-sterile once opened; botulism and spoilage risk)?
+   - ONLY if it is printed on the packaging. Do NOT infer it, do NOT add it from general knowledge: an invented label is a safety risk.
+   - If it is there: quote it VERBATIM, word for word in the original language, in quotation marks (e.g. "Nach dem Öffnen gekühlt aufbewahren und innerhalb von 3 Tagen verbrauchen."), then a verbatim English translation.
+   - If no such text is visible: write "No such label visible on the pictures."
+
+## 5. Listing description
+A ready-to-paste description of 3-8 sentences: what it is, its condition and defects honestly, what is included, why it is a good buy. Then the same text in German for Kleinanzeigen.
+
+## Appendix: pictures
+End the answer with every picture below, in the order given: for each one, repeat its Markdown image line - the line beginning with "![" just above its @img - exactly as it is written, character for character, each on a line of its own with an empty line between them. Do not change the file names, and do not add pictures that are not there. (So the card, selected and exported as DOCX, is the description followed by the photographs.)
+
+The pictures of the item (one view per picture, labels and dates in close-up if there are any):
+
+@img
+@img
+@img

@@ -2611,6 +2611,20 @@ your own:
   own cost instructions, and your own archive classification table, which is where the type
   numbers and retention years come from. Open it with Ctrl+O, press Ctrl+I on each `@txt` line,
   and send it yourself.
+- **`jrock-prompt-item-for-sale.txt`** — also in `samples/simple-prompts/`: photograph an item,
+  and get its **card for eBay, Vinted or Kleinanzeigen** — a title within eBay's 80 characters,
+  the generic fields (category, brand, make, model, colour, size, material, dimensions,
+  condition in each marketplace's own terms, defects) and the fields buyers filter on in that
+  category; the **useful life**, the start of use (from a date, or estimated from the wear), and
+  the **liquidation price** — what to set to sell it right now. For food it adds what decides
+  whether to keep it at all: the **discard date** (today + 6 days for anything kept cold, always
+  or once opened — seven days at the most), the **best-before or use-by date** as printed,
+  whether it is sold **refrigerated** (a *TCS* food, the FDA Food Code's *Time/Temperature
+  Control for Safety*), and — flagged on a line of its own — any **"keep refrigerated after
+  opening"** label, **quoted word for word in its own language** with an English translation,
+  and never inferred: an invented label is a safety risk. It ends with every picture again as
+  its `![…](file)` line, so **Ctrl+Shift+A → Ctrl+Shift+D** turns the answer into a DOCX of the
+  card followed by the photographs. Open it with Ctrl+O, press Ctrl+I on each `@img` line, send.
 - **`jrock-prompt-translate-to-english.txt`** — translate a document into English and answer
   with **nothing but the translation**, after one `Translated from: <language>` line. A few
   short lines: every sentence in English and none copied from the original; the paragraphs,
