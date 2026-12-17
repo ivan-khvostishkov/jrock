@@ -557,6 +557,10 @@ installed JVM required. It loads the same unmodified `jrock.jar` and runs it ent
 **locally in your browser** via [CheerpJ](https://cheerpj.com/) (which executes JVM bytecode
 as WebAssembly), so nothing runs on a server.
 
+- **No key? Demo mode.** Configure → General → **Demo mode** sends every request to **JRock
+  LLVM**, a stand-in model built into JRock: no key, no account, and nothing leaves the tab. It
+  does not think — it answers with two recorded answers, in turn — but the log, the stats, the
+  $0 cost line, Append, pinning history and the exports all work exactly as with a real model.
 - **Real Bedrock calls work.** The browser has no socket layer, so JRock detects the browser
   runtime and sends its requests through the page's own `fetch()` instead — see
   [HTTP transport](#http-transport) §08.
@@ -5045,6 +5049,13 @@ session report again, so what changed is visible in the log rather than taken on
   over your shoulder; the button then works whatever the keyboard does, since a key is pasted
   and never typed from memory. Its menu is **Paste** alone: a key that goes in does not need to
   come back out.
+- **Demo mode** — under the key: every request goes to **JRock LLVM** (`jrock-llvm`), a model
+  built into JRock, instead of Bedrock. No key is needed and nothing is sent anywhere; it
+  answers with the two answers a real model gave in this README's screenshots, in turn, with
+  the token counts they really had, and the price list costs it at **$0**. Ticked, the key, the
+  Model and its Price are greyed out and kept as they are for when it is off; the session
+  report says so on its first line about the model. Kept per folder as `demo-mode$`. Fetch URL
+  is not a model call and still goes out as ever.
 - **API endpoint** — free text: the **Chat Completions URL every request goes to**, in full
   — `https://bedrock-mantle.us-east-1.api.aws/v1/chat/completions`. Another region is another
   host, which is no more typing than a region was. Kept in `__JRock/jrock-config.txt` as

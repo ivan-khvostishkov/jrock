@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.7.3";
+    private static final String VERSION = "6.8.0";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -156,6 +156,21 @@ public class JRock {
     // row for.
     private static String REGION = DEFAULT_REGION;
     private static String MODEL_ID = "xai.grok-4.3";
+
+    // ---- Demo mode: JRock LLVM --------------------------------------------------
+    // A MODEL THAT LIVES IN THIS FILE, for trying JRock with no key and no account:
+    // Configure > General > Demo mode sends every request to it instead of Bedrock, and
+    // nothing leaves the machine - in the browser, nothing leaves the tab. It does not
+    // think. It answers with the two answers a real model gave in the screenshots (an
+    // invoice read, and a follow-up), in turn, with the token counts they really had - so
+    // the log, the stats, Append, pinning, the exports all behave as with a real one.
+    static final String DEMO_MODEL = "jrock-llvm";
+    static final String DEMO_MODEL_NAME = "JRock LLVM";
+    private static final String CONFIG_DEMO = "demo-mode";
+    static volatile boolean demoMode = false;
+
+    // The model every request goes to: the configured one, or JRock LLVM in demo mode.
+    static String model() { return demoMode ? DEMO_MODEL : MODEL_ID; }
     private static final String PROMPT = "Hello, assistant.";
 
     // Request timeouts (seconds). The model list is a quick metadata call; a
@@ -478,7 +493,7 @@ public class JRock {
     // sent to unchanged rather than rebuilt around a card, and the region in the host is
     // what says whether there is a card to apply at all.
     private static BedrockModelCard cardForEndpoint() {
-        return regionOfEndpoint() == null ? null : cardFor(MODEL_ID);
+        return regionOfEndpoint() == null ? null : cardFor(model());
     }
 
     // The path part of a mantle URL. Request lines log the path alone: the host is
@@ -1222,6 +1237,7 @@ public class JRock {
     // working folder's __JRock/bedrock-key.txt everywhere, so there is nowhere that a
     // missing key is somebody else's key instead.
     private static String resolveApiKey() {
+        if (demoMode) return "demo";   // JRock LLVM takes no key (see DemoTransport)
         return (apiKey != null && !apiKey.isBlank()) ? apiKey : null;
     }
 
@@ -1487,6 +1503,7 @@ public class JRock {
             }
             String model = settings.get(CONFIG_MODEL);
             if (model != null) MODEL_ID = model;
+            demoMode = "true".equalsIgnoreCase(trimmed(settings.get(CONFIG_DEMO)));
             chatTimeoutSeconds = chatTimeoutOf(settings.get(CONFIG_MODEL_TIMEOUT));
             adoptImagesDpi(settings.get(CONFIG_IMAGES_DPI));
             // Absent is a value here, not "keep what we had": a folder whose file names
@@ -1583,6 +1600,7 @@ public class JRock {
         StringBuilder text = new StringBuilder(CONFIG_HEADER);
         appendSetting(text, CONFIG_ENDPOINT, ENDPOINT);
         appendSetting(text, CONFIG_MODEL, MODEL_ID);
+        if (demoMode) appendSetting(text, CONFIG_DEMO, "true");   // off: left out
         appendSetting(text, CONFIG_MODEL_TIMEOUT, String.valueOf(chatTimeoutSeconds));
         appendSetting(text, CONFIG_IMAGES_DPI, String.valueOf(imagesDpi));
         appendSetting(text, CONFIG_NARRATE_DEVICE, narrateDevice);   // blank: left out
@@ -3887,13 +3905,19 @@ public class JRock {
         } else {
             log.gray("API endpoint: " + shownUrl(ENDPOINT));
         }
-        log.gray("Configured model: " + MODEL_ID);
-        resolveAndLogCard(MODEL_ID, log);
+        if (demoMode) {
+            log.gray("Demo mode: " + DEMO_MODEL_NAME + " (" + DEMO_MODEL + "), built into "
+                    + "JRock - no key, no account, and nothing leaves this "
+                    + (isCheerpJ() ? "browser tab" : "machine") + ". It answers with two "
+                    + "recorded answers, in turn. Configure > General > Demo mode to leave it.");
+        }
+        log.gray("Configured model: " + model());
+        resolveAndLogCard(model(), log);
         // Its price, for cost control: where it comes from, or that there is none.
-        String tag = REGION == null ? null : priceTag(MODEL_ID, REGION);
+        String tag = REGION == null ? null : priceTag(model(), REGION);
         log.gray(tag != null
-                ? "Price: " + tag + " per 1M tokens (" + priceSource(MODEL_ID, REGION) + ")"
-                : "Price: none known for " + MODEL_ID + (REGION == null ? "" : " in " + REGION)
+                ? "Price: " + tag + " per 1M tokens (" + priceSource(model(), REGION) + ")"
+                : "Price: none known for " + model() + (REGION == null ? "" : " in " + REGION)
                   + " - set one in Configure > General > Price to see what each request costs");
         // Only when the file sets it, and in full: a field that changes what every
         // request asks for has to be visible at the top of the log, not left to be
@@ -4562,9 +4586,9 @@ public class JRock {
             BedrockModelCard card = cardForEndpoint();
             if (card != null && !card.supportsMantleChatCompletions()) {
                 String gap = card.mantleGap();
-                String why = "model \"" + MODEL_ID + "\" is not served via Chat Completions "
+                String why = "model \"" + model() + "\" is not served via Chat Completions "
                         + "on bedrock-mantle; it " + gap + ".";
-                log.gray("Model \"" + MODEL_ID + "\" is not served via Chat Completions on "
+                log.gray("Model \"" + model() + "\" is not served via Chat Completions on "
                         + "bedrock-mantle; it " + gap + ". Choose a Chat-Completions-capable "
                         + "model.");
                 log.gray("");
@@ -4579,7 +4603,8 @@ public class JRock {
             // sends, and the folder's model is exactly what somebody reading a log after
             // the event wants to know: it is set per folder, changed in Configure, and
             // the cost line further down is only meaningful next to it.
-            String calling = "Calling [" + MODEL_ID + "] at " + pathOf(endpoint());
+            String calling = "Calling [" + model() + "] at "
+                    + (demoMode ? DEMO_MODEL_NAME + ", built in" : pathOf(endpoint()));
             // What the Append box's number came to for THIS send: the label shows the
             // setting, and how many earlier messages there are to send is the log's, as
             // it stands now - reloaded or edited outside JRock, it may be fewer.
@@ -8871,6 +8896,8 @@ public class JRock {
     // a phone: a title long enough to be a phrase is a tab strip that scrolls, with the
     // tab nobody can see being the one they are looking for.
     private static final String CONFIGURE_GENERAL_TAB = "General";
+    // The open Configure dialog's Demo mode tick, read by its OK (EDT only).
+    private static javax.swing.JCheckBox demoModeF;
     // The open Configure dialog's backup password field, read by its OK (EDT only).
     private static javax.swing.text.JTextComponent backupPasswordF;
     // The conversation: who you are in it, how much of it goes with a request, how much of
@@ -9654,6 +9681,29 @@ public class JRock {
         // In the browser the row carries a Paste button of its own - see pasteRow.
         addRow(general, c, row++, "Bedrock API key:",
                 isCheerpJ() ? pasteRow(keyF, "key") : keyF);
+        // DEMO MODE, right under the key it makes unnecessary: JRock LLVM, built in (see
+        // demoMode). Ticked, the key, the model and its price are greyed out - none of
+        // them is what a request goes to - and are kept as they are for when it is off.
+        javax.swing.JCheckBox demoF = new javax.swing.JCheckBox("Demo mode: chat with "
+                + DEMO_MODEL_NAME + ", built in - no key, nothing sent anywhere", demoMode);
+        demoF.setName("demoMode");
+        demoF.setFont(demoF.getFont().deriveFont(java.awt.Font.PLAIN));
+        demoF.setToolTipText("Every request goes to " + DEMO_MODEL_NAME + ", a stand-in "
+                + "model inside JRock that answers with two recorded answers in turn - "
+                + "for trying JRock without a Bedrock key. Nothing leaves "
+                + (isCheerpJ() ? "this browser tab." : "this machine."));
+        addRow(general, c, row++, "", demoF);
+        Runnable demoEnables = () -> {
+            boolean real = !demoF.isSelected();
+            keyF.setEnabled(real);
+            modelF.setEnabled(real);
+            for (java.awt.Component part : priceBox.getComponents()) part.setEnabled(real);
+            for (java.awt.Component part : ((java.awt.Container) priceBox.getComponent(0))
+                    .getComponents()) part.setEnabled(real);
+        };
+        demoF.addActionListener(e -> demoEnables.run());
+        demoEnables.run();
+        demoModeF = demoF;
         addRow(general, c, row++, "API endpoint:", endpointF);
         addRow(general, c, row++, "Model:", modelF);
         addRow(general, c, row++, "Price:", priceBox);
@@ -9987,6 +10037,11 @@ public class JRock {
         // One line, trimmed, and whatever is typed: a name is a name. Emptied, it is
         // unset again - and the next request carries no name and no header does either.
         operatorName = operatorF.getText().replaceAll("\\s+", " ").trim();
+        if (demoModeF != null) {
+            if (demoModeF.isSelected() != demoMode) modelsStale = true;   // another list
+            demoMode = demoModeF.isSelected();
+            demoModeF = null;
+        }
         Object selected = modelF.getEditor().getItem();  // typed or picked value
         String m = (selected == null ? "" : selected.toString().trim());
         if (!m.isEmpty()) { MODEL_ID = m; }
@@ -24490,6 +24545,52 @@ public class JRock {
         String describe();
     }
 
+    // JRock LLVM (see demoMode): a Chat Completions endpoint inside this program. The
+    // model list names it, and each chat request gets the next of two recorded answers,
+    // with the usage they came with. Nothing is sent: the URL is only read for its path.
+    // Fetch URL is not a model call, and goes out through the real transport as ever.
+    private static final java.util.concurrent.atomic.AtomicInteger DEMO_TURN =
+            new java.util.concurrent.atomic.AtomicInteger();
+    static final String[][] DEMO_ANSWERS = {
+        { "The invoice says:\n\n- Amount due: 1,240.00 EUR\n- Due date: 30 November 2026\n\n"
+          + "Invoice number: 2026-0042", "1657", "40" },
+        { "The page only says:\n\n- **Total due:** 1,240.00 EUR\n- **Payable by:** "
+          + "30 November 2026\n\nIt does **not specify who to pay or how to pay**.",
+          "1658", "49" },
+    };
+
+    private static final class DemoTransport implements HttpTransport {
+        private final HttpTransport real;
+        DemoTransport(HttpTransport real) { this.real = real; }
+
+        @Override public HttpReply send(String method, String url, List<String[]> headers,
+                                        String body, int timeoutSeconds) {
+            if (url != null && url.contains("/models")) {
+                return new HttpReply(200, "{\"object\":\"list\",\"data\":[{\"id\":\""
+                        + DEMO_MODEL + "\"}]}");
+            }
+            String[] a = DEMO_ANSWERS[Math.floorMod(DEMO_TURN.getAndIncrement(),
+                    DEMO_ANSWERS.length)];
+            int in = Integer.parseInt(a[1]), out = Integer.parseInt(a[2]);
+            return new HttpReply(200, "{\"id\":\"chatcmpl-jrock-llvm\",\"object\":"
+                    + "\"chat.completion\",\"model\":\"" + DEMO_MODEL + "\",\"choices\":"
+                    + "[{\"index\":0,\"finish_reason\":\"stop\",\"message\":{\"role\":"
+                    + "\"assistant\",\"content\":\"" + jsonEscape(a[0]) + "\"}}],"
+                    + "\"usage\":{\"prompt_tokens\":" + in + ",\"completion_tokens\":" + out
+                    + ",\"total_tokens\":" + (in + out) + "}}");
+        }
+
+        @Override public UrlReply fetch(String url, int timeoutSeconds, String family)
+                throws Exception {
+            return real.fetch(url, timeoutSeconds, family);
+        }
+
+        @Override public String describe() {
+            return DEMO_MODEL_NAME + ", built in (demo mode) - " + real.describe()
+                    + " for Fetch URL only";
+        }
+    }
+
     // The ordinary JVM transport: java.net.http.HttpClient.
     private static final class JdkHttpTransport implements HttpTransport {
         @Override
@@ -25058,6 +25159,11 @@ public class JRock {
     // "the bridge answered" is the same thing as "the bridge works" - no runtime
     // sniffing that could disagree with reality.
     private static synchronized HttpTransport http() {
+        HttpTransport real = realHttp();
+        return demoMode ? new DemoTransport(real) : real;
+    }
+
+    private static synchronized HttpTransport realHttp() {
         if (transport != null) return transport;
         String info;
         try {
@@ -25152,7 +25258,7 @@ public class JRock {
         if (card != null && !card.supportsMantleChatCompletions()) {
             return new String[] {
                 "0",
-                "Model \"" + MODEL_ID + "\" is not served via Chat Completions on "
+                "Model \"" + model() + "\" is not served via Chat Completions on "
                     + "bedrock-mantle; it " + card.mantleGap()
                     + ". Choose a Chat-Completions-capable model.",
                 null
@@ -25481,7 +25587,7 @@ public class JRock {
         if (inputTokens < 0 || outputTokens < 0) return "";
         // No region, no price: the list prices per AWS region, so an endpoint that names
         // none has no row to read. Silence is what a model with no line gets too.
-        double[] price = REGION == null ? null : priceFor(MODEL_ID, REGION, inputTokens);
+        double[] price = REGION == null ? null : priceFor(model(), REGION, inputTokens);
         if (price == null) return "";
         double in = inputTokens * price[0] / 1000000.0;
         double out = outputTokens * price[1] / 1000000.0;
@@ -26039,7 +26145,7 @@ public class JRock {
     // from models whose useful output is longer than any number JRock could guess.
     private static String chatRequestBody(CharSequence messagesJson) {
         return "{"
-                + "\"model\":\"" + jsonEscape(MODEL_ID) + "\","
+                + "\"model\":\"" + jsonEscape(model()) + "\","
                 + requestExtraFields()
                 + "\"messages\":" + messagesJson
                 + "}";

@@ -97,6 +97,10 @@ mistral.voxtral-small-24b-2507   ap-northeast-1  0.12    0.36
 mistral.voxtral-small-24b-2507   eu-west-2       0.16    0.47
 mistral.voxtral-small-24b-2507   ap-southeast-2  0.1030  0.3090
 
+# JRock LLVM, the demo model built into JRock (Configure > General > Demo mode): free,
+# since nothing is sent anywhere - which is what its cost line says.
+jrock-llvm                       *               0       0
+
 # No price: Kimi K3 and GLM 5.3 (bedrock-runtime only, priced for cross-Region
 # inference alone), and every card that states none. Add a line, or set one in
 # Configure, and the cost line appears.
