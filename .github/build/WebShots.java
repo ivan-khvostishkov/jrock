@@ -319,6 +319,33 @@ public final class WebShots {
             dev.touch("touchEnd", where[0], where[1]);
             Thread.sleep(1500);
             shoot(dev, "mobile-02-the-long-tap-menu");
+
+            // AND THE SLIDE: pressed and held again, then the finger moved down onto the
+            // menu's last item - the full screen editor - and lifted there. The editor is
+            // the page's own element, so whether the slide chose it is a fact this can
+            // read, rather than a picture to squint at.
+            int[] log = dev.canvasPoint(0.5, 0.2);             // a tap in the log, above
+            if (log != null) {                                  // the menu, closes it
+                dev.touch("touchStart", log[0], log[1]);
+                dev.touch("touchEnd", log[0], log[1]);
+            }
+            Thread.sleep(800);
+            dev.touch("touchStart", where[0], where[1]);
+            Thread.sleep(900);
+            int toX = 150, toY = 743;                           // the menu's last item
+            for (int step = 1; step <= 10; step++) {
+                dev.touch("touchMove", where[0] + (toX - where[0]) * step / 10,
+                        where[1] + (toY - where[1]) * step / 10);
+                Thread.sleep(60);
+            }
+            Thread.sleep(300);
+            shoot(dev, "mobile-03-sliding-over-the-menu");
+            dev.touch("touchEnd", toX, toY);
+            Thread.sleep(1500);
+            String open = dev.evaluate("document.getElementById('promptEditor')"
+                    + ".getAttribute('data-open')");
+            System.out.println("SLIDE CHECK: the full screen editor after the slide: " + open);
+            shoot(dev, "mobile-04-after-the-slide");
         }
     }
 

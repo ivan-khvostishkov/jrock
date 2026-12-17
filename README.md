@@ -5849,7 +5849,7 @@ waiting for.*
   correction is made in (see [**Markdown export**](#markdown-export-rtf-and-docx) §29),
   Load prompt from file..., Save prompt copy
   as..., then Cut / Copy / Paste / *Insert document number* / **Select all** / Undo / Redo, and
-  last of all **Lock (read-only, no keyboard)**.
+  last of all **Lock prompt read-only**.
 
   **Lock** is last because it is the one item here somebody goes *looking* for, and the end of a
   list is where a thumb lands. It makes the prompt read-only: a tap cannot type into it, and

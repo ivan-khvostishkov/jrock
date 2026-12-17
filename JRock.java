@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.1.3";
+    private static final String VERSION = "6.1.4";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -23314,7 +23314,7 @@ public class JRock {
     private static volatile boolean promptLocked = false;
     /** Where a browser tab keeps promptLocked: true or false, absent is false. */
     private static final String CONFIG_PROMPT_LOCKED = "prompt-locked";
-    private static final String PROMPT_LOCK_LABEL = "Lock (read-only, no keyboard)";
+    private static final String PROMPT_LOCK_LABEL = "Lock prompt read-only";
     /** The browser-only editor, named for what it gives rather than where it runs. */
     private static final String FULL_SCREEN_EDIT_LABEL =
             "Full screen editor (real keyboard, autocorrect)...";
