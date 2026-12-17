@@ -46,18 +46,18 @@
   <!-- THE BLADE: a straight back and a straight edge, and an end of two sharp points
        with a notch between them, the upper short, the lower further out. The same path
        as bladeShape() in JRock.java. -->
-  <path d="M 352 58 L 42 58 L 68 98 L 16 141 L 352 141 Z"
+  <path d="M 352 70 L 42 70 L 66 100 L 16 130 L 352 130 Z"
         fill="url(#steel)" stroke="#9AA8AE" stroke-width="2"/>
   <!-- The light along the spine, and the ground bevel above the edge. -->
-  <path d="M 136 69 L 344 69" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"
+  <path d="M 120 79 L 344 79" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"
         opacity="0.75"/>
-  <path d="M 96 132 L 344 132" fill="none" stroke="#FFFFFF" stroke-width="2.5"
+  <path d="M 96 122 L 344 122" fill="none" stroke="#FFFFFF" stroke-width="2.5"
         stroke-linecap="round" opacity="0.55"/>
 
   <!-- THE BOLSTER: the collar between blade and handle, and the full stop's own weight. -->
   <rect x="348" y="52" width="26" height="96" rx="7" fill="#0A6A6C"/>
 
-  <!-- THE HANDLE. -->
+  <!-- THE HANDLE, taller than the blade: the hand's part is the bigger. -->
   <path d="M 372 64 L 578 64 Q 612 64 612 100 Q 612 136 578 136 L 372 136 Z"
         fill="url(#grip)"/>
 
@@ -67,8 +67,8 @@
           opacity="0.5"/>
 
   <!-- THE NAME, struck into the blade. -->
-  <text x="208" y="112" text-anchor="middle"
-        font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="56"
+  <text x="208" y="117" text-anchor="middle"
+        font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="50"
         font-weight="700" letter-spacing="1" fill="#0B5E60">JRock</text>
 
   <!-- AND THE LANGUAGE, on the handle. -->

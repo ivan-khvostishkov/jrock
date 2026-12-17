@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.6.5";
+    private static final String VERSION = "6.6.6";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -10500,7 +10500,7 @@ public class JRock {
             g2.scale(k, k);
             // The blade: a straight back, a straight edge, an end of two points.
             java.awt.geom.Path2D blade = bladeShape();
-            g2.setPaint(new java.awt.LinearGradientPaint(0f, 58f, 0f, 141f,
+            g2.setPaint(new java.awt.LinearGradientPaint(0f, 70f, 0f, 130f,
                     new float[] { 0f, 0.45f, 1f }, new java.awt.Color[] {
                         new java.awt.Color(0xF2F5F6), new java.awt.Color(0xDCE3E6),
                         new java.awt.Color(0xB9C4C9) }));
@@ -10512,11 +10512,11 @@ public class JRock {
             g2.setColor(new java.awt.Color(255, 255, 255, 190));
             g2.setStroke(new java.awt.BasicStroke(3f, java.awt.BasicStroke.CAP_ROUND,
                     java.awt.BasicStroke.JOIN_ROUND));
-            g2.drawLine(136, 69, 344, 69);
+            g2.drawLine(120, 79, 344, 79);
             g2.setColor(new java.awt.Color(255, 255, 255, 140));
             g2.setStroke(new java.awt.BasicStroke(2.5f, java.awt.BasicStroke.CAP_ROUND,
                     java.awt.BasicStroke.JOIN_ROUND));
-            g2.drawLine(96, 132, 344, 132);
+            g2.drawLine(96, 122, 344, 122);
             // The bolster.
             g2.setColor(new java.awt.Color(0x0A6A6C));
             g2.fill(new java.awt.geom.RoundRectangle2D.Double(348, 52, 26, 96, 14, 14));
@@ -10534,7 +10534,7 @@ public class JRock {
             g2.setStroke(new java.awt.BasicStroke(1.5f));
             g2.draw(new java.awt.geom.Ellipse2D.Double(393.5, 89.5, 21, 21));
             // The name on the blade, the language on the handle.
-            word(g2, "JRock", 208, 112, 56f, new java.awt.Color(0x0B5E60));
+            word(g2, "JRock", 208, 117, 50f, new java.awt.Color(0x0B5E60));
             word(g2, "java", 516, 116, 50f, java.awt.Color.WHITE);
             g2.dispose();
         }
@@ -10544,11 +10544,12 @@ public class JRock {
         // and no razor's belly. The same path as images/jrock-logo.svg.
         static java.awt.geom.Path2D bladeShape() {
             java.awt.geom.Path2D b = new java.awt.geom.Path2D.Double();
-            b.moveTo(352, 58);
-            b.lineTo(42, 58);                       // the back, to the short upper point
-            b.lineTo(68, 98);                       // in to the notch
-            b.lineTo(16, 141);                      // out to the longer lower point
-            b.lineTo(352, 141);                     // the edge: straight, not a belly
+            // 60 high, under the handle's 72: the hand's part is the bigger.
+            b.moveTo(352, 70);
+            b.lineTo(42, 70);                       // the back, to the short upper point
+            b.lineTo(66, 100);                      // in to the notch
+            b.lineTo(16, 130);                      // out to the longer lower point
+            b.lineTo(352, 130);                     // the edge: straight, not a belly
             b.closePath();
             return b;
         }

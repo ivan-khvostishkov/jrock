@@ -29,13 +29,13 @@
       <!-- THE BLADE: a straight back, a straight edge, and an end of TWO sharp points
            with a notch between them, the upper short, the lower further out
            (see jrock-logo.svg). -->
-      <path d="M 352 58 L 42 58 L 68 98 L 16 141 L 352 141 Z" fill="#FFFFFF"/>
+      <path d="M 352 70 L 42 70 L 66 100 L 16 130 L 352 130 Z" fill="#FFFFFF"/>
       <!-- THE HANDLE, starting past the gap that stands in for the bolster. -->
       <path d="M 378 64 L 578 64 Q 612 64 612 100 Q 612 136 578 136 L 378 136 Z"
             fill="#FFFFFF"/>
       <!-- THE NAME, struck through the blade. -->
-      <text x="208" y="112" text-anchor="middle" fill="#000000"
-            font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="58"
+      <text x="208" y="117" text-anchor="middle" fill="#000000"
+            font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="50"
             font-weight="700" letter-spacing="1">JRock</text>
       <!-- AND THE LANGUAGE, through the handle. -->
       <text x="519" y="116" text-anchor="middle" fill="#000000"
