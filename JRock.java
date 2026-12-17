@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.9.5";
+    private static final String VERSION = "6.9.6";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -1571,8 +1571,13 @@ public class JRock {
             requestExtra = trimmed(settings.get(CONFIG_REQUEST_EXTRA));
             logSaveDir = trimmed(settings.get(CONFIG_LOG_SAVE_DIR));
             if (!logSaveDir.isEmpty()) {
-                try { logChooserDir.set(Paths.get(logSaveDir)); }
-                catch (java.nio.file.InvalidPathException ignore) { /* stays the folder */ }
+                // Only a folder that is there: settings restored from another machine's
+                // backup name ITS folders - C:\Users\... on a phone - and the chooser
+                // then opens in this folder instead.
+                try {
+                    Path saved = Paths.get(logSaveDir);
+                    if (Files.isDirectory(saved)) logChooserDir.set(saved);
+                } catch (java.nio.file.InvalidPathException ignore) { /* stays the folder */ }
             }
             settingsSource = shown(configFile());
         }
@@ -5823,7 +5828,27 @@ public class JRock {
             windowBounds = "";
             return;
         }
+        // IN THE BROWSER, NEVER BIGGER THAN THE PAGE: a folder restored from a desktop's
+        // backup remembers the desktop's window - 1400 wide on a phone 400 wide - and
+        // the window came up wider than the screen, its right side out of reach.
+        if (isCheerpJ()) saved = fittedToScreen(saved);
         frame.setBounds(saved);
+    }
+
+    // The bounds moved and cut to lie inside the screen JRock is on.
+    static java.awt.Rectangle fittedToScreen(java.awt.Rectangle r) {
+        java.awt.Rectangle screen;
+        try {
+            screen = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
+                    .getMaximumWindowBounds();
+        } catch (RuntimeException headless) {
+            return r;
+        }
+        int w = Math.min(r.width, screen.width);
+        int h = Math.min(r.height, screen.height);
+        int x = Math.max(screen.x, Math.min(r.x, screen.x + screen.width - w));
+        int y = Math.max(screen.y, Math.min(r.y, screen.y + screen.height - h));
+        return new java.awt.Rectangle(x, y, w, h);
     }
 
     // How long the window has to stand still before its place is written down. A drag

@@ -68,4 +68,66 @@ class JRockRestoreTest extends JRockGuiFixture {
         assertThat(field("workingDir").get(null)).isEqualTo(target);
         assertThat(field("demoMode").get(null)).isEqualTo(false);
     }
+
+    @Test
+    @DisplayName("a backup made on Windows restores in full: key, model, chat - CRLF, C:\\ paths and all")
+    void restoresABackupFromWindows() throws Exception {
+        awaitReadyCount(1);
+        // What a Windows JRock writes: CRLF line ends, its own window and folders, and
+        // (from before 6.9.0) no demo-mode line - with a key, which means a real model.
+        Path zip = Files.createTempDirectory("jrock-win").resolve("jrock-backup-windows.zip");
+        try (java.util.zip.ZipOutputStream out =
+                     new java.util.zip.ZipOutputStream(Files.newOutputStream(zip))) {
+            put(out, "__JRock/bedrock-key.txt", "ABSK-from-windows\r\n");
+            put(out, "__JRock/jrock-config.txt", "model$\r\nopenai.gpt-5.4\r\n\r\n"
+                    + "window$\r\n100,100,1400,900\r\n\r\n"
+                    + "log-save-dir$\r\nC:\\Users\\someone\\Documents\r\n");
+            put(out, "__JRock/jrock-log.txt", "[OPERATOR]\r\n\r\nHello from Windows\r\n");
+        }
+        field("demoMode").set(null, true);
+        Path target = Files.createTempDirectory("jrock-phone");
+        restore(zip, target);
+
+        assertThat(field("demoMode").get(null)).isEqualTo(false);
+        assertThat(field("apiKey").get(null)).isEqualTo("ABSK-from-windows");
+        assertThat(field("MODEL_ID").get(null)).isEqualTo("openai.gpt-5.4");
+        assertThat(target.resolve("__JRock/jrock-log.txt").toFile()).exists();
+        awaitLogLine("Hello from Windows", DIALOG_TIMEOUT_MS / 1000);
+    }
+
+    @Test
+    @DisplayName("a remembered window is moved and cut to fit the screen")
+    void windowFitsTheScreen() {
+        java.awt.Rectangle screen = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
+                .getMaximumWindowBounds();
+        java.awt.Rectangle fitted = JRock.fittedToScreen(new java.awt.Rectangle(
+                screen.x + 100, screen.y + 100, screen.width + 1000, screen.height + 500));
+        assertThat(screen.contains(fitted)).describedAs(fitted + " in " + screen).isTrue();
+    }
+
+    private static void put(java.util.zip.ZipOutputStream out, String name, String text)
+            throws java.io.IOException {
+        out.putNextEntry(new java.util.zip.ZipEntry(name));
+        out.write(text.getBytes(StandardCharsets.UTF_8));
+        out.closeEntry();
+    }
+
+    private void restore(Path zip, Path target) throws Exception {
+        Method restore = JRock.class.getDeclaredMethod("restoreInto", javax.swing.JFrame.class,
+                javax.swing.JTextArea.class, Class.forName("JRock$LogView"),
+                java.util.function.Consumer.class, Path.class, Path.class);
+        restore.setAccessible(true);
+        Object ui = field("ui").get(null);
+        java.lang.reflect.Field logField = ui.getClass().getDeclaredField("log");
+        logField.setAccessible(true);
+        final Object log = logField.get(ui);
+        final javax.swing.JTextArea input = (javax.swing.JTextArea) promptArea().target();
+        GuiActionRunner.execute(new GuiTask() {
+            @Override protected void executeInEDT() throws Exception {
+                restore.invoke(null, window.target(), input, log,
+                        (java.util.function.Consumer<Boolean>) open -> { }, zip, target);
+            }
+        });
+        awaitLogLine("Restored ", DIALOG_TIMEOUT_MS / 1000);
+    }
 }
