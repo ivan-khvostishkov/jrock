@@ -13,3 +13,7 @@
 - Say the new version number in the reply that reports the change.
 - Tests: `cd tests && LANG=C.UTF-8 LC_ALL=C.UTF-8 xvfb-run -a -s "-screen 0 1280x1024x24" mvn -B -q test`.
   Without xpdf installed, `JRockAutomationDocTest` and `JRockXpdfIncludeTest` fail; nothing else should.
+- **The README's ending never changes.** Its last lines are always the build hashes
+  block, then "Or, if you want to modify the source and run it in place (no build step):",
+  then a `sh` block whose only line is `java JRock.java`. Insert new material anywhere
+  before that final chapter's ending - never after it, and never in place of it.
