@@ -1295,7 +1295,7 @@ from inside the running application, and different for every way of launching it
   `history$` (`true`/`false`) is the [**Append**](#conversation-log) §08 checkbox; absent is `false`.
   `history-limit$` is the [**Append limit**](#configure-dialog-top-left-button) §28, a number of
   messages: `-1` is unlimited (and so is absent), `0` none.
-  `history-extra-answers$` is its **+ extra answers**, a number of answers; absent is none.
+  `history-extra-answers$` is its **messages + extra answers**, a number of answers; absent is none.
   `display-limit$` is the **Log display limit**, a number of log lines the window shows (a
   message counting as one); absent is all of them.
   `request-extra$` is [**extra fields for the request body**](#extra-request-fields-request-extra),
@@ -4767,7 +4767,7 @@ nothing more subtle than that. What each one does, in full:
 | `automationAwaitHeard(long millis)` | Waits for a recording [**Mic always on**](#mic-always-on) §30 made. Returns a **`Heard`**: `heard()` when something was said and has reached the prompt, `quiet()` when the room was silent for this timeout — go round again — and `failure()` when it cannot listen at all. Three outcomes, which is why it is a type and not a boolean. |
 | `automationMicReady()` | Whether there is a microphone to listen on **right now** — `null` when there is, and otherwise why not, including the one answer a listening loop cannot work out for itself: the microphone set is **not connected**. A quiet room and an unplugged microphone look identical to `automationAwaitHeard`, and they mean opposite things. |
 | `automationNarrate()` | Reads **the log's selection** aloud: Markdown stripped, played on **Narrate on**. Returns once it has started, and plays on in the background. Refuses when nothing is selected, when no device is set, or when it isn't connected. **Takes no text** — see below. (Windows) |
-| `automationSelectLastAnswer()` | Selects **the whole of the last answer** — the body of the most recent assistant message, without the role header above it or the gray lines under it. `Ctrl+Shift+A` by hand. The one to reach for: the answer is found by **where it is** rather than by its text, so nothing is passed in, nothing has to match, and a flow cannot miss it by a trailing newline or by the ``` fence the model put round it. Refuses when nothing has been answered yet. |
+| `automationSelectLastAnswer()` | Selects **the whole of the last answer** — the body of the most recent assistant message, without the role header above it or the gray lines under it. By hand: `Ctrl+Shift+A` at the end of a log whose last message is the answer. The one to reach for: the answer is found by **where it is** rather than by its text, so nothing is passed in, nothing has to match, and a flow cannot miss it by a trailing newline or by the ``` fence the model put round it. Refuses when nothing has been answered yet. |
 | `automationSelectLastNote()` | Selects **the last line `automationNote` wrote** — its words alone, without the agent's name that goes in front of them in the log. The other half of the pair: there are exactly two things worth saying aloud, the model's last answer and the agent's own last note, and **neither call takes any text**. It replaced `automationSelectInLog(String)`, which took any string and looked for the last place it appeared: an agent had to hand back a copy of what it had just written, and a copy differing by a newline, a space or a ``` fence selected nothing and was then narrated as nothing. Refuses when nothing has been noted (and *Dialog only* hides gray lines). |
 | `automationClearLogSelection()` | Lets the selection go and follows the end of the conversation again — the log scrolls nowhere while a selection exists. |
 | `automationStopNarration()` | Stops whatever narration is playing. Returns whether one was. |
@@ -4881,10 +4881,15 @@ session report again, so what changed is visible in the log rather than taken on
   `jrock-backup-yymmddhhmm.zip` in the working directory, with the Send button held for as
   long as it takes (see [**backup and restore**](#backup-and-restore) §12). Reported at startup
   only when it is **on**, so the zips it leaves in the working directory are no surprise.
+- **Messages and answers — the two words, and the difference.** A **message** is either side of
+  the conversation: **yours** (the operator's message, a request) or **the assistant's** (its
+  message, an answer). An **answer** is only ever the assistant's. So *4 messages* is two
+  requests and two answers, and *10 answers* is ten of the assistant's messages and none of
+  yours. The UI and these docs use the two words in exactly that sense.
 - **Append limit** — how much of the conversation [**Append**](#conversation-log) §08 sends with each
   message — which is only ever the messages that were sent with Append ticked: **the last *N*
-  messages, exactly** — a question and an answer count one each, so **4** is four messages, cut
-  where the count falls, even between a question and its answer. A question that was never
+  messages, exactly** — a request and an answer count one each, so **4** is four messages, cut
+  where the count falls, even between a request and its answer. A question that was never
   answered is not counted, and does not go. **0** sends none of them: the prompt alone (plus the
   extra answers below). **Unlimited** (the default, `-1` in the config) sends it all. Pick from the
   list or type a whole number; **anything else — `-1`, `-`, a word — reads as Unlimited**, so a
@@ -4892,7 +4897,7 @@ session report again, so what changed is visible in the log rather than taken on
   out is sent again, since the model does not see that message. Kept in
   `__JRock/jrock-config.txt`, per folder, like the model it usually depends on. The count left of
   the Append box shows it: **`4 messages`**, or **`all messages`** with no limit.
-  **+ extra answers**, on the same line: with a limit set (0 included), this many more of the
+  **messages + extra answers**, on the same line: with a limit set (0 included), this many more of the
   **assistant's answers** from before it go too — the answers alone, without the operator
   messages they answered, in their order and word for word. Limit **10** and **20** extra sends
   the 20 answers before the last ten messages, then those ten. Limit **0** and **20** extra sends
@@ -5317,13 +5322,15 @@ and cannot be edited at all.
 the log's otherwise. One pair of keys cannot belong to two menus, and what they act on is
 whichever selection there is.
 
-**Ctrl+Shift+A selects the last answer**, which is the step before them and was the only one
-that needed the mouse: *draft a letter to the landlord about the heating* → **Ctrl+Shift+A** →
-**Ctrl+Shift+D**, and the draft is a DOCX. It takes the **body** of the most recent answer and
+**Ctrl+Shift+A selects the previous message** — yours or the assistant's — which is the step
+before them and was the only one that needed the mouse: *draft a letter to the landlord about
+the heating* → **Ctrl+Shift+A** → **Ctrl+Shift+D**, and the draft is a DOCX, since at the end of
+the log the message above the cursor is the answer. It takes the **body** of the message and
 nothing else — the role header one line above it is not part of the letter, and dragging a
-selection over an answer longer than the window takes the header in about as often as not. The
-same item is first in the log's menu, greyed out until something has been answered; pressed in
-a log with no answer in it, the key says so in the log rather than doing nothing at all. Not mobile-only, and not desktop-only: it is the same code in a browser tab,
+selection over an answer longer than the window takes the header in about as often as not.
+Pressed again it is the request above, then the answer before that. The same item, *Select
+previous message*, is first in the log's menu, greyed out until there is a message; pressed in
+a log with none, the key says so in the log rather than doing nothing at all. Not mobile-only, and not desktop-only: it is the same code in a browser tab,
 because both converters are built in and neither starts a process.
 
 - **RTF** is written by hand as plain ASCII: every character above it becomes a `\u` control
@@ -5757,17 +5764,17 @@ the items are greyed out. And the same menu opens on a phone, from a long press 
 has for everything the Ctrl shortcuts do, and the page turns it into the right-click Swing is
 waiting for.*
 
-- **Log pane** — *Select previous answer*, *Select previous file / URL*, Save log copy as...,
+- **Log pane** — *Select previous message*, *Select previous file / URL*, Save log copy as...,
   Print... The first
-  (**Ctrl+Shift+A**) selects the **body of the nearest answer above the cursor, whole** — the
-  most recent one when the cursor is at the end, as it is while the log follows the conversation;
-  not the teal role header above it, not the gray lines under it — which is the selection
-  everything else in this menu acts on: ask for a letter to be drafted, select the answer,
-  export it as a document. Chosen again — from the menu or by Ctrl+Shift+A — it selects the
-  answer before, and so up to the first. Click into the middle of the log first and it starts
+  (**Ctrl+Shift+A**) selects the **body of the nearest message above the cursor, whole** — yours
+  or the assistant's; the most recent one when the cursor is at the end, as it is while the log
+  follows the conversation; not the teal role header above it, not the gray lines under it —
+  which is the selection everything else in this menu acts on: ask for a letter to be drafted,
+  select the answer, export it as a document. Chosen again — from the menu or by Ctrl+Shift+A —
+  it selects the message before, and so up to the first. Click into the middle of the log first and it starts
   from there. *Select previous file / URL* (**Ctrl+Shift+K**, beside L and U, which then open
   what it selected) walks up the files and addresses the log names the same way. It
-  is greyed out until the model has answered. When text is selected in the log, Save and Print
+  is greyed out until there is a message. When text is selected in the log, Save and Print
   act on the **selection only**, and the menu says so (*Save selected text as...*, *Print
   selected text...*). A partial export doesn't count as saving the log. Two more items, *Export selected Markdown as RTF...* and
   *Export selected Markdown with images as DOCX...*, need a selection to mean anything and are
@@ -5807,8 +5814,8 @@ waiting for.*
   that came with it; any other file by its absolute path. The marks are in the log file too, so a
   reloaded log is marked the same way.
 
-  *Select previous file / URL* walks up those names as *Select previous answer* walks up the
-  answers: the last one first, chosen again the one before it, up to the first, where it stays.
+  *Select previous file / URL* walks up those names as *Select previous message* walks up the
+  messages: the last one first, chosen again the one before it, up to the first, where it stays.
   It selects the name **in its quotes** — `'__JRock/includes/IMG_4002.png'` — which is what Copy
   puts into a shell as it is, and what **Ctrl+Shift+L** opens (a `__JRock/…` name from the
   working directory) or **Ctrl+Shift+U** opens as an address.
@@ -6065,7 +6072,7 @@ second variant** of its plain twin. The same list is in the window itself, behin
 | Ctrl+Shift+S | Save log as (a copy, or just the selected text) |
 | Ctrl+O | Load prompt from a file (any file; binary ones are refused on load) |
 | Ctrl+R | **Reload the log from disk** — the transcript, the message files it points at, the settings and the includes, read again as a start reads them; for a log or a message file edited by hand, or a second JRock in the same folder. The prompt stays as it is; refused while an answer is on its way. Also *Reload log from disk* in the log's menu (in the browser Ctrl+R reloads the page, which restarts JRock and reads it all anyway) |
-| Ctrl+Shift+A | **Select the answer above the cursor** (or above the selection) in the log, whole — the body of it, without the role header above it; with the cursor at the end, the last answer; pressed again, the answer before it, and so on up to the first, where it stays; says so in the log when nothing has been answered yet |
+| Ctrl+Shift+A | **Select the message above the cursor** (or above the selection) in the log, whole — yours or the assistant's, the body of it, without the role header above it; with the cursor at the end, the last message (the answer, once one has come); pressed again, the message before it, and so on up to the first, where it stays; says so in the log when there is no message yet |
 | Ctrl+Shift+K | **Select the file or address above the cursor** — the nearest `_'name'_` the log shows, in its quotes; pressed again, the one before it. Then Ctrl+Shift+L opens the file, Ctrl+Shift+U the address |
 | Ctrl+Shift+D | Export the selection as **DOCX** — the prompt's selection, or the log's (each menu has its own item for its own side) |
 | Ctrl+Shift+R | The same selection as **RTF** |

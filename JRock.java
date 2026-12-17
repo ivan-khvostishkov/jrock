@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.1.1";
+    private static final String VERSION = "6.1.2";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -3120,6 +3120,16 @@ public class JRock {
             }
         }
 
+        // Whether the log holds a message at all, either side's. EDT only.
+        boolean hasMessage() {
+            for (Entry e : entries) {
+                if (e.dialog && (ROLE_ASSISTANT.equals(e.role) || ROLE_HUMAN.equals(e.role))) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         // The last answer the model gave, whole - the body of the most recent assistant
         // message - or null when it has not answered in this log yet. EDT only, like
         // every other reader of the entries.
@@ -3152,8 +3162,9 @@ public class JRock {
             return answer != null && !answer.isEmpty() && selectLast(answer);
         }
 
-        // Ctrl+Shift+A (Select previous answer) and Ctrl+Shift+K (Select previous file /
-        // URL): the nearest answer, or file or address the log names - written _'name'_
+        // Ctrl+Shift+A (Select previous message) and Ctrl+Shift+K (Select previous file /
+        // URL): the nearest message - the operator's or the assistant's - or file or
+        // address the log names - written _'name'_
         // (see shown) - above the cursor, or above the selection when there is one (see
         // previousAnchor). Pressed again, the one above that, up to the first, where it
         // stays. A file or address is selected in its quotes, 'name': what a shell takes
@@ -3203,18 +3214,23 @@ public class JRock {
             }
         }
 
-        boolean selectPreviousAnswer() {
+        // A MESSAGE IS EITHER SIDE OF THE CONVERSATION: the operator's (a request) or the
+        // assistant's (an answer). This walks up both - the body of each, without its
+        // role header - so the message above the cursor is selected whichever of the two
+        // it is; with the cursor at the end of a log that ends in an answer, that answer.
+        boolean selectPreviousMessage() {
             try {
                 javax.swing.text.Document doc = pane.getDocument();
                 String shown = doc.getText(0, doc.getLength());
-                // Each answer where it is in the pane, found from the end upwards, each
-                // search starting above the later one, so two answers with the same words
+                // Each message where it is in the pane, found from the end upwards, each
+                // search starting above the later one, so two messages with the same words
                 // are still two places.
                 java.util.LinkedList<int[]> spans = new java.util.LinkedList<>();
                 int from = shown.length();
                 for (int i = entries.size() - 1; i >= 0 && from >= 0; i--) {
                     Entry e = entries.get(i);
-                    if (!e.dialog || !ROLE_ASSISTANT.equals(e.role)) continue;
+                    if (!e.dialog || !(ROLE_ASSISTANT.equals(e.role)
+                            || ROLE_HUMAN.equals(e.role))) continue;
                     if (e.text == null || e.text.isEmpty()) continue;
                     int at = shown.lastIndexOf(e.text, from);
                     if (at < 0) continue;
@@ -5146,27 +5162,29 @@ public class JRock {
             });
         }
 
-        // Ctrl+Shift+A: SELECT THE LAST ANSWER in the log, whole - the step before the two
-        // exports below it, and until now the only one that needed the mouse. Ask for a
-        // letter to be drafted, press this, press Ctrl+Shift+D, and the draft is a DOCX;
-        // the answer never has to be dragged over.
+        // Ctrl+Shift+A: SELECT THE PREVIOUS MESSAGE in the log, whole - a message being
+        // either side of the conversation, the operator's request or the assistant's
+        // answer. The step before the two exports below it, and until now the only one
+        // that needed the mouse. Ask for a letter to be drafted, press this, press
+        // Ctrl+Shift+D, and the draft is a DOCX; pressed again, it is the request above
+        // it, so either side can be exported, narrated or copied the same way.
         //
         // A for the selecting, under the rule the rest of these follow: Ctrl+A is select
         // all, which a text area already does in the prompt, so the Ctrl+Shift half of it
         // belongs to the log - where plain Ctrl+A, with the pane focused, selects the
         // transcript entire and is not what anybody wants from a log of nine answers.
         //
-        // A LOG WITH NO ANSWER IN IT SAYS SO, as Ctrl+Shift+U and Ctrl+Shift+L do: the
+        // A LOG WITH NO MESSAGE IN IT SAYS SO, as Ctrl+Shift+U and Ctrl+Shift+L do: the
         // menu item can be greyed out, a key cannot, and a key that does nothing at all
         // is one somebody presses twice and then stops trusting.
         frame.getRootPane().getInputMap(javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW).put(
                 KeyStroke.getKeyStroke(KeyEvent.VK_A,
                         InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK),
-                "jrock-select-answer");
-        frame.getRootPane().getActionMap().put("jrock-select-answer", new AbstractAction() {
+                "jrock-select-message");
+        frame.getRootPane().getActionMap().put("jrock-select-message", new AbstractAction() {
             @Override public void actionPerformed(ActionEvent e) {
-                if (!log.selectPreviousAnswer()) {
-                    log.gray("Nothing to select: the model has not answered yet in this log.");
+                if (!log.selectPreviousMessage()) {
+                    log.gray("Nothing to select: there is no message in this log yet.");
                 }
             }
         });
@@ -5422,7 +5440,7 @@ public class JRock {
         javax.swing.JPopupMenu logMenu = new javax.swing.JPopupMenu();
         // THE SELECTION THE REST OF THIS MENU ACTS ON, made in one item - the last answer,
         // whole - the nearest above the cursor - and chosen again, the one before it: the
-        // same walk up the log as Ctrl+Shift+A (see selectPreviousAnswer), hence
+        // same walk up the log as Ctrl+Shift+A (see selectPreviousMessage), hence
         // "previous". First, because it is the step before the others:
         // ask for the letter, select the answer, export it as a document. Greyed out
         // until the model has answered, there being nothing else it could mean.
@@ -5432,7 +5450,7 @@ public class JRock {
         // a phone has no Ctrl+A to fall back on and in the log takes in the header line
         // as often as not.
         javax.swing.JMenuItem selectAnswerItem = addEditItem(logMenu,
-                "Select previous answer", output, log::selectPreviousAnswer);
+                "Select previous message", output, log::selectPreviousMessage);
         // The same walk up the log for the files and addresses JRock names in it (see
         // selectPreviousShown, Ctrl+Shift+K), each selected in its quotes, ready for Ctrl+Shift+L
         // (open the file), Ctrl+Shift+U (open the address) or Copy into a shell.
@@ -5482,7 +5500,7 @@ public class JRock {
         logMenu.addPopupMenuListener(new javax.swing.event.PopupMenuListener() {
             @Override public void popupMenuWillBecomeVisible(javax.swing.event.PopupMenuEvent e) {
                 boolean selected = log.selectedText() != null;
-                selectAnswerItem.setEnabled(log.lastAnswer() != null);
+                selectAnswerItem.setEnabled(log.hasMessage());
                 selectShownItem.setEnabled(log.namesAFile());
                 saveLogItem.setText(selected ? "Save selected text as..." : "Save log copy as...");
                 printLogItem.setText(selected ? "Print selected text..."  : "Print...");
@@ -7935,7 +7953,8 @@ public class JRock {
 
     // Selects THE WHOLE OF THE LAST ANSWER in the log - the body of the most recent
     // assistant message, without the role header above it or the gray lines under it.
-    // Returns null, or why there is nothing to select. Ctrl+Shift+A by hand.
+    // Returns null, or why there is nothing to select. By hand: Ctrl+Shift+A at the end
+    // of a log whose last message is the answer.
     //
     // The call to reach for, and the one every flow that exports or narrates an answer
     // should be using: the answer is identified by WHERE IT IS rather than by its text,
@@ -8789,7 +8808,7 @@ public class JRock {
     //
     // It is let go of as the menu CLOSES, and not after the chosen item has run: Swing
     // clears the menu's path before it fires the item, so an item whose whole job is to
-    // move the caret - Select previous answer, Select all, Paste - still does.
+    // move the caret - Select previous message, Select all, Paste - still does.
     private static void freezeSelectionWhileOpen(javax.swing.text.JTextComponent comp,
                                                  javax.swing.JPopupMenu menu) {
         javax.swing.text.NavigationFilter inner = comp.getNavigationFilter();
@@ -9512,8 +9531,8 @@ public class JRock {
         historyF.setSelectedItem(historyLimit >= 0 ? String.valueOf(historyLimit) : HISTORY_UNLIMITED);
         historyF.setFont(historyF.getFont().deriveFont(java.awt.Font.PLAIN));
         historyF.setToolTipText("With Append ticked, how many earlier messages go with "
-                + "each one - a question and an answer count one each, so 4 is four "
-                + "messages. 0 sends none, only the prompt (and the extra answers). "
+                + "each one. A message is either side: yours (a request) or the "
+                + "assistant's (an answer) - so 4 is two requests and two answers. 0 sends none, only the prompt (and the extra answers). "
                 + "Unlimited, or anything that is not a number, sends the whole conversation.");
         javax.swing.JComboBox<Integer> timeoutF = new javax.swing.JComboBox<>();
         for (int n : CHAT_TIMEOUT_OPTIONS) timeoutF.addItem(n);
@@ -9551,7 +9570,7 @@ public class JRock {
                 + "limit 0 and 20 extra, the last 20 answers alone. For voice chats, so "
                 + "the model keeps its own words without paying for every request.";
         extraF.setToolTipText(extraTip);
-        javax.swing.JLabel extraLabel = new javax.swing.JLabel("+ extra answers:");
+        javax.swing.JLabel extraLabel = new javax.swing.JLabel("messages + extra answers:");
         extraLabel.setFont(plainLabelFont());
         extraLabel.setToolTipText(extraTip);
         Runnable extraEnabled = () -> {
@@ -11326,7 +11345,8 @@ public class JRock {
         keys.add(new String[] {"Ctrl+R",
                 "Reload the log and its messages from disk, as a start does"});
         keys.add(new String[] {"Ctrl+Shift+A",
-                "Select the answer above the cursor, whole - pressed again, the one before it"});
+                "Select the message above the cursor, whole - yours or the assistant's; "
+                + "pressed again, the one before it"});
         keys.add(new String[] {"Ctrl+Shift+K",
                 "Select the file or address above the cursor - then Ctrl+Shift+L or U opens it"});
         keys.add(new String[] {"Ctrl+Shift+D",

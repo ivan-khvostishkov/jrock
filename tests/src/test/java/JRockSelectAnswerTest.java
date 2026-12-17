@@ -16,7 +16,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * Ctrl+Shift+A: the last answer selected whole, and nothing of the transcript around it.
+ * Ctrl+Shift+A: the previous MESSAGE selected whole - a message being either side, the
+ * operator's request or the assistant's answer - and nothing of the transcript around it.
+ * At the end of a log that ends in an answer, that answer.
  * <p>
  * The step before an export - ask for a letter to be drafted, select the answer, press
  * Ctrl+Shift+D - and the one step of that which used to need the mouse. A draft is longer
@@ -79,8 +81,8 @@ class JRockSelectAnswerTest extends JRockGuiFixture {
     }
 
     @Test
-    @DisplayName("pressed again, Ctrl+Shift+A goes up an answer at a time and stays on the first")
-    void rollsUpToTheFirstAnswerAndStaysThere() throws Exception {
+    @DisplayName("pressed again, Ctrl+Shift+A goes up a message at a time - requests and answers - and stays on the first")
+    void rollsUpToTheFirstMessageAndStaysThere() throws Exception {
         awaitReadyCount(1);
 
         // Three answers, two of them the same words, so each has to be told apart by
@@ -103,15 +105,17 @@ class JRockSelectAnswerTest extends JRockGuiFixture {
         int last = selectionStart();
         assertThat(selected()).describedAs("the first press: the last answer").isEqualTo(same);
 
-        pressCtrlShift(KeyEvent.VK_A);
-        awaitSelectionStartBelow(last);
-        int middle = selectionStart();
-        assertThat(selected()).describedAs("the second press: the one before it").isEqualTo(same);
-
-        pressCtrlShift(KeyEvent.VK_A);
-        awaitSelectionStartBelow(middle);
-        assertThat(selected()).describedAs("the third press: the first answer").isEqualTo(EARLIER);
-        int first = selectionStart();
+        // Up through the requests as well as the answers: each press is the message
+        // above, whichever side it is.
+        String[] above = { "and the deposit?", same, "is it on the lease?", EARLIER };
+        int at = last;
+        for (String expected : above) {
+            pressCtrlShift(KeyEvent.VK_A);
+            awaitSelectionStartBelow(at);
+            at = selectionStart();
+            assertThat(selected()).describedAs("the message above").isEqualTo(expected);
+        }
+        int first = at;
 
         pressCtrlShift(KeyEvent.VK_A);
         robot.waitForIdle();
@@ -120,8 +124,8 @@ class JRockSelectAnswerTest extends JRockGuiFixture {
     }
 
     @Test
-    @DisplayName("the log menu's Select previous answer walks up the answers as the key does")
-    void theMenuItemGoesUpAnAnswerEachTime() throws Exception {
+    @DisplayName("the log menu's Select previous message walks up the messages as the key does")
+    void theMenuItemGoesUpAMessageEachTime() throws Exception {
         awaitReadyCount(1);
 
         answer(EARLIER);
@@ -129,14 +133,20 @@ class JRockSelectAnswerTest extends JRockGuiFixture {
         answer(DRAFT);
         awaitLogLine("Yours sincerely", LINE_TIMEOUT_SECONDS);
 
-        chooseInTheLogMenu("Select previous answer");
+        chooseInTheLogMenu("Select previous message");
         awaitSelection();
         int last = selectionStart();
         assertThat(selected()).describedAs("chosen once: the last answer").isEqualTo(DRAFT);
 
-        chooseInTheLogMenu("Select previous answer");
+        chooseInTheLogMenu("Select previous message");
         awaitSelectionStartBelow(last);
-        assertThat(selected()).describedAs("chosen again: the one before it")
+        int request = selectionStart();
+        assertThat(selected()).describedAs("chosen again: the request it answered")
+                .isEqualTo("draft a letter about the heating");
+
+        chooseInTheLogMenu("Select previous message");
+        awaitSelectionStartBelow(request);
+        assertThat(selected()).describedAs("and again: the answer before that")
                 .isEqualTo(EARLIER);
     }
 
