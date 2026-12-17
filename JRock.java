@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.1.5";
+    private static final String VERSION = "6.2.0";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -4269,7 +4269,7 @@ public class JRock {
         configure.setToolTipText("Working directory, API key, endpoint, model");
         explains(configure, "Configure", "The working directory JRock saves into, the "
                 + "prompts directory, the Bedrock API key, the endpoint and the "
-                + "model, and every setting that applies to a send - on four tabs, with "
+                + "model, and every setting that applies to a send - on five tabs, with "
                 + "a note on each row behind the Help button in there. What you change is "
                 + "written to __JRock/jrock-config.txt in the working directory, so the "
                 + "next start comes up the way you left it, and another folder can be set "
@@ -8898,9 +8898,11 @@ public class JRock {
     }
 
     // ---- Configure dialog --------------------------------------------------
-    // Four tabs, each named in one word so all four fit across a phone's screen:
+    // Five tabs, each named in one word so all five fit across a phone's screen:
     // General (working directory, prompts directory, API key - a write-only
-    // override - endpoint, model and what applies to every send), Files (Images DPI, how a
+    // override - endpoint, model and its timeout), History (the conversation: your
+    // name, the Append limit and extra answers, the display limit, the prompt cache,
+    // the log's backup), Files (Images DPI, how a
     // PDF and an RTF are read), Audio (the speaker and the microphone, where there are
     // any) and Window (its size and where on the screen it sits).
     // Returns true if the user applied changes (so the caller re-inits the session).
@@ -8909,6 +8911,9 @@ public class JRock {
     // a phone: a title long enough to be a phrase is a tab strip that scrolls, with the
     // tab nobody can see being the one they are looking for.
     private static final String CONFIGURE_GENERAL_TAB = "General";
+    // The conversation: who you are in it, how much of it goes with a request, how much of
+    // it is shown, kept and answered again (see the README's Glossary for its words).
+    private static final String CONFIGURE_HISTORY_TAB = "History";
     private static final String CONFIGURE_FILES_TAB   = "Files";
     private static final String CONFIGURE_AUDIO_TAB   = "Audio";
     private static final String CONFIGURE_WINDOW_TAB  = "Window";
@@ -9588,7 +9593,21 @@ public class JRock {
         extraPart.add(extraF, BorderLayout.CENTER);
         javax.swing.JPanel extraHolder = new javax.swing.JPanel(new BorderLayout());
         extraHolder.add(extraPart, BorderLayout.WEST);
-        historyRow.add(extraHolder, BorderLayout.CENTER);
+        // On a phone the two do not fit side by side: the extra answers go under the
+        // limit, where "[3]" over "messages + extra answers: [10]" still reads as one.
+        boolean narrowScreen = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
+                .getMaximumWindowBounds().width < 640;
+        if (narrowScreen) {
+            ((BorderLayout) historyRow.getLayout()).setVgap(4);
+            extraPart.remove(extraLabel);
+            extraPart.remove(extraF);
+            ((BorderLayout) extraPart.getLayout()).setVgap(4);
+            extraPart.add(extraLabel, BorderLayout.NORTH);
+            extraPart.add(extraF, BorderLayout.WEST);
+            historyRow.add(extraHolder, BorderLayout.SOUTH);
+        } else {
+            historyRow.add(extraHolder, BorderLayout.CENTER);
+        }
 
         // How much of the log the window shows (see displayLimit): editable like the
         // Append limit, the list only offering round numbers.
@@ -9605,12 +9624,13 @@ public class JRock {
         displayRow.add(displayF, BorderLayout.WEST);
         displayRow.add(new javax.swing.JLabel("lines shown"), BorderLayout.CENTER);
 
-        // Four tabs, so no one of them is a wall of rows: General for what every send
-        // depends on, Files for the settings that only matter to one kind of file, Audio
+        // Five tabs, so no one of them is a wall of rows: General for what every send
+        // depends on, History for the conversation, Files for includes and the settings
+        // that only matter to one kind of file, Audio
         // for the speaker and the microphone - a tab that is left out where neither can
         // be had, as in the browser - and Window for the window's own size and place.
         //
-        // One word each, because four tab titles have to fit side by side across the
+        // One word each, because five tab titles have to fit side by side across the
         // width of a phone: a title long enough to be a phrase is a tab strip that
         // scrolls, with the tab nobody can see being the one they are looking for.
         java.awt.GridBagConstraints c = new java.awt.GridBagConstraints();
@@ -9628,18 +9648,19 @@ public class JRock {
         addRow(general, c, row++, "API endpoint:", endpointF);
         addRow(general, c, row++, "Model:", modelF);
         addRow(general, c, row++, "Model timeout:", timeoutRow);
-        addRow(general, c, row++, "Your name:", operatorF);
-        addRow(general, c, row++, "", autoBackupF);
-        addRow(general, c, row++, "Append limit:", historyRow);
-        addRow(general, c, row++, "Log display limit:", displayRow);
-        addRow(general, c, row++, "", cacheF);
-        // The three that are about includes, last and together, under one label in the
-        // left column - the same place "Append limit:" names what its row is about. A
-        // run of checkboxes against an empty column reads as one list of unrelated
-        // switches; a label over them says which three belong to each other.
-        addRow(general, c, row++, "Includes:", refsF);
-        addRow(general, c, row++, "", copiesF);
-        addRow(general, c, row++, "", missingF);
+
+        // THE HISTORY TAB: the conversation itself - the operator's name in it, how many
+        // messages go with a request (and how many extra answers), how much of the log is
+        // shown, answers kept to be given again, and the log's backup. Everything here is
+        // about requests and answers (see the README's Glossary), which is why it is a tab
+        // of its own rather than the bottom half of General.
+        javax.swing.JPanel history = new javax.swing.JPanel(new java.awt.GridBagLayout());
+        row = 0;
+        addRow(history, c, row++, "Your name:", operatorF);
+        addRow(history, c, row++, "Append limit:", historyRow);
+        addRow(history, c, row++, "Log display limit:", displayRow);
+        addRow(history, c, row++, "", cacheF);
+        addRow(history, c, row++, "", autoBackupF);
 
         // The Files tab, by file type: the type in bold down the left, how it is read on
         // the right, and under each one the folder its copy or its conversion is written
@@ -9652,11 +9673,17 @@ public class JRock {
         // swaps the path and moves nothing. An asterisk marks a type that cannot be
         // included without that folder, explained once at the foot of the tab rather
         // than on every row it applies to.
-        int noteW = Math.max(200, Math.min(380,
-                java.awt.Toolkit.getDefaultToolkit().getScreenSize().width - 150));
+        int noteW = Math.max(150, Math.min(380,
+                java.awt.Toolkit.getDefaultToolkit().getScreenSize().width - 200));
 
         javax.swing.JPanel fileTypes = new javax.swing.JPanel(new java.awt.GridBagLayout());
         row = 0;
+        // The three that are about includes in general, first and together under one
+        // heading, before the file types: an include is a file attached to a request,
+        // whatever its type.
+        addSection(fileTypes, c, row++, "Includes", refsF);
+        addRow(fileTypes, c, row++, "", copiesF);
+        addRow(fileTypes, c, row++, "", missingF);
         addSection(fileTypes, c, row++, "Images", dpiRow);
         addSection(fileTypes, c, row++, "PDF *",  pdfModeRow);
         addRow(fileTypes, c, row++, "", pdfPageLimitRow);
@@ -9675,7 +9702,7 @@ public class JRock {
         // width it was wrapped to and off the edge of the dialog.
         addRow(fileTypes, c, row++, "", narrow(
                 fileNote("* A PDF, RTF, DOCX, XLSX or MP4 has to be converted, and needs "
-                + "\"Include from processed copies in __JRock/includes/\" on the General tab "
+                + "\"Include from processed copies in __JRock/includes/\" above, at the top of this tab, "
                 + "to have somewhere to write the result. With it off those five are "
                 + "refused, and everything else is included where it already is.",
                 noteW)));
@@ -9752,6 +9779,7 @@ public class JRock {
         javax.swing.JTabbedPane fields = new javax.swing.JTabbedPane();
         fields.setName("configureTabs");
         fields.addTab(CONFIGURE_GENERAL_TAB, topAligned(general));
+        fields.addTab(CONFIGURE_HISTORY_TAB, topAligned(history));
         fields.addTab(CONFIGURE_FILES_TAB, topAligned(fileTypes));
         if (row > 0) fields.addTab(CONFIGURE_AUDIO_TAB, topAligned(audio));
         // The window's size and place, applied by a Set button of its own rather than by
@@ -9761,6 +9789,7 @@ public class JRock {
             int tab = fields.indexOfTab(openOnTab);
             if (tab >= 0) fields.setSelectedIndex(tab);
         }
+        fitTabsToScreen(fields);
 
         java.awt.Font plainFont = plainLabelFont();
 
@@ -9799,7 +9828,7 @@ public class JRock {
         int creditsRoom = java.awt.Toolkit.getDefaultToolkit().getScreenSize().width - 80;
         javax.swing.JLabel credits = new javax.swing.JLabel(creditsW <= creditsRoom
                 ? creditsText
-                : "<html><body style='width:" + (Math.max(160, creditsRoom)
+                : "<html><body style='width:" + cssPx(Math.max(160, creditsRoom)
                       - browserTextSlack(creditsRoom)) + "px'>"
                   + creditsText + "</body></html>");
         credits.setFont(plainFont);
@@ -9810,7 +9839,12 @@ public class JRock {
         aboutBox.add(credits, BorderLayout.CENTER);
         aboutBox.setBorder(javax.swing.BorderFactory.createEmptyBorder(2, 2, 8, 2));
 
-        javax.swing.JPanel panel = new javax.swing.JPanel(new BorderLayout(8, 8));
+        // On a phone, held to the width that can be seen and scrolled down only: the rows
+        // are stacked there (see stackedForms) and fit, so the one sideways scroll would
+        // be the few pixels a vertical scroll bar takes from the width.
+        javax.swing.JPanel panel = stackedForms() ? new ViewportWidthPanel()
+                : new javax.swing.JPanel();
+        panel.setLayout(new BorderLayout(8, 8));
         panel.add(aboutBox, BorderLayout.NORTH);
         panel.add(fields, BorderLayout.CENTER);
 
@@ -9822,6 +9856,10 @@ public class JRock {
         panelScroll.setBorder(javax.swing.BorderFactory.createEmptyBorder());
         panelScroll.getVerticalScrollBar().setUnitIncrement(CELL_H);
         panelScroll.getHorizontalScrollBar().setUnitIncrement(CELL_W);
+        if (stackedForms()) {
+            panelScroll.setHorizontalScrollBarPolicy(
+                    javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        }
         int result = javax.swing.JOptionPane.showConfirmDialog(
                 frame, panelScroll, "Configure JRock",
                 javax.swing.JOptionPane.OK_CANCEL_OPTION,
@@ -10062,10 +10100,135 @@ public class JRock {
 
     private static void addRow(javax.swing.JPanel p, java.awt.GridBagConstraints c,
                                int row, String label, javax.swing.JComponent field) {
+        if (stackedForms()) {
+            stack(p, c, row, label.isEmpty() ? null : new javax.swing.JLabel(label), field);
+            return;
+        }
         c.gridx = 0; c.gridy = row; c.weightx = 0;
         p.add(new javax.swing.JLabel(label), c);
         c.gridx = 1; c.weightx = 1;
         p.add(field, c);
+    }
+
+    // ON A PHONE, THE LABEL GOES ABOVE ITS FIELD rather than to its left, as a form on a
+    // phone does: two columns side by side on a screen 400 wide leave the fields a
+    // little over half of it, and a dropdown or a path does not fit in that. Stacked,
+    // every field has the whole width, and the dialog scrolls one way - down.
+    static boolean stackedForms() {
+        try {
+            return java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
+                    .getMaximumWindowBounds().width < 640;
+        } catch (RuntimeException headless) {
+            return false;
+        }
+    }
+
+    // Row n of a stacked form: its label on grid row 2n (left out when there is none),
+    // its field on 2n+1, each the width of both columns.
+    private static void stack(javax.swing.JPanel p, java.awt.GridBagConstraints c, int row,
+                              javax.swing.JComponent label, javax.swing.JComponent field) {
+        java.awt.Insets was = c.insets;
+        c.gridx = 0; c.gridwidth = 2; c.weightx = 1;
+        if (label != null) {
+            c.gridy = row * 2;
+            c.insets = new java.awt.Insets(was.top + 4, was.left, 0, was.right);
+            p.add(label, c);
+            c.insets = new java.awt.Insets(1, was.left, was.bottom, was.right);
+        }
+        c.gridy = row * 2 + 1;
+        p.add(field, c);
+        c.insets = was;
+        c.gridwidth = 1;
+    }
+
+    // EVERY TAB FITS THE SCREEN'S WIDTH, a phone's included: a tab wider than the screen
+    // is a dialog that scrolls sideways, with the end of every row out of sight. What
+    // makes one wide is a long checkbox label or a text field of many columns, so by as
+    // much as a tab is too wide, the labels that are wider than that wrap onto two or
+    // more lines and the fields are given fewer columns. Nothing changes on a screen the
+    // tab fits.
+    // Screen pixels as the CSS pixels a Swing HTML width is written in: Swing lays a CSS
+    // pixel out at the screen's resolution over 72, so 4/3 of a pixel at 96 dpi.
+    static int cssPx(int screenPx) {
+        int dpi = 96;
+        try {
+            dpi = java.awt.Toolkit.getDefaultToolkit().getScreenResolution();
+        } catch (RuntimeException headless) {
+            // no screen: the usual one
+        }
+        return Math.max(1, screenPx * 72 / Math.max(72, dpi));
+    }
+
+    static void fitTabsToScreen(javax.swing.JTabbedPane tabs) {
+        java.awt.Rectangle screen = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
+                .getMaximumWindowBounds();
+        // The dialog's borders, its scroll bar and the tab's own insets.
+        // The dialog's borders, its scroll bar and the tab pane's own edges.
+        int room = screen.width - 78;   // a vertical scroll bar included
+        for (int i = 0; i < tabs.getTabCount(); i++) {
+            java.awt.Component tab = tabs.getComponentAt(i);
+            for (int pass = 0; pass < 3; pass++) {
+                int excess = tab.getPreferredSize().width - room;
+                if (excess <= 0) break;
+                narrowWithin(tab, excess);
+                if (tab instanceof java.awt.Container) ((java.awt.Container) tab).invalidate();
+            }
+        }
+    }
+
+    private static void narrowWithin(java.awt.Component c, int excess) {
+        if (c instanceof javax.swing.JToggleButton) {
+            javax.swing.JToggleButton b = (javax.swing.JToggleButton) c;
+            String text = b.getText();
+            int w = b.getPreferredSize().width;
+            if (text == null || text.isEmpty() || w <= 160) return;
+            // In CSS pixels, which Swing's HTML lays out at 4/3 of a screen pixel, plus
+            // the box itself and its gap.
+            int textW = Math.max(90, cssPx(w - excess - 24));
+            String plain = text.startsWith("<html>")
+                    ? text.replaceAll("<[^>]*>", "") : text;
+            b.setText("<html><body style='width:" + textW + "px'>"
+                    + plain.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                    + "</body></html>");
+            return;
+        }
+        if (c instanceof javax.swing.JLabel) {
+            // A path under a row - __JRock/wav/recording-<date>-<time>.wav - has no space
+            // to wrap at, so it is given places to: a zero-width space after each / and -.
+            javax.swing.JLabel label = (javax.swing.JLabel) c;
+            String text = label.getText();
+            int w = label.getPreferredSize().width;
+            if (text == null || text.startsWith("<html>") || w <= 160
+                    || (text.indexOf('/') < 0 && text.indexOf('-') < 0)) return;
+            int textW = Math.max(90, cssPx(w - excess));
+            label.setText("<html><body style='width:" + textW + "px'>"
+                    + text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                          .replace("/", "/\u200B").replace("-", "-\u200B")
+                    + "</body></html>");
+            return;
+        }
+        if (c instanceof javax.swing.JTextArea && ((javax.swing.JTextArea) c).getLineWrap()) {
+            // A wrapping text area asks for its text's unwrapped width until it has been
+            // given one; given one, it asks for that width and the lines it wraps into.
+            javax.swing.JTextArea area = (javax.swing.JTextArea) c;
+            int w = area.getPreferredSize().width;
+            if (w > 160) area.setSize(Math.max(120, w - excess), Short.MAX_VALUE);
+            return;
+        }
+        if (c instanceof javax.swing.JTextField) {
+            javax.swing.JTextField f = (javax.swing.JTextField) c;
+            int w = f.getPreferredSize().width;
+            if (f.getColumns() > 8 && w > 100) {
+                int want = Math.max(80, w - excess);
+                f.setColumns(Math.max(8, f.getColumns() * want / w));
+            }
+            return;
+        }
+        if (c instanceof java.awt.Container) {
+            for (java.awt.Component k : ((java.awt.Container) c).getComponents()) {
+                narrowWithin(k, excess);
+            }
+        }
     }
 
     // The same row with a bold heading in the left column instead of a field's label.
@@ -10073,6 +10236,12 @@ public class JRock {
     // heading the rows under it belong to, and reads as one.
     private static void addSection(javax.swing.JPanel p, java.awt.GridBagConstraints c,
                                    int row, String heading, javax.swing.JComponent field) {
+        if (stackedForms()) {
+            javax.swing.JLabel label = new javax.swing.JLabel(heading);
+            label.setFont(label.getFont().deriveFont(java.awt.Font.BOLD));
+            stack(p, c, row, label, field);
+            return;
+        }
         c.gridx = 0; c.gridy = row; c.weightx = 0;
         javax.swing.JLabel label = new javax.swing.JLabel(heading);
         label.setFont(label.getFont().deriveFont(java.awt.Font.BOLD));
@@ -22944,6 +23113,26 @@ public class JRock {
     // be used: a title bar's worth, so it can be dragged.
     private static final int WINDOW_GRAB_H = 40;
 
+    // A text area that wraps to the width it is given AND asks for little: a wrapping
+    // JTextArea's preferred width is its text unwrapped until it has been laid out, which
+    // on a phone is a tab wider than the screen. This one asks for at most 24 columns,
+    // and as many lines as its text takes at the width it has (or would have).
+    static javax.swing.JTextArea wrappingArea(String text) {
+        return new javax.swing.JTextArea(text) {
+            @Override public java.awt.Dimension getPreferredSize() {
+                java.awt.Dimension d = super.getPreferredSize();
+                int cap = 24 * getColumnWidth();
+                if (d.width <= cap) return d;
+                int w = getWidth() > 0 ? getWidth() : cap;
+                java.awt.Insets in = getInsets();
+                javax.swing.text.View root = getUI().getRootView(this);
+                root.setSize(Math.max(1, w - in.left - in.right), Integer.MAX_VALUE);
+                int h = (int) Math.ceil(root.getPreferredSpan(javax.swing.text.View.Y_AXIS));
+                return new java.awt.Dimension(cap, h + in.top + in.bottom);
+            }
+        };
+    }
+
     private static javax.swing.JPanel windowTab(JFrame frame) {
         java.awt.Rectangle win = frame.getBounds();
 
@@ -22978,14 +23167,14 @@ public class JRock {
         // Both lines under the table WRAP, which a label cannot: this tab is as wide as
         // the dialog's widest row and no wider, and a sentence that does not fit is simply
         // cut off at the edge - "the window is on Screen 2, at (243, 32) on that scree".
-        javax.swing.JTextArea where = new javax.swing.JTextArea(windowPlace(frame));
+        javax.swing.JTextArea where = wrappingArea(windowPlace(frame));
         where.setEditable(false);
         where.setOpaque(false);
         where.setLineWrap(true);
         where.setWrapStyleWord(true);
         where.setFocusable(false);
         where.setFont(plainLabelFont());
-        javax.swing.JTextArea space = new javax.swing.JTextArea(SCREEN_SPACE_NOTE);
+        javax.swing.JTextArea space = wrappingArea(SCREEN_SPACE_NOTE);
         space.setEditable(false);
         space.setOpaque(false);
         space.setLineWrap(true);
@@ -23041,7 +23230,10 @@ public class JRock {
         // As tall as the screens there are, within reason: a box with room for four rows
         // above a machine with two is empty space pretending something is missing.
         int shown = Math.max(2, Math.min(6, screens.getRowCount()));
-        screens.setPreferredScrollableViewportSize(new java.awt.Dimension(480,
+        // 480 wide, or the screen's width less the dialog's edges on a phone.
+        int tableW = Math.min(480, java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
+                .getMaximumWindowBounds().width - 90);
+        screens.setPreferredScrollableViewportSize(new java.awt.Dimension(tableW,
                 shown * screens.getRowHeight()));
         javax.swing.JScrollPane screenScroll = new javax.swing.JScrollPane(screens);
 

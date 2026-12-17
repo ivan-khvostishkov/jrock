@@ -117,7 +117,12 @@ By Ivan Khvostishkov, with assistance of Kiro, Claude and JetBrains IntelliJ IDE
 - **§33** [Keyboard shortcuts](#keyboard-shortcuts)
 - **§34** [The installer (`installer/InstallJRock.java`)](#the-installer-installerinstalljrockjava)
 - **§35** [No window at all: `--cli`](#no-window-at-all---cli)
-- **§36** [Finally: reproducible builds](#finally-reproducible-builds)
+- **§36** [Glossary](#glossary)
+  - [The conversation](#the-conversation)
+  - [The channels: speech, text and images](#the-channels-speech-text-and-images)
+  - [Why text is vision too](#why-text-is-vision-too)
+  - [LLVM, not LLM](#llvm-not-llm)
+- **§37** [Finally: reproducible builds](#finally-reproducible-builds)
 
 <!-- toc:end -->
 
@@ -1114,7 +1119,7 @@ speaks language is a habit rather than a requirement. The sentences are in **Eng
 the conversation is not: the model reads them, and a model asked in Russian answers in Russian
 whatever language it was told the time in.
 
-**Your name is optional and off until you set it.** *Your name:* in Configure's General tab,
+**Your name is optional and off until you set it.** *Your name:* in Configure's History tab,
 kept per folder as `operator$` — because a folder is often an agent's rather than a person's: the
 push-to-talk folder is *Ivan* and the one a flow files letters in is nobody. Empty is the whole
 of "not set": no sentence is sent, and your header lines end at the time. With no name and Clock
@@ -2794,7 +2799,7 @@ the operator as *"the paper docs agent did not answer"*.
 **`-cp jrock.jar` has to name a jar that is there.** Nothing downloads it: the
 [installer](#the-installer-installerinstalljrockjava) §34 puts one in the folder it installs into
 (one level up from `Flows\`, two up from an agent's own folder), or take it from a
-[reproducible build](#finally-reproducible-builds) §36 artifact, or build it with
+[reproducible build](#finally-reproducible-builds) §37 artifact, or build it with
 `java .github/build/BuildJar.java`. Running from a clone, point `-cp` at wherever you built it.
 The jar is in
 `.gitignore` and the build tool skips `.jar` files in that directory, so a local copy changes
@@ -4800,19 +4805,26 @@ that you cannot.
 *Every send depends on this tab, and nothing here is guessed at: the key is write-only, the model
 is a free line over a dropdown of what the key can reach, and each row says which file keeps it.*
 
-Four tabs, so no one of them is a wall of rows: **General** for what every send depends on,
-**Files** for the settings that matter to one kind of file only, **Audio** for the speaker and
-the microphone — a tab that is left out where neither can be had, as in the browser — and
-**Window** for the window's own size and place.
+Five tabs, so no one of them is a wall of rows: **General** for what every send depends on,
+**History** for the conversation itself — requests and answers, in the words of the
+[Glossary](#glossary) — **Files** for includes and the settings that matter to one kind of file
+only, **Audio** for the speaker and the microphone — a tab that is left out where neither can be
+had, as in the browser — and **Window** for the window's own size and place.
 
-One word per title, because four of them have to fit side by side across the width of a phone: a
+One word per title, because all of them have to fit side by side across the width of a phone: a
 title long enough to be a phrase is a tab strip that scrolls, with the tab nobody can see being
 the one they are looking for.
 
+**On a phone the dialog fits the screen's width.** Below 640 pixels each label goes *above* its
+field instead of to its left, as a phone's forms do, so every field has the whole width; a
+checkbox whose label is still too long wraps it onto more lines, a path under a row breaks after
+its `/` and `-`, and the dialog scrolls one way only — down.
+
 | Tab | Holds | Kept in |
 |---|---|---|
-| **General** | working directory, prompts directory, API key, endpoint, model, your name, Append limit, Log display limit, Clock, Append, the prompt cache, the autobackup | `bedrock-key.txt`, and `jrock-config.txt` for the rest |
-| **Files** | in: Images DPI, how a PDF is included, how an RTF is, processed copies, Markdown references, whether a missing include stops a send — out: whether an exported DOCX or RTF opens | `jrock-config.txt` |
+| **General** | working directory, prompts directory, API key, endpoint, model, the model timeout and Clock | `bedrock-key.txt`, and `jrock-config.txt` for the rest |
+| **History** | your name, the Append limit with its extra answers, the Log display limit, the local prompt cache, the autobackup of the log | `jrock-config.txt` |
+| **Files** | the three include switches (Markdown references, processed copies, whether a missing include stops a send), then in: Images DPI, how a PDF is included, how an RTF is, processed copies, Markdown references, whether a missing include stops a send — out: whether an exported DOCX or RTF opens | `jrock-config.txt` |
 | **Audio** | the speaker, the voices, the crackle, the microphone, transcribe, [Mic always on](#mic-always-on) §30 | `jrock-config.txt` — **absent in the browser**, which has neither to choose |
 | **Window** | where the window is and how big ([Ctrl+M](#the-window-its-size-place-title-and-icon) §28) | `window$` |
 | **Help** | [one window of prose](#help-the-button-on-the-first-line): the shortcuts, the folder, the notes | — |
@@ -4851,14 +4863,6 @@ session report again, so what changed is visible in the log rather than taken on
   this host. Prices come from the card for the **region named in the host**, so a host that
   names none simply has no cost line, the same silence a card gives for a region it has no
   row for.
-- **Your name** — optional, and the only row here that is about the person rather than the
-  machine. Set it and two things follow: the model is told, with the clock, *"The operator
-  you are talking to is called Ivan."*, and your own header lines in the transcript end
-  with it (`[HUMAN OPERATOR] · Fri, 16 Oct 2026, 14:22 · Ivan`), where the model's end with
-  `JRock`. A question sent with Append off has your name too, without the time
-  (`[HUMAN OPERATOR] · Ivan`): the time on a header is what marks a message as part of the
-  conversation Append sends. Kept per folder as `operator$`, because a folder is often an agent's rather than a
-  person's. Empty is the whole of "not set": nothing is sent, and nothing is shown.
 - **Model** — free text with a dropdown of recently fetched models. Kept in
   `__JRock/jrock-config.txt` too — as is the **Images DPI** on the Files tab, which is what makes one
   folder's [agent](#windows-agents-and-flows-one-entry-each) §32 a different agent from the same
@@ -4876,7 +4880,17 @@ session report again, so what changed is visible in the log rather than taken on
   and a quick one that has not answered in ten seconds is not going to. Kept per folder as
   `model-timeout$`. **Clock** sits on the same line, after *seconds*: it used to be on the
   window's bottom bar, but it is set once per folder and left (see [**Clock**](#clock) §09).
-- **Autobackup log to __JRock.bak/** — on a line of its own, right under the Model, and **off by default**: after five
+**History** — the conversation: requests and answers (see the [Glossary](#glossary))
+
+- **Your name** — optional, and the only row here that is about the person rather than the
+  machine. Set it and two things follow: the model is told, with the clock, *"The operator
+  you are talking to is called Ivan."*, and your own header lines in the transcript end
+  with it (`[HUMAN OPERATOR] · Fri, 16 Oct 2026, 14:22 · Ivan`), where the model's end with
+  `JRock`. A question sent with Append off has your name too, without the time
+  (`[HUMAN OPERATOR] · Ivan`): the time on a header is what marks a message as part of the
+  conversation Append sends. Kept per folder as `operator$`, because a folder is often an agent's rather than a
+  person's. Empty is the whole of "not set": nothing is sent, and nothing is shown.
+- **Autobackup log to __JRock.bak/** — the last row of the tab, and **off by default**: after five
   minutes without the cursor moving in the prompt, the whole `__JRock/` folder is zipped into
   `jrock-backup-yymmddhhmm.zip` in the working directory, with the Send button held for as
   long as it takes (see [**backup and restore**](#backup-and-restore) §12). Reported at startup
@@ -4919,10 +4933,8 @@ session report again, so what changed is visible in the log rather than taken on
   answered from that answer, and Bedrock is not called (see
   [**Local prompt cache**](#local-prompt-cache) §08).
 
-The three below are the ones about includes, and the dialog keeps them together at the bottom of
-the tab under a single **Includes:** label in its left column — the same place **Append limit:**
-names what its row is about. A run of checkboxes against an empty column reads as one list of
-unrelated switches; a label over them says which three belong to each other.
+**Files** — first the three about includes in general, together under one **Includes** heading,
+then the file types one by one.
 
 - **Markdown reference above each include** — on by default: every include gets a line above
   its token naming the file, with what the log says of it as its text (see
@@ -4935,9 +4947,6 @@ unrelated switches; a label over them says which three belong to each other.
   read or is not recorded in the log stops the send, each one named in the log; off, the send goes
   with a warning, and that file's token is sent as text (see
   [Includes that outlive the session](#includes-that-outlive-the-session) §13).
-
-**Files**
-
 - **Images DPI** — how fine a picture JRock keeps, per inch of page: 72 / 96 (screen), **150**
   (documents, the default), 203 (fax/receipt), 300 (print). The image is what the model actually
   sees, so this is a real trade-off — too low and small print is unreadable, too high and you pay
@@ -4968,7 +4977,7 @@ unrelated switches; a label over them says which three belong to each other.
   opens anything**, whichever way this is set: a flow filing fifty answers would be fifty windows
   nobody asked for. Not offered in a browser tab, which has no default program to hand a file to.
 
-These four and the four on General above them are kept in `__JRock/jrock-config.txt`, per folder,
+These four and the three include switches above them, with the prompt cache on History, are kept in `__JRock/jrock-config.txt`, per folder,
 as `include-pdf-as$`, `include-pdf-page-limit$`, `include-rtf-as$`, `include-markdown-references$`,
 `include-processed-copies$`, `include-missing-stops-send$`, `local-prompt-cache$` and
 `open-export$`.
@@ -6373,6 +6382,79 @@ today's question would send it. It is not written over either: the prompt file k
 held until something is actually asked, and then holds the question. What is attached is listed
 at startup with the token to mention it by, since a hash nobody has been shown is a file they
 cannot refer to.
+
+## Glossary
+
+**One word, one meaning.** These are the words JRock's windows, its log, its settings files and
+this README use, each in exactly one sense. Where the everyday word is looser — *prompt*, *message*,
+*text* — this is the sense JRock means, and the first question it answers is the one everybody
+asks: what is the difference between a message and an answer?
+
+### The conversation
+
+| Term | Definition | In JRock |
+|---|---|---|
+| **Operator** | The person at the keyboard or the microphone — or the agent acting for them. | `[HUMAN OPERATOR]` heads their messages in the log; *Your name* (Configure → History) names them to the model. |
+| **Assistant** | The model, in the role of answering the operator. | `[OPERATOR'S ASSISTANT]` heads its messages. |
+| **Message** | **One turn of the conversation, from either side**: a request or an answer. Nothing else is a message. | One file each in `__JRock/messages/`: `<stamp>-operator.txt` or `<stamp>-assistant.txt`. The **Append limit** counts messages: *4 messages* is two requests and two answers. **Ctrl+Shift+A** selects the previous message, whichever side it is. |
+| **Request** | The operator's message: what is sent to the model. Also called *the operator's message*, elsewhere a *user message*. | Written to `-operator.txt` when sent. Its includes go with it. |
+| **Answer** | The assistant's message: what comes back. Also called *the assistant's message*, elsewhere a *response* or a *completion*. **An answer is always a message; a message is not always an answer.** | Written to `-assistant.txt`. **Extra answers** (Configure → History) counts answers only, without the requests they answered. |
+| **Prompt** | The text being written in the prompt box, **before** it is sent. Sent, it becomes a request. | `__JRock/jrock-prompt.txt`, saved as you type; Ctrl+O / Ctrl+S load and save one. |
+| **Exchange** | A request and the answer to it. | What the local prompt cache keeps: a request's text, and the answer that followed it. |
+| **Include** (attachment) | A file attached to a request, by a token in the prompt — `@img`, `@txt`, `@audio` and the rest. Part of the request, not a message of its own. | Ctrl+I; copied under `__JRock/includes/`. The three switches about includes head Configure → Files. |
+| **Log** | The record of the conversation **and** of what JRock did: every message, and JRock's own gray lines between them. | The window's upper pane, and `__JRock/jrock-log.txt`. **New log** puts it aside under a date and starts a fresh one. |
+| **Gray line** | A line JRock writes about itself — a file saved, a cost, an error. **Not a message**: never sent to the model, never counted by Append. | Gray in the log; hidden by *Dialog only*. |
+| **History** | The messages **Append** sends with a new request, so the model sees the conversation so far. | Configure → History: the Append limit, extra answers, the display limit, the prompt cache, the log's backup. |
+| **Clock** | The date and time sent with a request. Not a message: not shown, not counted, not sent again. | `<stamp>-clock.txt`, when Clock is ticked. |
+
+### The channels: speech, text and images
+
+A message is made of **language** — and language reaches a person by two routes: **speech**, through
+the ears from a mouth and vocal cords, and **text**, through the eyes from a hand and a writing tool.
+Images reach the eyes too, but are not language. What JRock sends and receives falls into these
+channels, whatever the file around it:
+
+| Channel | Is it language? | Body | In JRock |
+|---|---|---|---|
+| **Speech** | yes — spoken | ears; mouth, tongue, vocal cords | A recording (Ctrl+Space, *Mic always on*) or a picked `.wav` / `.mp3` is an `@audio` include; **Narrate** speaks an answer; **Transcribe** turns speech into text. |
+| **Text** | yes — written | eyes; hands and a writing tool | The prompt, every request and answer, a `.txt` / `.md` include (`@txt`), a transcription. |
+| **Image** | no — seen | eyes | `@img`: a photo, a screenshot, a page of a PDF rendered as a picture. |
+| **Document** | both, on paper | eyes | A PDF, DOCX, RTF or XLSX, **converted** into text and images before it is sent (see [Converting what you include](#converting-what-you-include-pdf-rtf-docx-xlsx) §14). |
+
+Two cases on the Files tab look like files and are really language: an **audio** include is still
+speech, and a **text** include is still text. A document is a container of both channels, which is
+why it is converted into them rather than sent as it is.
+
+### Why text is vision too
+
+Writing is **language made visible**: a picture of speech, drawn so the eye can take in what the ear
+would have heard. It is a lossy picture. The rhythm and stress of speech — its *scansion*, the
+rise and fall of a voice — survive only as a handful of marks: a full stop, a comma, a question mark.
+
+And it did not start as a picture of speech at all. The oldest writing systems began as
+**pictograms** — signs for things and numbers, drawn rather than spoken, not mapped to any movement of
+the tongue or the vocal cords — and only later became tied to the sounds of a language. Speech and
+writing were separate branches; they were joined afterwards.
+
+Today they are joined tightly enough that most readers **hear** what they read: reading silently, and
+thinking in words, comes with *inner speech* — the brain rehearsing the movements of speaking
+(*subvocalization*), which reading, writing and thinking do not strictly need. That is how a literate
+brain is wired, not what text is. **Text is a visual channel that carries language.**
+
+### LLVM, not LLM
+
+So a model that reads and writes text is already working in **two** domains — **language**, and the
+**vision** of it that text is — and one that hears or speaks audio is working in language as speech.
+For correctness, JRock calls all of them **LLVMs: large language and vision models** — including the
+ones that accept only text and return only text, and the ones that take or give speech. *LLM* is
+the everyday name and is understood here; **LLVM** is the accurate one. (Not to be confused with the
+LLVM compiler project, which shares the letters and nothing else.)
+
+**What is not an LLVM: a generative model with no language in it.** The clearest example is
+**AWS DeepComposer**, the first generative AI service from AWS — announced on **1 December 2019**,
+on the eve of re:Invent 2019, as a 32-key MIDI keyboard and a console for composing music with
+generative models, and retired on **17 September 2025**. It took notes and gave back notes:
+generative, and neither speech nor writing — music, a code of its own.
 
 ## Finally: reproducible builds
 
