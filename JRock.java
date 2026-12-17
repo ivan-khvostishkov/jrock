@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.9.6";
+    private static final String VERSION = "6.9.7";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -9625,17 +9625,20 @@ public class JRock {
                 + "giving up. A reasoning model on a long request can need minutes.");
         javax.swing.JPanel timeoutRow = new javax.swing.JPanel(new BorderLayout(12, 0));
         timeoutRow.add(timeoutF, BorderLayout.WEST);
-        // Clock, on the same line: it was a checkbox on the main window's bottom bar, but
-        // it is set once per folder and left, which is what this dialog is for.
+        timeoutRow.add(new javax.swing.JLabel("seconds"), BorderLayout.CENTER);
+        // CLOCK, BESIDE YOUR NAME on the History tab: the two are sent together, as the
+        // one system message ahead of the conversation (see contextMessage). That is not
+        // a system prompt, and not a message in the Glossary's sense - neither a request
+        // nor an answer - but it is part of the prompt the model reads. So the two are
+        // set side by side, on the tab about what the model is sent.
         javax.swing.JCheckBox clockF = new javax.swing.JCheckBox("Clock", clockOn);
         clockF.setName("clock");
         clockF.setFont(clockF.getFont().deriveFont(java.awt.Font.PLAIN));
         clockF.setToolTipText(CLOCK_TOOLTIP);
         explains(clockF, "Clock", CLOCK_EXPLAINED);
-        javax.swing.JPanel secondsAndClock = new javax.swing.JPanel(new BorderLayout(24, 0));
-        secondsAndClock.add(new javax.swing.JLabel("seconds"), BorderLayout.WEST);
-        secondsAndClock.add(clockF, BorderLayout.CENTER);
-        timeoutRow.add(secondsAndClock, BorderLayout.CENTER);
+        javax.swing.JPanel nameAndClock = new javax.swing.JPanel(new BorderLayout(24, 0));
+        nameAndClock.add(operatorF, BorderLayout.CENTER);
+        nameAndClock.add(clockF, BorderLayout.EAST);
         javax.swing.JPanel historyRow = new javax.swing.JPanel(new BorderLayout(12, 0));
         historyRow.add(historyF, BorderLayout.WEST);
         // Extra answers on the same line (see historyExtra), greyed out while the limit
@@ -9780,7 +9783,7 @@ public class JRock {
         // of its own rather than the bottom half of General.
         javax.swing.JPanel history = new javax.swing.JPanel(new java.awt.GridBagLayout());
         row = 0;
-        addRow(history, c, row++, "Your name:", operatorF);
+        addRow(history, c, row++, "Your name:", nameAndClock);
         addRow(history, c, row++, "Append limit:", historyRow);
         // The two words the row counts in, as the README's Glossary defines them: said
         // once, under the row, because "4 messages" reads as four of mine.

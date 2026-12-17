@@ -1235,9 +1235,11 @@ an answer is reused exactly as it was given.
 
 ## Clock
 
-**Clock** — a checkbox in [Configure](#configure-dialog-top-left-button) §29, on the *Model timeout* line, **on by default** — sends the current
+**Clock** — a checkbox in [Configure](#configure-dialog-top-left-button) §29, on the History tab beside *Your name*, **on by default** — sends the current
 local time with each message, as one extra `system` message ahead of the dialog — and with it
-**your name**, when one is set in [Configure](#configure-dialog-top-left-button) §29:
+**your name**, when one is set on the same line. The two go together, so they are set together: that `system`
+message is not a system prompt, and not a message in the [Glossary](#glossary)'s sense (neither a request nor an
+answer), but it is part of the prompt the model reads:
 
 ```
 The current date and time is 2026-09-22 14:07:31 +02:00 (Europe/Berlin). The operator you are
@@ -4996,7 +4998,7 @@ that you cannot.
 
 ## Configure dialog (top-left button)
 
-![Configure's General tab: the working and prompts directories, the write-only key, the endpoint, the model and where its prices are set, the model timeout with Clock beside it, and the backups: the autobackup and the backup password](images/windows-05-configure-general.png)
+![Configure's General tab: the working and prompts directories, the write-only key, the endpoint, the model and where its prices are set, the model timeout, and the backups: the autobackup and the backup password](images/windows-05-configure-general.png)
 
 *Every send depends on this tab, and nothing here is guessed at: the key is write-only, the model
 is a free line over a dropdown of what the key can reach, and each row says which file keeps it.*
@@ -5018,8 +5020,8 @@ its `/` and `-`, and the dialog scrolls one way only — down.
 
 | Tab | Holds | Kept in |
 |---|---|---|
-| **General** | working directory, prompts directory, API key, endpoint, model (and where its prices are set), the model timeout and Clock, the autobackup of the log and the backup password | `bedrock-key.txt`, and `jrock-config.txt` for the rest |
-| **History** | your name, the Append limit with its extra answers, the Log display limit, the local prompt cache | `jrock-config.txt` |
+| **General** | working directory, prompts directory, API key, endpoint, model (and where its prices are set), the model timeout, the autobackup of the log and the backup password | `bedrock-key.txt`, and `jrock-config.txt` for the rest |
+| **History** | your name with Clock beside it, the Append limit with its extra answers, the Log display limit, the local prompt cache | `jrock-config.txt` |
 | **Files** | the three include switches (Markdown references, processed copies, whether a missing include stops a send), then in: Images DPI, how a PDF is included, how an RTF is, processed copies, Markdown references, whether a missing include stops a send — out: whether an exported DOCX or RTF opens | `jrock-config.txt` |
 | **Audio** | the speaker, the voices, the crackle, the microphone, transcribe, [Mic always on](#mic-always-on) §31 | `jrock-config.txt` — **absent in the browser**, which has neither to choose |
 | **Window** | where the window is and how big ([Ctrl+M](#the-window-its-size-place-title-and-icon) §29) | `window$` |
@@ -5104,7 +5106,7 @@ session report again, so what changed is visible in the log rather than taken on
 
 **History** — the conversation: requests and answers (see the [Glossary](#glossary))
 
-![Configure's History tab: your name, an Append limit of 6 messages with 10 extra answers, the line saying a message is a request or an answer and one exchange is two messages, a log display limit of 500 log lines, and the local prompt cache](images/windows-22-configure-history.png)
+![Configure's History tab: your name with Clock beside it, an Append limit of 6 messages with 10 extra answers, the line saying a message is a request or an answer and one exchange is two messages, a log display limit of 500 log lines, and the local prompt cache](images/windows-22-configure-history.png)
 
 *The conversation's own tab. Under the Append limit, the two words it counts in: a message is a
 request or an answer, and one exchange is two messages.*

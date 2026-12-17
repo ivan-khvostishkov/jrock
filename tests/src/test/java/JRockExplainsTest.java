@@ -73,8 +73,10 @@ class JRockExplainsTest extends JRockGuiFixture {
     void explainsClockWithoutTickingIt() throws Exception {
         awaitReadyCount(1);
 
-        // In Configure, on the Model timeout line - no longer on the window's bottom bar.
+        // In Configure, on the History tab beside Your name - no longer on the window's
+        // bottom bar, nor on General's Model timeout line.
         JOptionPaneFixture configure = openConfigure();
+        configure.tabbedPane().selectTab("History");
         JCheckBox clock = robot.finder().find(configure.target(),
                 new GenericTypeMatcher<JCheckBox>(JCheckBox.class) {
                     @Override protected boolean isMatching(JCheckBox box) {
