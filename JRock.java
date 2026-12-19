@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.10.4";
+    private static final String VERSION = "6.11.0";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -5779,6 +5779,8 @@ public class JRock {
         addMenuItem(windowMenu, "Backup log...", () -> backupLog(frame, log, sendGate, true));
         addMenuItem(windowMenu, "Load from backup...",
                 () -> showRestoreDialog(frame, input, log, sendGate));
+        addMenuItem(windowMenu, "Fork...",
+                () -> showForkDialog(frame, input, log, sendGate));
         // Beside the backups, because the backups are among the things it deletes (see
         // cleanupJRockFiles) - and because a folder worth backing up is one worth
         // keeping down to a readable size.
@@ -6550,6 +6552,9 @@ public class JRock {
         /** Load from backup, without its dialogs, into dir. Null, or what went wrong. */
         String automationRestore(String zip, String dir);
 
+        /** Fork into dir: everything, or the settings and key only. Null, or why not. */
+        String automationFork(String dir, boolean everything);
+
         /** Ctrl+Enter, and waits for the answer. WHAT IT CAME TO: see Sent. */
         Sent automationSend(long timeoutMillis);
 
@@ -6656,6 +6661,9 @@ public class JRock {
         }
         @Override public String automationRestore(String zip, String dir) {
             return JRock.automationRestore(zip, dir);
+        }
+        @Override public String automationFork(String dir, boolean everything) {
+            return JRock.automationFork(dir, everything);
         }
         @Override public Sent automationSend(long timeoutMillis) {
             return JRock.automationSend(timeoutMillis);
@@ -7473,6 +7481,31 @@ public class JRock {
             return "the restore did not finish in 30 minutes.";
         } catch (Exception ex) {
             return "the restore failed: " + ex;
+        }
+    }
+
+    // Fork, without its dialog: a new __JRock in dir from this folder's - everything, or
+    // the settings and the key only - and JRock switched into dir. Refused, not asked,
+    // where the dialog would refuse. Returns null when it went well, or what went wrong.
+    // Blocks until it is done.
+    public static String automationFork(String dir, boolean everything) {
+        String problem = requireAutomation();
+        if (problem != null) return problem;
+        Ui live = ui;
+        if (dir == null || dir.isBlank()) return "no folder to fork into was given.";
+        Path target = Paths.get(dir.trim()).toAbsolutePath().normalize();
+        java.util.concurrent.CompletableFuture<String> done =
+                new java.util.concurrent.CompletableFuture<>();
+        javax.swing.SwingUtilities.invokeLater(() -> forkInto(live.frame, live.input,
+                live.log, live.sendGate, target, everything,
+                why -> done.complete(why == null ? "" : why)));
+        try {
+            String why = done.get(30, java.util.concurrent.TimeUnit.MINUTES);
+            return why.isEmpty() ? null : why;
+        } catch (java.util.concurrent.TimeoutException ex) {
+            return "the fork did not finish in 30 minutes.";
+        } catch (Exception ex) {
+            return "the fork failed: " + ex;
         }
     }
 
@@ -13042,6 +13075,214 @@ public class JRock {
         } catch (IOException ex) {
             return "size unknown";
         }
+    }
+
+    // ---- Fork: a new working folder from this one ---------------------------------
+    // A NEW __JRock IN ANOTHER FOLDER, from this one, and JRock working there: the same
+    // conversation carried on somewhere else, or the same settings and key with nothing
+    // else - a clean start that does not have to be configured again. The folder it
+    // comes from stays exactly as it was, and its log says where the fork went.
+    //
+    // Two kinds, and nothing in between, because there are two reasons to fork: to try a
+    // different direction from here (EVERYTHING: the log, the messages, the includes,
+    // the prompt and the settings, so the history goes with it), or to begin a new piece
+    // of work with the same model and key (SETTINGS AND KEY ONLY: jrock-config.txt,
+    // bedrock-key.txt, model-prices.txt and backup-password.txt, and no history at all).
+
+    // The files a clean fork takes: what configures a folder, and none of what it did.
+    static final String[] FORK_SETTINGS_FILES = {
+            "jrock-config.txt", "bedrock-key.txt", "model-prices.txt", "backup-password.txt" };
+
+    private static void showForkDialog(JFrame frame, JTextArea input, LogView log,
+                                       java.util.function.Consumer<Boolean> sendGate) {
+        javax.swing.JRadioButton everything = new javax.swing.JRadioButton(
+                "Everything - history, messages, includes, prompt and settings", true);
+        everything.setName("forkEverything");
+        everything.setToolTipText("The whole " + BACKUP_ROOT + " folder, copied: the "
+                + "conversation carries on in the new folder from where it is now.");
+        javax.swing.JRadioButton clean = new javax.swing.JRadioButton(
+                "Settings and key only - start clean");
+        clean.setName("forkClean");
+        clean.setToolTipText("Only " + String.join(", ", FORK_SETTINGS_FILES)
+                + ": the same model and key, and no log, messages or includes.");
+        javax.swing.ButtonGroup kinds = new javax.swing.ButtonGroup();
+        kinds.add(everything);
+        kinds.add(clean);
+
+        // Beside this folder, by default: "grock" forks to "grock-fork".
+        Path parent = workingDir.toAbsolutePath().getParent();
+        String suggested = parent == null ? workingDir + "-fork"
+                : parent.resolve(workingDir.getFileName() + "-fork").toString();
+        javax.swing.JTextField dirF = new javax.swing.JTextField(suggested, 32);
+        dirF.setName("forkDir");
+        javax.swing.JPanel dirRowPanel = dirRow(frame, dirF, "Choose the folder to fork into");
+
+        javax.swing.JPanel fields = new javax.swing.JPanel(new java.awt.GridBagLayout());
+        java.awt.GridBagConstraints c = new java.awt.GridBagConstraints();
+        c.insets = new java.awt.Insets(4, 4, 4, 4);
+        c.anchor = java.awt.GridBagConstraints.WEST;
+        c.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        addRow(fields, c, 0, "Take:", everything);
+        addRow(fields, c, 1, "", clean);
+        addRow(fields, c, 2, "Into folder:", dirRowPanel);
+        javax.swing.JLabel note = new javax.swing.JLabel(
+                "<html><body style='width:" + fields.getPreferredSize().width + "px'>"
+                + "A new " + BACKUP_ROOT + " folder is made there, and JRock then works in "
+                + "it. This folder stays as it is.</body></html>");
+        javax.swing.JPanel panel = new javax.swing.JPanel(new BorderLayout(8, 8));
+        panel.add(fields, BorderLayout.NORTH);
+        panel.add(note, BorderLayout.CENTER);
+
+        int result = javax.swing.JOptionPane.showConfirmDialog(frame, panel, "Fork",
+                javax.swing.JOptionPane.OK_CANCEL_OPTION, javax.swing.JOptionPane.PLAIN_MESSAGE);
+        if (result != javax.swing.JOptionPane.OK_OPTION) return;
+        String dirText = dirF.getText().trim();
+        if (dirText.isEmpty()) {
+            forkRefused(frame, "Name the folder to fork into.");
+            return;
+        }
+        forkInto(frame, input, log, sendGate, Paths.get(dirText).toAbsolutePath().normalize(),
+                everything.isSelected(), null);
+    }
+
+    private static void forkRefused(JFrame frame, String message) {
+        javax.swing.JOptionPane.showMessageDialog(frame, message, "Fork",
+                javax.swing.JOptionPane.WARNING_MESSAGE);
+    }
+
+    // The fork itself, once the folder and the kind are known: the checks that refuse
+    // one, the copy in the background, and the switch into the new folder. Outcome null
+    // is the operator at the window (a refusal or a failure is a dialog); given one, as
+    // automationFork does, it is handed null when the fork went well, or what went wrong.
+    static void forkInto(JFrame frame, JTextArea input, LogView log,
+                         java.util.function.Consumer<Boolean> sendGate,
+                         Path target, boolean everything,
+                         java.util.function.Consumer<String> outcome) {
+        java.util.function.Consumer<String> refuse = outcome != null
+                ? outcome : message -> forkRefused(frame, message);
+        Path from = jrockDir().toAbsolutePath().normalize();
+        Path here = workingDir.toAbsolutePath().normalize();
+        Path to = target.resolve(BACKUP_ROOT);
+        // A folder that already has a __JRock is somebody's work: a fork never replaces
+        // one (Load from backup is what does that, and asks first).
+        if (target.equals(here)) {
+            refuse.accept("That is the folder JRock is working in now - choose another one "
+                    + "to fork into.");
+            return;
+        }
+        if (target.startsWith(from)) {
+            refuse.accept(target + " is inside " + from + ", the folder being forked - "
+                    + "choose one outside it.");
+            return;
+        }
+        if (Files.exists(to)) {
+            refuse.accept(target + " already has a " + BACKUP_ROOT + " folder, and a fork "
+                    + "does not replace one. Choose a new or an empty folder.");
+            return;
+        }
+        if (Files.isDirectory(target.resolve(LEGACY_JROCK_DIR))) {
+            refuse.accept(target + " has a " + LEGACY_JROCK_DIR + " folder from JRock 5.2.0 "
+                    + "or earlier, and a folder holds only one of the two. Choose another.");
+            return;
+        }
+
+        String kind = everything ? "everything" : "settings and key only";
+        log.gray("Forking " + shown(from) + " into " + shown(target) + " (" + kind + ") ...");
+        sendGate.accept(false);
+        new SwingWorker<String, String>() {
+            private long files;
+
+            @Override
+            protected void process(java.util.List<String> lines) {
+                for (String line : lines) log.gray(line);
+            }
+
+            @Override
+            protected String doInBackground() {
+                try {
+                    Files.createDirectories(target);
+                    java.util.List<Path> paths = new ArrayList<>();
+                    if (everything) {
+                        paths.addAll(walkForBackup(from));
+                    } else {
+                        for (String name : FORK_SETTINGS_FILES) {
+                            Path file = from.resolve(name);
+                            if (Files.isRegularFile(file)) paths.add(file);
+                        }
+                    }
+                    Files.createDirectories(to);
+                    long total = paths.stream().filter(Files::isRegularFile).count();
+                    for (Path p : paths) {
+                        Path dest = to.resolve(from.relativize(p).toString());
+                        if (Files.isDirectory(p)) {
+                            Files.createDirectories(dest);
+                            continue;
+                        }
+                        if (!Files.isRegularFile(p) || inFlightWrite(p)) continue;
+                        Files.createDirectories(dest.getParent());
+                        Files.copy(p, dest, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                        if (!Files.isRegularFile(dest) || Files.size(dest) != Files.size(p)) {
+                            throw new IOException("the copy of " + from.relativize(p)
+                                    + " did not arrive whole");
+                        }
+                        java.nio.file.attribute.FileTime when = modifiedOrNull(p);
+                        if (when != null) setModifiedQuietly(dest, when);
+                        files++;
+                        if (files % 25 == 0) {
+                            publish("Forking: " + files + " of " + total + " files");
+                        }
+                    }
+                    return null;
+                } catch (IOException | RuntimeException ex) {
+                    // Half a fork is no fork: what was made of the new folder goes, and
+                    // the folder JRock is in was never touched.
+                    try {
+                        deleteRecursively(to);
+                    } catch (IOException ignored) {
+                        // the message below is the one that matters
+                    }
+                    return "Could not fork " + shown(from) + " into " + shown(target) + ": "
+                            + (ex.getMessage() != null ? ex.getMessage() : ex.toString())
+                            + ". " + shown(from) + " is unchanged.";
+                }
+            }
+
+            @Override
+            protected void done() {
+                String failure;
+                try {
+                    failure = get();
+                } catch (Exception ex) {
+                    failure = "Could not fork into " + shown(target) + ": " + ex;
+                }
+                if (failure != null) {
+                    log.gray(failure);
+                    log.gray("");
+                    if (outcome == null) {
+                        javax.swing.JOptionPane.showMessageDialog(frame, failure,
+                                "Fork failed", javax.swing.JOptionPane.WARNING_MESSAGE);
+                    }
+                    sendGate.accept(true);
+                    if (outcome != null) outcome.accept(failure);
+                    return;
+                }
+                // The original's log says where its fork went, before JRock leaves it.
+                log.gray("Forked into " + shown(target) + " (" + kind + ", " + files
+                        + " file(s)). JRock works there from here; this folder is unchanged.");
+                log.gray("");
+                // Switched as a restore switches (see restoreInto).
+                workingDir = target;
+                System.setProperty("user.dir", target.toString());
+                applyWindowIdentity(frame);
+                sessionNote = "Forked from " + shown(here) + " - " + (everything
+                        ? "everything: " + files + " file(s), the history carries on here"
+                        : "settings and key only: a clean start");
+                modelsStale = true;
+                initSession(log, input, adoptPromptOfWorkingDir(input));
+                sendGate.accept(true);
+                if (outcome != null) outcome.accept(null);
+            }
+        }.execute();
     }
 
     // A restore that cannot start says so and stops. In a dialog only: the log it would

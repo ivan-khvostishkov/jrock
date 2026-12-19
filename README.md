@@ -1581,6 +1581,20 @@ beside *Configure*):
   made (`jrock-backup-2612170939.zip` is 2026-12-17 09:39), which is how to tell a phone's
   morning backup from the one a desktop made later.
 
+- **Fork...** makes a new `__JRock` in another folder from this one, and JRock then works
+  there; this folder stays exactly as it was, and its log says where the fork went. It asks
+  two things. **What to take**: *Everything* — the log, the messages, the includes, the prompt
+  and the settings, so the conversation carries on in the new folder from where it is now (to
+  try another direction without losing this one) — or *Settings and key only* —
+  `jrock-config.txt`, `bedrock-key.txt`, `model-prices.txt` and `backup-password.txt`, and no
+  history at all: a clean start with the same model and key, nothing to configure again.
+  And **the folder** to fork into, with a *Browse...* button, `<this folder>-fork` beside this
+  one to begin with. A folder that already has a `__JRock` is refused rather than replaced —
+  that is *Load from backup*'s job, and it asks first — and so is this folder itself or one
+  inside its `__JRock`. A copy that fails part-way removes what it made of the new folder and
+  says why; the folder it came from was never touched. The first line of the new folder's
+  report says where it came from and which kind of fork it was.
+
 An archive has to hold a `__JRock/` folder — or a `JRock/` one, as every backup written before
 5.3.0 does, or a `__JRock 2/`, `__JRock 3/`... as an iPhone's Files names it when it unzips a
 backup beside a `__JRock` it already has and compresses it again — or any of those inside one
@@ -4916,6 +4930,7 @@ String   automationFetchUrl(String url)
 
 // The folder
 String   automationRestore(String zip, String dir)            // Load from backup, no dialogs
+String   automationFork(String dir, boolean everything)       // Fork, no dialog
 
 // Sending, and what came back
 Sent     automationSend(long timeoutMillis)                   // ok() / failure() / two moments
@@ -4975,6 +4990,7 @@ nothing more subtle than that. What each one does, in full:
 | `automationInclude(Path file)` | **Ctrl+I, from a path** — and the kind is the file's own business: its extension and this folder's include settings decide, exactly as the include dialog would. What an agent wants nearly always: a PDF as images, as xpdf HTML or as xpdf text according to *Include a PDF as*, an RTF as Markdown or as its markup, a picture with or without its reference line, each from a copy under `__JRock/includes/` or where it lies — all of which are settings of the folder, and nothing an agent should repeat in its own source. |
 | `automationFetchUrl(String url)` | [Fetch URL](#fetching-a-url) §14 (Ctrl+U), for a URL given: the page goes in at the cursor, as a link and an include. A refused URL is a returned reason, not a dialog. Fails when nothing was inserted. |
 | `automationRestore(String zip, String dir)` | [Load from backup](#keeping-the-folder-backup-restore-cleaning-up) §13, without its dialogs: the archive unpacked into `dir`, its `__JRock` folder replaced, and JRock switched into `dir` with the restored key, settings and log. A folder that is not empty is **not asked about**. Blocks until it is done; returns what went wrong, as the dialog would have said it. |
+| `automationFork(String dir, boolean everything)` | [Fork](#keeping-the-folder-backup-restore-cleaning-up) §13, without its dialog: a new `__JRock` in `dir` — everything, or the settings and key only — and JRock switched into `dir`. Refused, not asked, where the dialog would refuse; blocks until it is done. |
 | `automationClearPrompt()` | Empties the prompt. A send leaves it as sent, so a new request every turn clears it first. |
 | `automationSetAppend(boolean on)` | Ticks or unticks [**Append**](#the-conversation-log-and-the-prompt-cache) as clicking it does, saved in the folder's settings. **Not put back** by `automationEnd`: a flow that reads one document per send turns it off so each stands alone, and the operator ticks it again if they want to talk the results over. |
 | `automationStartRecording()` | Start recording (Ctrl+Space): records from Configure's **Record from** microphone, and returns once it is listening. No microphone set is a refusal, not a dialog. |
@@ -6155,7 +6171,7 @@ waiting for.*
   [**Persistence**](#persistence-crash-recovery--full-local-history) §11), then Merge two-sided
   (duplex) PDF scans..., Merge PDFs... and Open PDFHero (pdfhero.nosocial.net)... above their own separator (see [**merging duplex
   scans**](#merging-duplex-scans-ghostscript) and [**merging
-  PDFs**](#merging-pdfs-ghostscript)), then Backup log..., Load from backup... and
+  PDFs**](#merging-pdfs-ghostscript)), then Backup log..., Load from backup..., Fork... and
   Cleanup JRock files... (see [**backup and restore**](#backup-and-restore) §13 and [**cleaning
   up**](#cleaning-up-the-window-menu)); in the **browser**, also Show/hide the page
   header & footer. The Explorer entries are not here at all — they are the
@@ -6345,7 +6361,7 @@ makes `Ctrl+H` a backspace inside a text area. `Ctrl+Space` and
 leaves out whichever it cannot do.
 
 Deliberately **without** a shortcut: New log (one keystroke from the log it would put
-aside), Backup log, Load from backup, Merge two-sided scans, the page header and footer, and
+aside), Backup log, Load from backup, Fork, Merge two-sided scans, the page header and footer, and
 *What is in the JRock folder*.
 
 ## The installer (`installer/InstallJRock.java`)
