@@ -1450,24 +1450,28 @@ public final class InstallJRock {
     // as "replace the settings of every agent I have set up", and the answer to "will it?"
     // should be on the page rather than in the log afterwards. The same three questions
     // copyIfUnset asks, asked here for the answer instead of for the action.
+    //
+    // IN THE FUTURE TENSE, because nothing has happened yet: this page is read before
+    // Next is pressed, and "copied" on it read as done when it was not. The log says
+    // "Copied ..." once it is (see copyIfUnset).
     private static javax.swing.JComponent fate(Path dir, Path from, String name,
                                                boolean ticked) {
         Path source = from.resolve(name);
         Path target = dir.resolve(DATA_DIR).resolve(name);
         String what = "   " + name + " - ";
         if (!ticked) {
-            return found(true, what + "not touched (the tick is off)");
+            return found(true, what + "will not be touched (the tick is off)");
         }
         if (!Files.isRegularFile(source) || isBlank(source, true)) {
-            return found(false, what + "nothing to copy: " + source + " is "
+            return found(false, what + "nothing will be copied: " + source + " is "
                     + (Files.exists(source) ? "empty" : "not there"));
         }
         if (Files.exists(target) && !isBlank(target, false)) {
-            return found(true, what + "KEPT as it is - this folder has its own");
+            return found(true, what + "will be KEPT as it is - this folder has its own");
         }
         return found(true, what + (Files.exists(target)
-                ? "filled in, because the file there is empty"
-                : "copied, because there is none yet"));
+                ? "will be filled in on Next, because the file there is empty"
+                : "will be copied on Next, because there is none yet"));
     }
 
     // Renames a folder's JRock\ to __JRock\, which is where JRock 5.3.0 and later keep
