@@ -81,7 +81,7 @@ class JRockPinnedAppendTest extends JRockGuiFixture {
         JCheckBox append = checkBox("Append");
         assertThat(selected(append)).describedAs("Append, as a fresh folder has it").isFalse();
         assertThat(text(append)).describedAs("the box says Append, nothing more").isEqualTo("Append");
-        assertThat(count()).describedAs("the count beside it: no Append limit set").isEqualTo("all messages");
+        assertThat(count()).describedAs("the count beside it: no Append limit set").isEqualTo("All messages");
 
         // Two standalone exchanges: no Append, so no date in their headers.
         sendAndAwait("Question-one", 1);
@@ -147,7 +147,7 @@ class JRockPinnedAppendTest extends JRockGuiFixture {
         clickOn(append);
         awaitLogLine("History pinned: off", REPLY_TIMEOUT_SECONDS);
         assertThat(field("appendPinned").get(null)).isEqualTo(-1);
-        assertThat(count()).describedAs("the count, out of the pin").isEqualTo("all messages");
+        assertThat(count()).describedAs("the count, out of the pin").isEqualTo("All messages");
         assertThat(selected(append)).isFalse();
         assertThat(icon(append)).isFalse();
         sendAndAwait("Question-five", 5);

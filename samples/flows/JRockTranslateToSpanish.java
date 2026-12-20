@@ -14,7 +14,7 @@
 // setting, the log, or a cleanup. The
 // prompt it needs it finds beside itself, in whichever folder this file is in.
 //
-// The jar is wherever the installer put it - one folder up from samples/flows/,
+// The jar is wherever the installer put it - two folders up from a flow's own folder,
 // two up from an agent's own folder - and -cp names it. Take the flags as
 // JRock's own and expect a typed static call rather than reflection: all of
 // that is samples/flows/JRockDocInventory.java's opening comment, and it is

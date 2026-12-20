@@ -14,7 +14,9 @@
 //         Agents\PushToTalk\                the agent, its prompts, its own JRock\
 //         Agents\Timer\                     ...one folder each, because they all run
 //         Agents\Weather\                      at once
-//         Flows\                            every flow, their prompts, one JRock\
+//         Flows\DocInventory\               the flow, its prompts, its own __JRock\
+//         Flows\TranslateToEnglish\         ...one folder each, because each wants its
+//                                           own model and settings
 //         SimplePrompts\                    the prompts of no agent and no flow, to
 //                                           open by hand with Ctrl+O
 //
@@ -24,8 +26,12 @@
 // works in, and three agents sharing one folder would write over each other.
 //
 // A FLOW runs once, on something you point it at, and asks you for it: translate this
-// document, inventory that scan. Nothing loops, nothing is started behind you, and one
-// folder does for all of them.
+// document, inventory that scan. Nothing loops and nothing is started behind you - but
+// each gets a folder of its own all the same, because each wants its own settings: a
+// translation a model that writes the language well, the plain text every page as an
+// image, the inventory only the first pages and a cheaper model. Up to 6.11.0 they
+// shared one Flows\ folder and one __JRock\; a flow's new folder starts with the
+// settings that shared one had (see step 7), and the old folder is left as it was.
 //
 // A SIMPLE PROMPT has no program at all - no .java, nothing to run: it is a .txt you open
 // with Ctrl+O, fill in and send yourself. They are shipped in samples/simple-prompts/ and
@@ -45,7 +51,7 @@
 //      something installed already it offers THAT and nothing else: a second run is
 //      normally a new jar, not a new argument about which agents;
 //   6. opens the new jrock-config.txt for review, then bedrock-key.txt for the key;
-//   7. offers to copy those settings into each agent's folder and into Flows\;
+//   7. offers to copy those settings into each agent's and each flow's own folder;
 //   8. installs the Explorer right-click entries - "JRock here!", one per agent, one per
 //      flow - after clearing away every JRock entry that was already there;
 //   9. offers to start JRock and the AGENTS, once nothing of JRock is still running. Not
@@ -245,11 +251,11 @@ public final class InstallJRock {
         // jrock-prompt-....txt" the first time it is clicked.
         //
         // An agent gets a folder to itself because every agent is running at the same
-        // time as every other one. The flows share theirs because a flow is one run you
-        // started yourself, and because sharing is one config and one key instead of
-        // seven.
+        // time as every other one. A flow gets one because each flow wants settings of
+        // its own - its model, how a PDF is included, how many pages - and settings are
+        // what a folder's __JRock holds.
         Path dir(Path home) {
-            if (!loops()) return home.resolve(FLOWS_DIR);
+            if (!loops()) return home.resolve(FLOWS_DIR).resolve(shortStem());
             return own != null ? own : home.resolve(AGENTS_DIR).resolve(shortStem());
         }
 
@@ -443,7 +449,7 @@ public final class InstallJRock {
         System.out.println("Flows (one run):     " + ofKind(Kind.FLOW).size());
         for (Sample s : ofKind(Kind.FLOW)) {
             System.out.println("  " + s.stem + "  (" + s.words() + ")  prompts: "
-                    + s.prompts.size() + "  -> " + FLOWS_DIR);
+                    + s.prompts.size() + "  -> " + FLOWS_DIR + "\\" + s.shortStem());
         }
         System.out.println("Simple prompts:      " + simplePrompts().size()
                 + "   (no agent, no flow -> " + SIMPLE_PROMPTS_DIR + ")");
@@ -629,10 +635,22 @@ public final class InstallJRock {
         return false;
     }
 
+    // FLOWS THAT CALL ANOTHER FLOW, and the one they call: installed with them whether
+    // or not its own box is ticked, because without it they stop at the step it does.
+    private static final Map<String, List<String>> CALLS = Map.of(
+            "JRockDocInventory", List.of("JRockDocToAscii"));
+
     private static List<Sample> selected() {
         List<Sample> chosen = new ArrayList<>();
         if (!withSamples) return chosen;
         for (Sample s : found) if (s.selected) chosen.add(s);
+        for (Sample s : new ArrayList<>(chosen)) {
+            for (String needed : CALLS.getOrDefault(s.stem, List.of())) {
+                for (Sample other : found) {
+                    if (other.stem.equals(needed) && !chosen.contains(other)) chosen.add(other);
+                }
+            }
+        }
         return chosen;
     }
 
@@ -663,8 +681,8 @@ public final class InstallJRock {
         return gone;
     }
 
-    // Every folder an installed sample works in, each once: the agents' own folders, and
-    // Flows once however many flows there are.
+    // Every folder an installed sample works in, each once: one per agent and one per
+    // flow.
     private static List<Path> sampleFolders() {
         Set<Path> dirs = new LinkedHashSet<>();
         for (Sample s : selected()) dirs.add(s.dir(home));
@@ -986,7 +1004,9 @@ public final class InstallJRock {
                     + "gets a folder of its own under " + AGENTS_DIR + "\\, because JRock "
                     + "writes its log, its prompt and its transcript into a __JRock/ inside "
                     + "the folder it works in. A FLOW runs once on something you point it "
-                    + "at, so all of them share " + FLOWS_DIR + "\\. Each one is installed "
+                    + "at, and gets a folder of its own under " + FLOWS_DIR + "\\ too, for "
+                    + "settings of its own: its model, how a PDF goes in, how many pages. "
+                    + "A flow another one calls is installed with it. Each one is installed "
                     + "with the prompt files its own source names, beside its .java, which "
                     + "is where it looks for them. A SIMPLE PROMPT has no .java at all - you "
                     + "open it yourself with Ctrl+O - so those go together into "
@@ -1175,11 +1195,10 @@ public final class InstallJRock {
                         copyKey = v;
                         redraw();
                     }));
-            Path from = home.resolve(DATA_DIR);
             for (Path dir : dirs) {
                 panel.add(value(dir.toString()));
-                panel.add(fate(dir, from, CONFIG_FILE, copySettings));
-                panel.add(fate(dir, from, KEY_FILE, copyKey));
+                panel.add(fate(dir, settingsFrom(dir, CONFIG_FILE), CONFIG_FILE, copySettings));
+                panel.add(fate(dir, settingsFrom(dir, KEY_FILE), KEY_FILE, copyKey));
             }
             panel.add(note("An agent cannot ask a model without a key in its own folder. "
                     + "JRock itself never copies a key into a folder it was not typed for, "
@@ -1194,9 +1213,9 @@ public final class InstallJRock {
                 Path jrock = dir.resolve(DATA_DIR);
                 try {
                     Files.createDirectories(jrock);
-                    if (copySettings) copyIfUnset(home.resolve(DATA_DIR)
+                    if (copySettings) copyIfUnset(settingsFrom(dir, CONFIG_FILE)
                             .resolve(CONFIG_FILE), jrock.resolve(CONFIG_FILE));
-                    if (copyKey) copyIfUnset(home.resolve(DATA_DIR)
+                    if (copyKey) copyIfUnset(settingsFrom(dir, KEY_FILE)
                             .resolve(KEY_FILE), jrock.resolve(KEY_FILE));
                 } catch (IOException ex) {
                     return "Could not write into " + jrock + ": " + ex.getMessage();
@@ -1283,7 +1302,8 @@ public final class InstallJRock {
                 panel.add(value("Agents:   " + selectedOfKind(Kind.AGENT).size()
                         + " in " + AGENTS_DIR + "\\, one folder each, started with JRock"));
                 panel.add(value("Flows:    " + selectedOfKind(Kind.FLOW).size()
-                        + " in " + FLOWS_DIR + "\\, each run by its right-click entry"));
+                        + " in " + FLOWS_DIR + "\\, one folder each, run by its right-click "
+                        + "entry"));
             }
             if (withSimplePrompts && !simplePrompts().isEmpty()) {
                 panel.add(value("Prompts:  " + simplePrompts().size() + " in "
@@ -1470,6 +1490,20 @@ public final class InstallJRock {
                     + ex.getMessage() + ". Close anything open in that folder, or rename "
                     + "it yourself, and run this installer again.";
         }
+    }
+
+    // Where a folder's settings file is copied FROM: for a flow's own folder, the
+    // Flows\__JRock\ every flow shared up to 6.11.0, when that holds the file - it is
+    // the settings the flows were actually run with, chosen for them - and the install
+    // folder's own otherwise. The shared folder is read, never changed or deleted.
+    private static Path settingsFrom(Path dir, String name) {
+        Path flows = home.resolve(FLOWS_DIR);
+        Path shared = flows.resolve(DATA_DIR);
+        if (flows.equals(dir.getParent()) && Files.isRegularFile(shared.resolve(name))
+                && !isBlank(shared.resolve(name), true)) {
+            return shared;
+        }
+        return home.resolve(DATA_DIR);
     }
 
     private static void copyIfUnset(Path from, Path to) throws IOException {
@@ -2755,7 +2789,7 @@ public final class InstallJRock {
                 "    jrock-prompt-*.txt      your own prompts - Ctrl+O opens here",
                 "    " + AGENTS_DIR + "\\<name>\\         one agent, its prompts, its own "
                         + DATA_DIR + "\\",
-                "    " + FLOWS_DIR + "\\                 every flow, their prompts, one "
+                "    " + FLOWS_DIR + "\\<name>\\          one flow, its prompts, its own "
                         + DATA_DIR + "\\",
                 "    " + SIMPLE_PROMPTS_DIR + "\\          the prompts of no agent and no "
                         + "flow, to open by hand"));
@@ -2844,7 +2878,7 @@ public final class InstallJRock {
             at.gridx = 3;
             at.weightx = 1;
             at.fill = java.awt.GridBagConstraints.HORIZONTAL;
-            table.add(s.loops() ? ownFolderCell(s) : sharedFolderCell(), at);
+            table.add(s.loops() ? ownFolderCell(s) : sharedFolderCell(s), at);
             row++;
         }
         // NO SCROLLBAR OF ITS OWN. The page it goes on already scrolls, and a scrolling
@@ -2890,12 +2924,12 @@ public final class InstallJRock {
         return cell;
     }
 
-    // A flow's folder: the one every flow shares, and nothing to decide.
-    private static javax.swing.JComponent sharedFolderCell() {
-        javax.swing.JLabel label = new javax.swing.JLabel(FLOWS_DIR + "\\  (shared)");
+    // A flow's folder: its own under Flows\, and nothing to decide.
+    private static javax.swing.JComponent sharedFolderCell(Sample s) {
+        javax.swing.JLabel label = new javax.swing.JLabel(FLOWS_DIR + "\\" + s.shortStem());
         label.setForeground(MUTED);
-        label.setToolTipText("A flow is one run you start yourself, so the flows share a "
-                + "folder");
+        label.setToolTipText("Each flow has a folder of its own, for settings of its own - "
+                + "its model, how a PDF goes in, how many pages");
         return label;
     }
 

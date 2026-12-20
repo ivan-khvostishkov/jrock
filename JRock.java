@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.11.0";
+    private static final String VERSION = "6.12.0";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -7865,13 +7865,13 @@ public class JRock {
 
     // THE COUNT, LEFT OF THE BOX, in words, so it says what it counts: "2 messages + 10
     // answers" - the Append limit and the extra answers, from Configure - "3 messages"
-    // with no extra answers, "10 answers" with a limit of 0, "all messages" with no limit,
+    // with no extra answers, "10 answers" with a limit of 0, "All messages" with no limit,
     // and "5+ messages" while pinned, growing with each exchange.
     static String appendCount() {
         if (appendPinned >= 0) return appendPinned + "+ " + messages(appendPinned);
-        if (historyLimit < 0) return "all messages";
+        if (historyLimit < 0) return "All messages";
         String answers = historyExtra + (historyExtra == 1 ? " answer" : " answers");
-        if (historyLimit == 0) return historyExtra > 0 ? answers : "no messages";
+        if (historyLimit == 0) return historyExtra > 0 ? answers : "No messages";
         return historyLimit + " " + messages(historyLimit)
                 + (historyExtra > 0 ? " + " + answers : "");
     }

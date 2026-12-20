@@ -115,6 +115,7 @@ public final class JRockPaperDocs {
 
     // The flow it drives, and the flag that stops it asking.
     private static final String FLOW = "JRockDocInventory.java";
+    private static final String FLOW_FOLDER = "DocInventory";
     private static final String AUTO_FLAG = "--auto";
     private static final String AUTO_RESULT = "AUTO-RESULT";
 
@@ -411,10 +412,13 @@ public final class JRockPaperDocs {
     private static boolean isDocument(Path file) {
         String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
         if (name.startsWith(".") || name.startsWith("~$")) return false;
-        // The doc inventory's own note of what a document was called before it was
-        // renamed (<name>-info.txt, its first line ORIGINAL_NAME ...): part of that
-        // document, not a document that arrived.
-        if (name.endsWith("-info.txt") && startsWith(file, "ORIGINAL_NAME ")) return false;
+        // The doc inventory's own note of what a document is and what it was called
+        // before it was renamed (<name>-file_id.diz, <name>-info.txt before 6.12.0; its
+        // first line ORIGINAL_NAME ...): part of that document, not a document that
+        // arrived. And the zip the inventory writes of a filed document's files.
+        if ((name.endsWith("-file_id.diz") || name.endsWith("-info.txt"))
+                && startsWith(file, "ORIGINAL_NAME ")) return false;
+        if (name.endsWith(".zip")) return false;
         for (String not : NOT_DOCUMENTS) {
             if (name.equals(not)) return false;
         }
@@ -821,6 +825,14 @@ public final class JRockPaperDocs {
         Path flow = flow();
         List<String> command = new ArrayList<>(List.of(java(), "-cp", jar.toString(),
                 flow.toString(), AUTO_FLAG));
+        // THE FLOW'S OWN SETTINGS, where it has a folder of its own (the installer gives
+        // every flow one): its model, its DPI, its page limit - set for naming documents,
+        // which is not what this agent's folder is set for.
+        Path flowSettings = flow.getParent();
+        if (flowSettings != null && Files.isDirectory(flowSettings.resolve("__JRock"))) {
+            command.add("--working-dir");
+            command.add(flowSettings.toString());
+        }
         // Oldest first: the earlier name is the front pass, which the flow relies on.
         for (int i = document.size() - 1; i >= 0; i--) {
             command.add(document.get(i).file.toString());
@@ -853,8 +865,15 @@ public final class JRockPaperDocs {
         }
         Thread starting = new Thread(() -> {
             try {
+                Path flow = flow();
                 List<String> command = new ArrayList<>(List.of(java(), "-cp",
-                        jar().toString(), flow().toString()));
+                        jar().toString(), flow.toString()));
+                // Its own folder's settings, as for a filed letter (see the filing above).
+                if (flow.getParent() != null
+                        && Files.isDirectory(flow.getParent().resolve("__JRock"))) {
+                    command.add("--working-dir");
+                    command.add(flow.getParent().toString());
+                }
                 Process p = new ProcessBuilder(command)
                         .directory(scanFolder().toFile())
                         .redirectErrorStream(true)
@@ -1001,6 +1020,9 @@ public final class JRockPaperDocs {
         Path home = jar.getParent();
         List<Path> tries = new ArrayList<>();
         if (home != null) {
+            // Its own folder first, as the installer lays flows out from 6.12.0 on, and
+            // the shared Flows folder they were all in before that.
+            tries.add(home.resolve("Flows").resolve(FLOW_FOLDER).resolve(FLOW));
             tries.add(home.resolve("Flows").resolve(FLOW));
             tries.add(home.resolve(FLOW));
         }

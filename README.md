@@ -1018,7 +1018,7 @@ gives its SHA-256 on a `Prices:` line.
   **The count is beside the box, on its left, with no brackets**: the box says just **Append**,
   and the words to its left say how much goes — **`2 messages + 10 answers`** for an Append limit
   of 2 messages and 10 extra answers from Configure, **`3 messages`** with no extra answers,
-  **`10 answers`** with a limit of 0, **`all messages`** with no limit — and **`5+ messages`**
+  **`10 answers`** with a limit of 0, **`All messages`** with no limit — and **`5+ messages`**
   while pinned, the `+` saying it grows: after the next exchange it is `7+ messages`. In a window
   too narrow for the words the figures stand in — `2 + 10`, `5+`, `∞` — with the words in the
   tooltip. The pinned
@@ -2713,7 +2713,7 @@ follows you into whichever folder you right-click.
 | | Where it lives | What it is |
 |---|---|---|
 | `samples/simple-prompts/` | `SimplePrompts\` once installed | `.txt` prompts to open with Ctrl+O and send yourself |
-| `samples/flows/` | `Flows\` | one `.java` each: runs once, on something you point it at |
+| `samples/flows/` | `Flows\<name>\` | one `.java` each: runs once, on something you point it at, with settings of its own |
 | `samples/agents/` | `Agents\<name>\` | one `.java` each: loops, listens on a port, has a folder of its own |
 | the prompts beside either | the same folder | what that program sends, as editable text |
 
@@ -2759,12 +2759,10 @@ sequenceDiagram
     end
 
     rect rgb(232, 245, 233)
-        Note over F,M: Pass 2 - that DOCX as plain text
-        F->>J: automationLoadPrompt(jrock-prompt-doc-to-ascii.txt)
-        F->>J: automationInclude(the DOCX) - as Markdown
-        J->>M: send
-        M-->>J: the document as text
-        J-->>F: the .txt, beside the other two
+        Note over F,M: Pass 2 - plain text, by the JRockDocToAscii flow
+        F->>F: JRockDocToAscii --auto, its own window and folder settings
+        Note right of F: the original document in, every page as its folder says
+        F-->>F: AUTO-RESULT file=the .txt, beside the other two
     end
 
     rect rgb(243, 229, 245)
@@ -2773,13 +2771,13 @@ sequenceDiagram
         F->>J: automationInclude(the PDF or image, and the .txt)
         J->>M: send
         M-->>J: CRM_ACCOUNT ..., CONTACT_NAME ..., IS_REDACTED ... - one line each
-        J-->>F: written to document-info.txt, beside the others
+        J-->>F: written to document-file_id.diz, beside the others
     end
 
     rect rgb(255, 243, 224)
         Note over F,M: Pass 4 - what to call it
         F->>J: automationLoadPrompt(jrock-prompt-doc-inventory.txt)
-        F->>J: automationInclude(the .txt and the -info.txt)
+        F->>J: automationInclude(the .txt and the -file_id.diz)
         J->>M: send
         M-->>J: one file name
     end
@@ -2787,7 +2785,8 @@ sequenceDiagram
     F->>Op: rename them all to that?
     Op->>F: yes
     F->>F: the scan, the _recognized one, the DOCX, the text and the info - suffixes kept
-    F->>F: the rename added to the -info.txt
+    F->>F: the rename added to the -file_id.diz
+    F->>F: document.zip - every file of the set in one
     F->>J: automationEnd(what it did)
 ```
 
@@ -2800,8 +2799,8 @@ process and leaving you to find JRock yourself. (Under `--auto` it does not: who
 process to end, and a window held open by a flow with nothing to file is a flow that never
 answers.) Every flow does this, the six translators included.
 
-It reads four prompts out of its own directory and runs them as a chain, each pass reading what
-the one before it wrote beside the document, under the document's own name:
+It reads three prompts out of its own directory, calls one other flow, and runs them as a chain,
+each pass reading what the one before it wrote beside the document, under the document's own name:
 
 1. **Markdown, then a DOCX.** A PDF is converted to HTML by xpdf's `pdftohtml`, into
    [`__JRock/includes/`](#pdf-as-html-or-text-xpdf) §15 — JRock's own folder, so nothing is written
@@ -2812,12 +2811,20 @@ the one before it wrote beside the document, under the document's own name:
    margins when it is bigger than that, never enlarged. `jrock-prompt-doc-to-markdown.txt` answers
    with Markdown, which is selected in the log and exported as **`document.docx`**, pictures and
    all.
-2. **Plain text.** That DOCX goes in [as Markdown](#rtf-and-docx-conversion-no-external-tool) §15
-   with `jrock-prompt-doc-to-ascii.txt`, and the answer is saved as **`document.txt`**.
+2. **Plain text — by a flow of its own.** The inventory runs
+   [`JRockDocToAscii`](#the-plain-text-flow-jrockdoctoasciijava) with `--auto` on the **original
+   document**, waits for it, and reads back the **`document.txt`** it wrote. Its own window
+   opens over this one for the one pass and closes again. It is a flow of its own because it
+   wants **settings of its own**: the plain text is the whole document set out page by page, so a
+   PDF should go in as every page's image at a readable DPI, to a model that copies exactly —
+   while the naming below does as well on the first few pages and a cheaper model. Installed,
+   each has its own folder and its own `__JRock`, and each is set up in its own Configure.
 3. **The CRM fields.** The text — and the PDF or the image too, as the folder includes one,
    because a signature, a stamp or a blacked-out line is seen on the page, not read in the
    text — goes in with `jrock-prompt-doc-crm.txt`. What comes back is written **beside the
-   document, as `document-info.txt`, before it is named**, one `VAR_CAPS value` line each:
+   document, as `document-file_id.diz`, before it is named** — FILE_ID.DIZ being the name a
+   description of the files beside it has had since the BBS days — one `VAR_CAPS value` line
+   each:
 
    | Field | What it holds |
    |---|---|
@@ -2841,7 +2848,7 @@ the one before it wrote beside the document, under the document's own name:
    the counterparty and the subject are already spelled out there — and you are offered to
    rename the files to the name that comes back — **in a field with that name already in it**,
    so Enter files them under it and one word of typing files them under something better.
-   **The info file is one of the files renamed**, by its `-info` suffix, and the rename is
+   **The `.diz` is one of the files renamed**, by its `-file_id` suffix, and the rename is
    added to its end — what the files were called before, the name the scanner or the sender
    knew the document by:
 
@@ -2864,15 +2871,26 @@ the one before it wrote beside the document, under the document's own name:
    EXTENSIONS pdf txt docx
    RENAMED_FILE Scan0167.pdf -> 2026-06-14-DHL-Parcel.pdf
    RENAMED_FILE Scan0167.txt -> 2026-06-14-DHL-Parcel.txt
-   RENAMED_FILE Scan0167-info.txt -> 2026-06-14-DHL-Parcel-info.txt
+   RENAMED_FILE Scan0167-file_id.diz -> 2026-06-14-DHL-Parcel-file_id.diz
    RENAMED_FILE Scan0167-en.docx -> 2026-06-14-DHL-Parcel-en.docx
    ```
 
    `SUGGESTED_NAME` is there only when you typed over the model's name. Inventorying the
-   document again **appends** a new block, starting with its own `ORIGINAL_NAME`, so the file
-   holds every name the document has had and what it was found to be each time, oldest first.
-   The info file is never taken for a document: the flow refuses it as one, and the
+   document again **appends** a new block — and **its `ORIGINAL_NAME` is still the original**:
+   the name the first block recorded, `Scan0167`, not the name the first run gave it, which
+   goes in as **`PREVIOUS_NAME`**. So the file holds every name the document has had and what it
+   was found to be each time, oldest first, and its first line of every block is the one name
+   that matters. A `document-info.txt` from before 6.12.0 is moved into the `.diz` the next time
+   its document is inventoried, history and all.
+   The `.diz` is never taken for a document: the flow refuses it as one, and the
    [paper docs agent](#a-seventh-agent-paper-docs-in-and-out-jrockpaperdocsjava) leaves it out of what arrived.
+5. **A zip of the lot.** Last, once every file is there and named, **`document.zip`** is written
+   beside them, holding every file of the set — the original, the DOCX, the text, the `.diz`, the
+   translations and appendices — flat, each under its own name. So the folder ends up with the
+   files and one more: the document in one file, to send or to archive. Inventorying it again
+   writes it again, with whatever the set holds then; an older zip of the set is replaced, not
+   packed inside the new one. Nothing renamed (you said no) still gets one, under the name the
+   files have.
 
 Then a "Finished" dialog, and the window is yours.
 
@@ -3019,7 +3037,7 @@ the operator as *"the paper docs agent did not answer"*.
 
 **`-cp jrock.jar` has to name a jar that is there.** Nothing downloads it: the
 [installer](#the-installer-installerinstalljrockjava) §35 puts one in the folder it installs into
-(one level up from `Flows\`, two up from an agent's own folder), or take it from a
+(two levels up from a flow's or an agent's own folder), or take it from a
 [reproducible build](#finally-reproducible-builds) §37 artifact, or build it with
 `java .github/build/BuildJar.java`. Running from a clone, point `-cp` at wherever you built it.
 The jar is in
@@ -3052,6 +3070,26 @@ It fails by saying why, in the log and in one dialog: no Bedrock key, initialisa
 finished, no Ghostscript (so nothing was included, which is a stop rather than a request that
 asks about a document and attaches none of it), an answer that never came back. Nothing is
 overwritten — an existing `document.txt` becomes `document-2.txt`, and the same on rename.
+
+## The plain-text flow (`JRockDocToAscii.java`)
+
+One document in — a PDF, an image, a DOCX, an RTF, an XLSX or a text file — and its plain-text
+twin out: **`document.txt`** beside it (`document-2.txt` when that is taken), set out for a
+fixed-width page with ASCII tables, right-aligned and centred text kept where it was, and a line
+between pages. One pass, with `jrock-prompt-doc-to-ascii.txt`:
+
+```
+java -cp jrock.jar JRockDocToAscii.java document.pdf
+java -cp jrock.jar JRockDocToAscii.java --auto --working-dir Flows\DocToAscii document.pdf
+```
+
+The document goes in **as its folder says**: "Include a PDF as", the images DPI and the page limit
+of *this* flow's own folder, which is why it has one. For a scan, set it to page images, every
+page, at a DPI that keeps small print readable — the plain text is the whole document, not its
+first page. The [doc inventory](#the-first-flow-doc-inventory-jrockdocinventoryjava) calls it
+with `--auto` for its plain-text pass: nothing is asked, no dialog is shown, one line
+`AUTO-RESULT file=<the .txt>` says what it wrote, and the process ends. Installed, it is always
+there beside the inventory — the installer puts it in with it, ticked or not.
 
 ## A second flow: translating (`JRockTranslateToEnglish.java`)
 
@@ -5163,7 +5201,7 @@ request or an answer, and one exchange is two messages.*
   negative number cannot be entered. An `#include` already sent in a message the limit leaves
   out is sent again, since the model does not see that message. Kept in
   `__JRock/jrock-config.txt`, per folder, like the model it usually depends on. The count left of
-  the Append box shows it: **`4 messages`**, or **`all messages`** with no limit.
+  the Append box shows it: **`4 messages`**, or **`All messages`** with no limit.
   **messages + extra answers**, on the same line: with a limit set (0 included), this many more of the
   **assistant's answers** from before it go too — the answers alone, without the operator
   messages they answered, in their order and word for word. Limit **10** and **20** extra sends
@@ -6411,7 +6449,7 @@ Documents\JRockAssistant\             jrock.jar + its SHA-256 and MD5
                                         and PTTFiles\ for what it is handed
     Agents\Timer\                     …one folder each, because they all run at once
     Agents\Weather\
-    Flows\                            every flow, their prompts, one __JRock\
+    Flows\<name>\                     one flow, its prompts, its own __JRock\
     SimplePrompts\                    the prompts of no agent and no flow, to open
                                       by hand
 ```
@@ -6422,8 +6460,14 @@ prompt and its transcript into a `__JRock/` inside the folder it works in, and t
 sharing one folder would write over each other.
 
 A **flow** runs once, on something you point it at, and asks you for it: translate this
-document, inventory that scan. Nothing loops, nothing is ever started behind you, and one
-folder does for all of them. The installer reads which is which out of the folder each one was
+document, inventory that scan. Nothing loops and nothing is ever started behind you — but each
+flow gets **a folder of its own** under `Flows\` all the same, because each wants **settings of
+its own**: a translation a model that writes that language well, the plain text every page of a
+scan as an image, the inventory only the first pages and a cheaper model. A flow that calls
+another — the inventory calls the plain-text flow — is installed with it. Up to 6.11.0 the
+flows shared one `Flows\` folder and one `__JRock\`; installing 6.12.0 or later gives each its
+own folder, **starts each one's settings and key from that shared folder's**, and leaves the
+shared folder exactly as it was. The installer reads which is which out of the folder each one was
 shipped in — `samples/agents/` or `samples/flows/`.
 
 A **simple prompt** has no program at all — no `.java`, nothing to run, nothing to loop: it is a
@@ -6495,7 +6539,7 @@ Nine pages, in this order:
    two bars side by side, each moving a different thing. An agent that is installed but not in this artifact is named on the page:
    its right-click entry goes with the rest, and its files stay where they are. The table says
    whether each one loops or runs once, how many prompt files it brings, and the folder it works
-   in — editable for an agent, `Flows\` for a flow. Each is copied with the prompt files its own
+   in — editable for an agent, `Flows\<name>\` for a flow. Each is copied with the prompt files its own
    source names, and the **simple prompts** — the ones no agent and no flow reads — are offered
    their own tick into `SimplePrompts\`, together, as the library they are.
 5. **Ghostscript, xpdf, ffmpeg and sqlite3** — looked for on `PATH`, with where to get each and a
@@ -6518,7 +6562,9 @@ Nine pages, in this order:
    asking a model needs the key.
 7. **Settings for the agents and flows** — every folder that runs a JRock of its own is offered
    a copy of `jrock-config.txt`, and the key as a **separate tick**: an agent cannot ask a model
-   without one, and JRock itself never copies a key into a folder it was not typed for.
+   without one, and JRock itself never copies a key into a folder it was not typed for. A flow's
+   folder takes them from the `Flows\__JRock\` every flow shared before 6.12.0 when that has
+   them — the settings the flows were actually run with — and from the install folder otherwise.
 
    **Nothing is overwritten.** The page says what will happen to each file in each folder before
    it happens — `jrock-config.txt - KEPT as it is - this folder has its own`, or `copied,

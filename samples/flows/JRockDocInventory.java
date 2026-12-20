@@ -1,5 +1,6 @@
 // A JRock flow (one run, on something you point it at): one PDF, image, DOCX, RTF,
-// XLSX or TXT in; a DOCX with the pictures, a plain-text twin and a file name out.
+// XLSX or TXT in; a DOCX with the pictures, a plain-text twin, a <name>-file_id.diz
+// and a file name out - and a <name>.zip of all of them, beside them.
 //
 // Run it the way JRock itself runs - no build step, no Maven, one file - with the jar on
 // the class path:
@@ -12,9 +13,10 @@
 // THAT CHOOSER AND THE JROCK WINDOW OPENS ANYWAY, with nothing run and no automation on
 // it: this entry is also the quickest way to a JRock in the folder you clicked, for a
 // setting, the log, or a cleanup. The
-// four prompts it needs it finds BESIDE ITSELF, in whichever folder this file is in,
+// three prompts it needs it finds BESIDE ITSELF, in whichever folder this file is in,
 // which is why the installer copies a flow and its prompts into one folder and never
-// splits them.
+// splits them. The plain text is another flow's work (JRockDocToAscii.java), found in
+// its own folder beside this one's, or beside this file.
 //
 // The flags are JRock's and are passed straight through (see parseArgs): --working-dir
 // names the folder whose settings it is to use - that folder's model, its images DPI,
@@ -26,8 +28,8 @@
 // THE JAR IS NAMED ON -cp AND HAS TO BE THERE. It is not in the repository - the
 // repository carries no jars - and nothing downloads it: the installer puts it in the
 // folder it installs into, or take it from a "Reproducible build" artifact, or build it
-// with .github/build/BuildJar.java. Installed, this file sits in the Flows\ folder and
-// the jar one level up; in the repository, point -cp at wherever you built it.
+// with .github/build/BuildJar.java. Installed, this file sits in its own Flows\DocInventory\ folder and
+// the jar two levels up; in the repository, point -cp at wherever you built it.
 //
 // -cp jrock.jar is not optional, and it is not only about run time. The source-file
 // launcher (JEP 330) compiles this file in memory with exactly that class path, so every
@@ -52,17 +54,23 @@
 //      xpdf's pdftohtml into __JRock/includes/ - JRock's own folder, so nothing is
 //      written beside the document and there is nothing to ask about or tidy up
 //      afterwards; an image is a one-page document and goes in as itself.
-//   2. jrock-prompt-doc-to-ascii.txt    + that DOCX, as Markdown -> the document as
-//      plain text, saved as <document name>.txt beside it.
+//   2. JRockDocToAscii.java, run as a flow of its own with --auto, on the document ->
+//      the document as plain text, saved as <document name>.txt beside it. Its own
+//      process, its own window, and above all ITS OWN FOLDER'S SETTINGS: the plain
+//      text wants every page, readable, from a model that copies exactly, where the
+//      naming below does as well on the first pages and a cheaper model.
 //   3. jrock-prompt-doc-crm.txt         + the document and its text -> the counterparty's
 //      CRM fields, signatures, stamps, redactions, pages and sheets, one VAR_CAPS value
-//      line each, into <document name>-info.txt beside it.
+//      line each, into <document name>-file_id.diz beside it - the name a file that
+//      describes the files beside it has had since the BBS days.
 //   4. jrock-prompt-doc-inventory.txt   + the text and that info file -> one file name.
 //   5. Every file of that document renamed to it, if you say so - and to whatever you
 //      type over it in the question, the suggestion being a suggestion: the other formats
 //      of the same name, the InDesign layout beside them, and the ones that carry a suffix
 //      - "3703093896-en.docx", "3703093896-SA.txt", a translation or an appendix - which
 //      keep their suffix.
+//   6. <name>.zip beside them, holding every one of those files: the document in one
+//      file, to send or to archive, made after everything else so nothing is missing.
 //
 // Each pass starts from what the one before it left, so a run can start part of the
 // way down: a DOCX (or an RTF, or an XLSX) starts at pass 2, a TXT at pass 3. And files of the same
@@ -89,11 +97,19 @@ import java.nio.file.Paths;
 
 public final class JRockDocInventory {
 
-    // The four prompts, expected beside this file.
+    // The three prompts, expected beside this file.
     private static final String PROMPT_MARKDOWN = "jrock-prompt-doc-to-markdown.txt";
-    private static final String PROMPT_ASCII = "jrock-prompt-doc-to-ascii.txt";
     private static final String PROMPT_NAME = "jrock-prompt-doc-inventory.txt";
     private static final String PROMPT_CRM = "jrock-prompt-doc-crm.txt";
+
+    // The flow that writes the plain text, and the folder the installer gives it - one
+    // per flow, beside this flow's own (see asciiFlow).
+    private static final String ASCII_FLOW = "JRockDocToAscii.java";
+    private static final String ASCII_FLOW_FOLDER = "DocToAscii";
+
+    // How long the plain-text flow may take: its own JVM and window to start, and a
+    // whole document set out page by page.
+    private static final long ASCII_FLOW_TIMEOUT_MS = 30 * 60_000;
 
     // The kinds of file this automation files, and the only ones: a scan (a PDF, or a
     // picture of a single page), the word-processor documents one becomes, a
@@ -250,7 +266,7 @@ public final class JRockDocInventory {
         System.out.println("Chooser opens in:     " + told.chooserStart());
         System.out.println("Driving JRock from:   " + jrockCame());
         Path markdownPrompt = mustExist(here.resolve(PROMPT_MARKDOWN));
-        Path ascii = mustExist(here.resolve(PROMPT_ASCII));
+        Path asciiFlow = asciiFlow(here);
         Path inventory = mustExist(here.resolve(PROMPT_NAME));
         Path crmPrompt = mustExist(here.resolve(PROMPT_CRM));
 
@@ -426,24 +442,25 @@ public final class JRockDocInventory {
             System.out.println("Wrote " + wordFile);
         }
 
-        // ---- Pass two: the DOCX as plain text -------------------------------
-        // The DOCX goes in as Markdown - which is how a DOCX becomes plain text here: the
-        // model lays that Markdown out for a fixed-width page. An XLSX goes in the same
-        // way as one CSV per sheet, and comes out as its tables drawn in plain text.
+        // ---- Pass two: the document as plain text, by its own flow ---------
+        // THE ORIGINAL GOES IN, not the DOCX pass one made of it: the plain text is the
+        // document set out page by page, and a scan's pages - as images, every one of
+        // them, if that flow's folder says so - are the best source of it there is.
+        // A DOCX, an RTF or an XLSX that this run started from goes in as itself.
+        //
+        // Run as a flow of its own, with its own folder's settings (see asciiFlow), and
+        // waited for: its window opens over this one, does the one pass, and closes.
         Path textFile = document;
         if (pass <= PASS_TEXT) {
-            System.out.println("Pass 2: " + PROMPT_ASCII);
-            check(JRock.automationLoadPrompt(ascii));
-            dropPlaceholders();
-            check(JRock.automationInclude(wordFile));
-            String text = reply(JRock.automationSend(REPLY_TIMEOUT_MS));
-            textFile = free(dir, stem(document), "." + EXT_TXT);
-            Files.write(textFile, text.getBytes(StandardCharsets.UTF_8));
+            System.out.println("Pass 2: " + ASCII_FLOW);
+            JRock.automationNote("Plain text: " + ASCII_FLOW + " on " + document.getFileName()
+                    + ", in a window of its own ...");
+            textFile = runAsciiFlow(asciiFlow, document, told);
             written.add(textFile);
             System.out.println("Wrote " + textFile);
         }
 
-        // ---- The CRM fields, into <name>-info.txt ----------------------------
+        // ---- The CRM fields, into <name>-file_id.diz -------------------------
         // What the document says about the other side - account, opportunity, contact,
         // addresses - and what can only be SEEN on its pages: signatures, stamps,
         // redactions, blank backs that make a duplex scan half as many sheets. So the
@@ -451,13 +468,21 @@ public final class JRockDocInventory {
         // and the text beside it.
         //
         // WRITTEN BEFORE THE NAME IS ASKED FOR, under the name the document has now:
-        // "<name>-info.txt" is one of the set by its suffix (see siblingsOf), so the
+        // "<name>-file_id.diz" is one of the set by its suffix (see siblingsOf), so the
         // rename takes it along with the rest, and the name pass reads it - the fields
         // are what a good file name is made of.
         //
+        // A SECOND INVENTORY KEEPS THE FIRST ONE'S ORIGINAL NAME. The document is called
+        // what the first run named it by now, and that is not its original name: the
+        // scanner's or the sender's is, and it is the line this file is for. So a new
+        // block starts with the ORIGINAL_NAME the file already holds, and says the name
+        // it had just before as PREVIOUS_NAME (see originalNameIn).
+        //
         // Not a reason to stop: a run that could not get these still names and files the
         // document, which is what it is for.
-        Path info = dir.resolve(stem(chosen) + INFO_SUFFIX + ".txt");
+        Path info = dir.resolve(stem(chosen) + INFO_SUFFIX + INFO_EXTENSION);
+        adoptLegacyInfo(dir.resolve(stem(chosen) + LEGACY_INFO), info);
+        final String original = originalNameIn(info, stem(chosen));
         boolean crmWritten = false;
         System.out.println("Pass 3: " + PROMPT_CRM);
         try {
@@ -472,7 +497,9 @@ public final class JRockDocInventory {
                 System.out.println("No CRM fields in the answer; " + info.getFileName()
                         + " not written.");
             } else {
-                String block = "ORIGINAL_NAME " + stem(chosen) + "\n"
+                String block = "ORIGINAL_NAME " + original + "\n"
+                        + (original.equals(stem(chosen)) ? ""
+                                : "PREVIOUS_NAME " + stem(chosen) + "\n")
                         + "INVENTORIED_ON " + now() + "\n" + fields;
                 appendTo(info, block);
                 crmWritten = true;
@@ -551,9 +578,12 @@ public final class JRockDocInventory {
         // document and the files named after it, and nothing else this flow has to ask
         // about, rename or delete.
         if (!rename) {
-            return new Result("kept " + named(files) + "; the suggested name was " + base,
+            String zipNote = zipSet(dir.resolve(filedAs + ".zip"), files, filedAs);
+            return new Result("kept " + named(files) + "; the suggested name was " + base
+                    + "; " + zipNote,
                     "Nothing was renamed:\n\n" + listed(files)
-                            + "\nThe suggested name was\n\n    " + base + "\n");
+                            + "\nThe suggested name was\n\n    " + base + "\n\n"
+                            + capitalised(zipNote) + ".");
         }
         java.util.List<Path> renamed = new java.util.ArrayList<>();
         for (Path file : files) {
@@ -569,14 +599,14 @@ public final class JRockDocInventory {
         }
         System.out.println("Renamed to " + named(renamed));
 
-        // ---- What the files were called: <name>-info.txt -------------------
+        // ---- What the files were called: <name>-file_id.diz ----------------
         // The one thing a rename throws away is the name it replaced - and that is the
         // name the scanner, the sender or the old folder knew the document by, the one a
         // reference in an email or a ledger still uses. So it is written down beside the
         // document, with when and what, one VAR_CAPS value line each, for a person to read
         // and a script to grep (see infoLines).
         //
-        // Named with the "-info" suffix, so it belongs to the set: the next rename of
+        // Named with the "-file_id" suffix, so it belongs to the set: the next rename of
         // this document takes it along like a translation, and then this block is
         // appended to it rather than starting a second file - the whole history of the
         // document's names in one place, oldest first.
@@ -584,7 +614,7 @@ public final class JRockDocInventory {
         // When the CRM pass wrote this run's block, the rename goes on the end of THAT
         // block - the file has been renamed with the rest - and without a second
         // ORIGINAL_NAME line, the block having started with one.
-        Path infoNow = renamed.get(0).resolveSibling(name + INFO_SUFFIX + ".txt");
+        Path infoNow = renamed.get(0).resolveSibling(name + INFO_SUFFIX + INFO_EXTENSION);
         for (int i = 0; i < files.size() && i < renamed.size(); i++) {
             if (files.get(i).equals(info)) infoNow = renamed.get(i);
         }
@@ -592,8 +622,12 @@ public final class JRockDocInventory {
         final boolean continuing = crmWritten && Files.exists(infoFile);
         String infoNote;
         try {
-            String block = infoLines(filedAs, name, base, files, renamed);
-            if (continuing) block = block.substring(block.indexOf('\n') + 1);
+            String block = infoLines(original, filedAs, name, base, files, renamed);
+            // Continuing this run's block, which has its ORIGINAL_NAME and PREVIOUS_NAME
+            // already: the rename's lines go on without them.
+            if (continuing) {
+                block = block.replaceFirst("^ORIGINAL_NAME [^\n]*\n(PREVIOUS_NAME [^\n]*\n)?", "");
+            }
             final String text = block;
             retrying("write", infoFile, () -> {
                 if (continuing) {
@@ -612,6 +646,14 @@ public final class JRockDocInventory {
             infoNote = "could not write " + infoFile.getFileName() + " (" + reasonOf(ex) + ")";
             System.out.println(infoNote);
         }
+
+        // ---- <name>.zip: every file of the document, in one ------------------
+        // After everything else, so nothing of the set is missing from it: the document,
+        // each format of it, the translations and appendices, and the .diz just written.
+        java.util.List<Path> set = new java.util.ArrayList<>(renamed);
+        if (Files.isRegularFile(infoFile) && !set.contains(infoFile)) set.add(infoFile);
+        String zipNote = zipSet(dir.resolve(name + ".zip"), set, name);
+        infoNote += "; " + zipNote;
 
         // ---- The two passes the document was merged from -------------------
         // Deleted last, and only once everything before it has gone right.
@@ -1441,14 +1483,23 @@ public final class JRockDocInventory {
         return target;
     }
 
-    // The suffix of the file that says what a document was called before it was renamed:
-    // "<name>-info.txt", beside it. The paper docs agent knows it by this and by its
-    // first line, and does not list it as a document of its own.
-    static final String INFO_SUFFIX = "-info";
-
-    // One rename, as the lines <name>-info.txt holds - VAR_CAPS, a space, the value:
+    // The file that says what a document is and what it was called before it was
+    // renamed: "<name>-file_id.diz", beside it - FILE_ID.DIZ being the name a short
+    // description of the files beside it has had since the BBS days. The paper docs
+    // agent knows it by this and by its first line, and does not list it as a document.
     //
-    //   ORIGINAL_NAME  Scan0167                 the name the document had, no extension
+    // Up to 6.11.0 it was "<name>-info.txt"; one of those is moved into the .diz the
+    // next time its document is inventoried (see adoptLegacyInfo), history and all.
+    static final String INFO_SUFFIX = "-file_id";
+    static final String INFO_EXTENSION = ".diz";
+    static final String LEGACY_INFO = "-info.txt";
+
+    // One rename, as the lines <name>-file_id.diz holds - VAR_CAPS, a space, the value:
+    //
+    //   ORIGINAL_NAME  Scan0167                 the name the document had first, no
+    //                                           extension - kept from the first block on
+    //   PREVIOUS_NAME  2026-06-14-DHL-...       the name it had just before, when that is
+    //                                           not the original (a second inventory)
     //   NEW_NAME       2026-06-14-DHL-...       the name it has now
     //   SUGGESTED_NAME ...                      the model's, only when it was typed over
     //   RENAMED_ON     2026-12-11T14:03:22+01:00
@@ -1456,11 +1507,12 @@ public final class JRockDocInventory {
     //   RENAMED_FILE   Scan0167.pdf -> 2026-06-14-DHL-....pdf   one line per file
     //
     // ORIGINAL_NAME first: it is the line this file is for, and what tells the paper
-    // docs agent it is one of these and not a document that happens to end in -info.
-    static String infoLines(String original, String name, String suggested,
+    // docs agent it is one of these and not a document that happens to end in -file_id.
+    static String infoLines(String original, String previous, String name, String suggested,
                             java.util.List<Path> before, java.util.List<Path> after) {
         StringBuilder out = new StringBuilder();
         out.append("ORIGINAL_NAME ").append(original).append('\n');
+        if (!previous.equals(original)) out.append("PREVIOUS_NAME ").append(previous).append('\n');
         out.append("NEW_NAME ").append(name).append('\n');
         if (!suggested.equals(name)) out.append("SUGGESTED_NAME ").append(suggested).append('\n');
         out.append("RENAMED_ON ").append(now()).append('\n');
@@ -1468,7 +1520,9 @@ public final class JRockDocInventory {
         for (Path file : before) {
             String n = file.getFileName().toString();
             int dot = n.lastIndexOf('.');
-            if (dot > 0 && !n.toLowerCase(java.util.Locale.ROOT).endsWith(INFO_SUFFIX + ".txt")) {
+            String lower = n.toLowerCase(java.util.Locale.ROOT);
+            if (dot > 0 && !lower.endsWith(INFO_SUFFIX + INFO_EXTENSION)
+                    && !lower.endsWith(LEGACY_INFO) && !lower.endsWith(".zip")) {
                 extensions.add(n.substring(dot + 1).toLowerCase(java.util.Locale.ROOT));
             }
         }
@@ -1480,7 +1534,169 @@ public final class JRockDocInventory {
         return out.toString();
     }
 
-    // The CRM fields the model answered with, as the lines <name>-info.txt keeps: each
+    // ---- <name>.zip -----------------------------------------------------------
+    // Every file of the set in one zip beside them, written last: the document, its other
+    // formats, its translations and appendices, and its .diz - each under its own name,
+    // flat. Not the zip itself, and not an older zip of the set, which the rename took
+    // along and this one replaces. Written to a temporary name and moved into place, so a
+    // zip that is there is a whole one. Returns what to say about it.
+    static String zipSet(Path zip, java.util.List<Path> files, String stem) {
+        java.util.List<Path> packed = new java.util.ArrayList<>();
+        for (Path file : files) {
+            if (file.equals(zip) || !Files.isRegularFile(file)) continue;
+            String n = file.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
+            if (n.endsWith(".zip") && n.equals(stem.toLowerCase(java.util.Locale.ROOT) + ".zip")) {
+                continue;
+            }
+            if (!packed.contains(file)) packed.add(file);
+        }
+        if (packed.isEmpty()) return "no zip - nothing to put in it";
+        Path tmp = zip.resolveSibling(zip.getFileName() + ".part");
+        try {
+            try (java.util.zip.ZipOutputStream out = new java.util.zip.ZipOutputStream(
+                    Files.newOutputStream(tmp))) {
+                java.util.Set<String> names = new java.util.HashSet<>();
+                for (Path file : packed) {
+                    String name = file.getFileName().toString();
+                    if (!names.add(name.toLowerCase(java.util.Locale.ROOT))) continue;
+                    java.util.zip.ZipEntry entry = new java.util.zip.ZipEntry(name);
+                    entry.setLastModifiedTime(Files.getLastModifiedTime(file));
+                    out.putNextEntry(entry);
+                    Files.copy(file, out);
+                    out.closeEntry();
+                }
+            }
+            retrying("write", zip, () -> Files.move(tmp, zip,
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING));
+            System.out.println("Wrote " + zip + " (" + packed.size() + " files)");
+            return zip.getFileName() + " written, holding all " + packed.size() + " files";
+        } catch (IOException ex) {
+            try { Files.deleteIfExists(tmp); } catch (IOException ignored) { /* said below */ }
+            String why = "could not write " + zip.getFileName() + " (" + reasonOf(ex) + ")";
+            System.out.println(why);
+            return why;
+        }
+    }
+
+    // ---- The plain-text flow ---------------------------------------------------
+    // Where JRockDocToAscii.java is: in its own folder beside this flow's - Flows\DocToAscii\
+    // beside Flows\DocInventory\, as the installer lays them out - or beside this file, as
+    // the repository has them.
+    static Path asciiFlow(Path here) {
+        java.util.List<Path> tries = new java.util.ArrayList<>();
+        Path parent = here.getParent();
+        if (parent != null) tries.add(parent.resolve(ASCII_FLOW_FOLDER).resolve(ASCII_FLOW));
+        tries.add(here.resolve(ASCII_FLOW));
+        for (Path at : tries) if (Files.isRegularFile(at)) return at;
+        throw new Stop("there is no " + ASCII_FLOW + " - looked in\n\n    "
+                + String.join("\n    ", tries.stream().map(Path::toString)
+                        .collect(java.util.stream.Collectors.toList()))
+                + "\n\nIt writes the plain text this flow reads; install it with this one.");
+    }
+
+    // Runs the plain-text flow on the document and waits for it: its own process, its own
+    // window, and ITS OWN FOLDER'S SETTINGS - the folder it is in, whose __JRock the
+    // installer made. A folder without one (a clone of the repository) gets one, started
+    // from this run's config and key, the way a settings-only fork starts: never this
+    // run's own folder, where two JRocks at once would write over each other's log.
+    // Returns the file it wrote.
+    private static Path runAsciiFlow(Path flow, Path document, Args told) {
+        Path flowDir = flow.getParent();
+        Path settings = flowDir;
+        Path own = flowDir.resolve("__JRock");
+        if (!Files.isDirectory(own)) {
+            try {
+                Files.createDirectories(own);
+                for (String name : new String[] { "jrock-config.txt", "bedrock-key.txt" }) {
+                    Path from = told.workingDir.resolve("__JRock").resolve(name);
+                    if (Files.isRegularFile(from)) Files.copy(from, own.resolve(name));
+                }
+                System.out.println("Gave " + ASCII_FLOW + " a __JRock of its own in " + flowDir
+                        + ", started from " + told.workingDir);
+            } catch (IOException ex) {
+                throw new Stop("could not give " + ASCII_FLOW + " a settings folder in "
+                        + flowDir + ": " + ex.getMessage());
+            }
+        }
+        java.util.List<String> command = new java.util.ArrayList<>(java.util.List.of(
+                javaExe(), "-cp", jarOnClassPath().toString(), flow.toString(), "--auto",
+                WORKING_DIR_FLAG, settings.toString(), document.toString()));
+        System.out.println("Running " + ASCII_FLOW + " with the settings in " + settings);
+        String result = null;
+        StringBuilder out = new StringBuilder();
+        try {
+            Process p = new ProcessBuilder(command).directory(STARTED_IN.toFile())
+                    .redirectErrorStream(true).start();
+            p.getOutputStream().close();
+            boolean[] overdue = { false };
+            Thread clock = new Thread(() -> {
+                try {
+                    if (!p.waitFor(ASCII_FLOW_TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                        overdue[0] = true;
+                        p.destroyForcibly();
+                    }
+                } catch (InterruptedException done) {
+                    Thread.currentThread().interrupt();
+                }
+            }, "ascii-flow-clock");
+            clock.setDaemon(true);
+            clock.start();
+            try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(
+                    p.getInputStream(), StandardCharsets.UTF_8))) {
+                for (String line; (line = r.readLine()) != null; ) {
+                    out.append(line).append('\n');
+                    System.out.println("  ascii: " + line);
+                    if (line.startsWith(AUTO_RESULT)) result = line;
+                }
+            }
+            clock.interrupt();
+            if (overdue[0]) {
+                throw new Stop(ASCII_FLOW + " took longer than " + ASCII_FLOW_TIMEOUT_MS / 60_000
+                        + " minutes and was stopped.");
+            }
+            p.waitFor(30, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (IOException ex) {
+            throw new Stop(ASCII_FLOW + " would not start: " + ex.getMessage());
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new Stop("interrupted while " + ASCII_FLOW + " was running.");
+        }
+        int at = result == null ? -1 : result.indexOf("file=");
+        if (at < 0) {
+            String[] lines = out.toString().trim().split("\n");
+            throw new Stop(ASCII_FLOW + " wrote no plain text: "
+                    + (lines.length == 0 ? "it said nothing." : lines[lines.length - 1].trim()));
+        }
+        Path written = Paths.get(result.substring(at + "file=".length()).trim());
+        if (!Files.isRegularFile(written)) {
+            throw new Stop(ASCII_FLOW + " said it wrote " + written + ", and it is not there.");
+        }
+        return written;
+    }
+
+    // The jar this flow is running with, off its own class path: the one jar that works.
+    private static Path jarOnClassPath() {
+        for (String part : System.getProperty("java.class.path", "").split(java.io.File.pathSeparator)) {
+            if (part.toLowerCase(java.util.Locale.ROOT).endsWith(".jar")
+                    && Files.isRegularFile(Paths.get(part))) {
+                return Paths.get(part).toAbsolutePath().normalize();
+            }
+        }
+        throw new Stop("this flow is not running with a jrock.jar on its class path, and "
+                + ASCII_FLOW + " needs one.");
+    }
+
+    // The java of this JVM - javaw on Windows would not print the lines read above.
+    private static String javaExe() {
+        String home = System.getProperty("java.home");
+        for (String name : new String[] { "java.exe", "java" }) {
+            Path at = Paths.get(home, "bin", name);
+            if (Files.isRegularFile(at)) return at.toString();
+        }
+        return "java";
+    }
+
+    // The CRM fields the model answered with, as the lines <name>-file_id.diz keeps: each
     // field named in jrock-prompt-doc-crm.txt that the answer has, in the prompt's order,
     // "NAME value" or the name alone for one it could not determine. Anything else in
     // the answer - a heading, a remark, a field nobody asked for - is left out, and a
@@ -1513,14 +1729,14 @@ public final class JRockDocInventory {
         return out.toString();
     }
 
-    // The time a line of <name>-info.txt is stamped with: local, to the second, with
+    // The time a line of <name>-file_id.diz is stamped with: local, to the second, with
     // its offset, e.g. 2026-12-11T14:03:22+01:00.
     private static String now() {
         return java.time.OffsetDateTime.now()
                 .truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString();
     }
 
-    // Adds a block to <name>-info.txt: the file made with it, or a blank line and the
+    // Adds a block to <name>-file_id.diz: the file made with it, or a blank line and the
     // block at the end of one already there - a document inventoried before keeps what
     // it was found to be then, oldest first.
     private static void appendTo(Path file, String block) throws IOException {
@@ -1530,10 +1746,42 @@ public final class JRockDocInventory {
                 java.nio.file.StandardOpenOption.APPEND);
     }
 
-    // Whether a file is one of these: named "...-info.txt", starting "ORIGINAL_NAME ".
+    // The name a document had FIRST, as its .diz already says it - the ORIGINAL_NAME of
+    // its first block - or fallback when there is no .diz, or none that says.
+    static String originalNameIn(Path info, String fallback) {
+        if (!Files.isRegularFile(info)) return fallback;
+        try (java.io.BufferedReader in = Files.newBufferedReader(info, StandardCharsets.UTF_8)) {
+            for (String line; (line = in.readLine()) != null; ) {
+                if (line.startsWith("ORIGINAL_NAME ")) {
+                    String name = line.substring("ORIGINAL_NAME ".length()).trim();
+                    return name.isEmpty() ? fallback : name;
+                }
+            }
+        } catch (IOException | RuntimeException ex) {
+            System.out.println("Could not read " + info.getFileName() + ": " + ex.getMessage());
+        }
+        return fallback;
+    }
+
+    // An info file from before 6.11.0, "<name>-info.txt", moved to be the .diz - when it
+    // is one (see isInfoFile) and there is no .diz yet. Its blocks are the document's
+    // history, the first of them its original name, so it is carried on, not started over.
+    static void adoptLegacyInfo(Path legacy, Path info) {
+        if (!Files.isRegularFile(legacy) || Files.exists(info) || !isInfoFile(legacy)) return;
+        try {
+            Files.move(legacy, info);
+            System.out.println("Moved " + legacy.getFileName() + " to " + info.getFileName());
+        } catch (IOException ex) {
+            System.out.println("Could not move " + legacy.getFileName() + " to "
+                    + info.getFileName() + ": " + ex.getMessage());
+        }
+    }
+
+    // Whether a file is one of these: named "...-file_id.diz" (or "...-info.txt", from
+    // before 6.11.0), starting "ORIGINAL_NAME ".
     static boolean isInfoFile(Path file) {
         String n = file.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
-        if (!n.endsWith(INFO_SUFFIX + ".txt")) return false;
+        if (!n.endsWith(INFO_SUFFIX + INFO_EXTENSION) && !n.endsWith(LEGACY_INFO)) return false;
         try (java.io.BufferedReader in = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
             String first = in.readLine();
             return first != null && first.startsWith("ORIGINAL_NAME ");
