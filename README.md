@@ -1725,7 +1725,8 @@ JPEGs):
    time — no type is in two filters, so the filter only decides what you see, never how a file
    is read:
    - **Image files** (png, jpg, jpeg, gif, webp)
-   - **Text files as is** (txt, md, csv, json, xml, html, svg, java) — sent exactly as they are on disk
+   - **Text files as is** (txt, md, csv, json, xml, html, svg, java, diz — the doc inventory's
+     `<name>-file_id.diz` among them) — sent exactly as they are on disk
    - **Audio files** (wav, mp3) — the recording itself, sent as an
      [`input_audio` part](#what-an-audio-include-is-sent-as) for a model that listens
    - **PDF files** — as page images (one PNG per page), as an **HTML folder** (xpdf's

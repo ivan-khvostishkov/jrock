@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.14.0";
+    private static final String VERSION = "6.14.1";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -16416,15 +16416,18 @@ public class JRock {
 
     // What "text file" means in the Include dialog: .txt plus the plain-text formats
     // people actually reach for. A .md, .csv, .json, .xml, .html, .svg or .java file is
-    // text like any other, and is included as it is named, with no renaming to .txt.
+    // text like any other, and is included as it is named, with no renaming to .txt -
+    // and a .diz: the <name>-file_id.diz the doc inventory writes beside a document,
+    // which says who it is from and what it has been called, and is worth handing a
+    // model with the document itself.
     //
     // Not .rtf, which is text too - its markup is ASCII - but has a filter of its own,
     // read as Markdown or as is by the Configure dialog's "Include RTF as" (see
     // includeFile): each type is in exactly one of the dialog's filters.
     private static final String[] TEXT_EXTENSIONS =
-            { "txt", "md", "csv", "json", "xml", "html", "svg", "java" };
+            { "txt", "md", "csv", "json", "xml", "html", "svg", "java", "diz" };
     private static final String TEXT_FILTER_LABEL =
-            "Text files as is (*.txt, *.md, *.csv, *.json, *.xml, *.html, *.svg, *.java)";
+            "Text files as is (*.txt, *.md, *.csv, *.json, *.xml, *.html, *.svg, *.java, *.diz)";
 
     // The image formats ImageHeader can read a size out of, which is also the set the
     // DOCX export can place: named once, because two filters in the include dialog

@@ -39,7 +39,7 @@ class JRockReloadIncludesTest extends JRockGuiFixture {
 
     private static final String IMAGE_FILTER = "Image files (png, jpg, jpeg, gif, webp)";
     private static final String TEXT_FILTER =
-            "Text files as is (*.txt, *.md, *.csv, *.json, *.xml, *.html, *.svg, *.java)";
+            "Text files as is (*.txt, *.md, *.csv, *.json, *.xml, *.html, *.svg, *.java, *.diz)";
 
     /** Reading a log and a handful of paths; a slow CI runner needs the rest. */
     private static final long RELOAD_TIMEOUT_SECONDS = 30;
