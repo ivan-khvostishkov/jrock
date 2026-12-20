@@ -274,6 +274,7 @@ public final class Screenshots {
         shootTab(window, "Files", "06-configure-files");
         shootTab(window, "Audio", "07-configure-audio");
         shootTab(window, "History", "22-configure-history");
+        shootTab(window, "Backup", "24-configure-backup");
 
         // THE FOLDER'S OWN MENU, standing open: what is in the folder, both merges,
         // backup and restore, the cleanup. The label it hangs from names the folder, and

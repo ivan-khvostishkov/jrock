@@ -309,6 +309,21 @@ public final class WebShots {
         }
         shoot(dev, "mobile-01-jrock-on-a-phone");
 
+        // CONFIGURE ON A PHONE, its General tab: the one dialog whose length is the
+        // question - it has to be seen whole, with no scroll bar standing for "there is
+        // more" - and so the one worth a picture at this size. A tap on Configure, the
+        // dialog given its time to come up, and Escape to put it away again.
+        int[] configure = dev.canvasPoint(0.115, 0.043);
+        if (configure != null) {
+            dev.touch("touchStart", configure[0], configure[1]);
+            Thread.sleep(80);
+            dev.touch("touchEnd", configure[0], configure[1]);
+            Thread.sleep(8000);
+            shoot(dev, "mobile-05-configure-general");
+            dev.escape();
+            Thread.sleep(2000);
+        }
+
         // A long press on the prompt, which the page turns into a right-click for Swing
         // (see installTouchRightClick in index.html) - the one gesture a phone has for
         // everything the Ctrl shortcuts do, and worth a picture of its own.
@@ -852,6 +867,14 @@ public final class WebShots {
             if (value == null) return null;
             String[] parts = value.split(",");
             return new int[] { Integer.parseInt(parts[0]), Integer.parseInt(parts[1]) };
+        }
+
+        /** The Escape key, down and up: what closes a dialog without choosing anything. */
+        void escape() throws Exception {
+            for (String type : new String[] { "keyDown", "keyUp" }) {
+                call("Input.dispatchKeyEvent", "{\"type\":\"" + type + "\",\"key\":\"Escape\","
+                        + "\"code\":\"Escape\",\"windowsVirtualKeyCode\":27}");
+            }
         }
 
         void touch(String type, int x, int y) throws Exception {

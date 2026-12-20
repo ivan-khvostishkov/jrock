@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>JRock 6.12.0 in the browser</title>
+  <title>JRock 6.13.0 in the browser</title>
 
   <!-- The tab's icon, and a phone home screen's: the same rounded teal "JR" tile the
        program's own window wears, drawn by .github/build/Favicon.java from the same
@@ -23,7 +23,7 @@
   <meta name="theme-color" content="#1aa3a5" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="JRock" />
+  <meta name="apple-mobile-web-app-title" content="JRock Web" />
 
   <!-- CheerpJ runtime: runs unmodified JVM bytecode as WebAssembly + JS. -->
   <script src="https://cjrtnc.leaningtech.com/4.3/loader.js"></script>
@@ -246,7 +246,7 @@
 
 <body>
   <header>
-    <h1><a class="brand" href="https://github.com/ivan-khvostishkov/jrock" target="_blank" rel="noopener">JRock</a> in the browser<span class="version" id="webVersion">v6.12.0</span></h1>
+    <h1><a class="brand" href="https://github.com/ivan-khvostishkov/jrock" target="_blank" rel="noopener">JRock</a> in the browser<span class="version" id="webVersion">v6.13.0</span></h1>
     <span class="spacer"></span>
     <button id="filesBtn" class="secondary">Files...</button>
     <button id="runBtn" disabled>Run JRock</button>
@@ -794,7 +794,7 @@
       // THE PAGE'S VERSION, the same as jrock.jar's (VERSION in JRock.java) and sw.js's -
       // checked by JRockWebVersionTest, so the three cannot drift apart. It is in the
       // header, and in the browser tab's title.
-      var WEB_VERSION = "6.12.0";
+      var WEB_VERSION = "6.13.0";
       document.title = "JRock " + WEB_VERSION + " in the browser";
 
       if ("serviceWorker" in navigator && window.isSecureContext) {
@@ -978,7 +978,7 @@
       // slide, a click there.
       function installTouchRightClick(container) {
         var timer = null, sx = 0, sy = 0, lx = 0, ly = 0;
-        var fired = false, slid = false, touchId = null;
+        var fired = false, slid = false, moved = false, touchId = null;
 
         function clear() { if (timer) { clearTimeout(timer); timer = null; } }
 
@@ -1035,7 +1035,8 @@
         container.addEventListener("touchstart", function (e) {
           if (e.touches.length !== 1) { clear(); return; }
           var t = e.touches[0];
-          sx = lx = t.clientX; sy = ly = t.clientY; fired = false; slid = false;
+          sx = lx = t.clientX; sy = ly = t.clientY; fired = false; slid = false; moved = false;
+          lastTouchAt = Date.now();
           clear();
           timer = setTimeout(function () { rightClickAt(sx, sy); fired = true; }, LP_MS);
         }, { passive: true });
@@ -1050,11 +1051,15 @@
             if (slid) pointer("pointermove", lx, ly, { button: -1, buttons: 0 });
             return;
           }
-          if (Math.hypot(t.clientX - sx, t.clientY - sy) > LP_SLOP) clear();
+          if (Math.hypot(t.clientX - sx, t.clientY - sy) > LP_SLOP) { clear(); moved = true; }
         }, { passive: false });
 
         container.addEventListener("touchend", function (e) {
           clear();
+          lastTouchAt = Date.now();
+          // A SHORT TAP ON THE LOCKED PROMPT opens the full screen editor HERE, inside
+          // the tap - see primePromptEditor - so the keyboard comes up with it.
+          if (!fired && !moved) primePromptEditorAt(sx, sy);
           // If the long-press fired, swallow the trailing emulated tap so it
           // doesn't dismiss the menu we just opened - and after a slide, choose
           // the item the finger was lifted from.
@@ -1292,6 +1297,80 @@
         window.visualViewport.addEventListener("scroll", fitPromptEditorToKeyboard);
       }
 
+      // WHERE THE PROMPT IS, AND WHETHER IT IS LOCKED, as JRock last said (see
+      // reportPromptZone in JRock.java): in the display's own pixels, which are Java's
+      // screen pixels one for one. Null until it has said.
+      var promptZone = null;
+      async function Java_JRock_browserPromptZone(lib, x, y, w, h, locked) {
+        promptZone = { x: x, y: y, w: w, h: h, locked: !!locked };
+        return "1\n";
+      }
+
+      // When a finger last touched the display, so a click arriving from it can be told
+      // from one a mouse made (see Java_JRock_browserEditPromptOnTap).
+      var lastTouchAt = 0;
+
+      // THE EDITOR OPENED INSIDE THE TAP. A phone raises its keyboard only for a field
+      // focused while the finger's own event is being handled - and JRock hears about
+      // the tap later, through CheerpJ, and asks for the editor later still, by which
+      // time a focus() opens the editor with no keyboard and a second tap to get one.
+      // So the page opens it itself, at once, empty and focused; JRock's call, a moment
+      // later, puts the text in (see openPromptEditor). Only a SHORT tap does this - not
+      // a long press, which is the menu's, nor a finger that moved, which was a scroll -
+      // and only on the prompt itself, locked, with no dialog or menu over it.
+      var primedAt = 0, primeTimer = null;
+      function primePromptEditorAt(cx, cy) {
+        var z = promptZone;
+        if (!z || !z.locked || promptEditorBusy) return;
+        var display = document.querySelector("#display-wrap canvas");
+        if (!display) return;
+        var r = display.getBoundingClientRect();
+        var x = cx - r.left, y = cy - r.top;
+        if (x < z.x || y < z.y || x > z.x + z.w || y > z.y + z.h) return;
+        // The window under the finger has to be the main one: a menu or a dialog over
+        // the prompt is what the tap was for, not the prompt.
+        var under = document.elementFromPoint(cx, cy);
+        var win = under && under.closest ? under.closest(".cjWindow") : null;
+        var biggest = null, area = -1;
+        document.querySelectorAll(".cjWindow").forEach(function (w) {
+          var b = w.getBoundingClientRect();
+          if (b.width * b.height > area) { area = b.width * b.height; biggest = w; }
+        });
+        if (win && biggest && win !== biggest) return;
+        var box = document.getElementById("promptEditor");
+        var text = document.getElementById("promptEditorText");
+        if (!box || !text) return;
+        text.value = "";
+        box.setAttribute("data-open", "yes");
+        fitPromptEditorToKeyboard();
+        text.focus();
+        primedAt = Date.now();
+        // JRock fills it within moments. If it does not - the tap was not one it opens
+        // the editor for after all - the empty editor does not stay up.
+        if (primeTimer) clearTimeout(primeTimer);
+        primeTimer = setTimeout(function () {
+          if (primedAt && !promptEditorBusy) {
+            primedAt = 0;
+            box.setAttribute("data-open", "no");
+            box.style.height = "";
+            box.style.transform = "";
+            text.blur();
+          }
+        }, 3000);
+      }
+
+      // JRock's way in from a TAP on the locked prompt: the editor the page opened inside
+      // that tap, filled - or nothing, when the page opened none, because the "tap" was
+      // a long press (whose menu is open now), a scroll, or a tap on something over the
+      // prompt. A click with no finger behind it is a mouse's, in a desktop browser, and
+      // opens the editor as it always has.
+      async function Java_JRock_browserEditPromptOnTap(lib, text) {
+        if (promptEditorBusy) return "0\nthe editor is already open";
+        var byFinger = Date.now() - lastTouchAt < 2000;
+        if (byFinger && !primedAt) return "0\ncancelled";
+        return await openPromptEditor(text);
+      }
+
       async function openPromptEditor(text) {
         var box = document.getElementById("promptEditor");
         var area = document.getElementById("promptEditorText");
@@ -1301,6 +1380,10 @@
           return "0\nthis page has no prompt editor in it";
         }
         promptEditorBusy = true;
+        // Opened already when it came from a tap (see primePromptEditorAt): then only
+        // the text is new, and the focus below is the one the keyboard came up for.
+        primedAt = 0;
+        if (primeTimer) { clearTimeout(primeTimer); primeTimer = null; }
         area.value = text == null ? "" : String(text);
         box.setAttribute("data-open", "yes");
         fitPromptEditorToKeyboard();
@@ -2032,6 +2115,8 @@
         Java_JRock_browserToggleChrome: Java_JRock_browserToggleChrome,
         Java_JRock_browserOpenTab: Java_JRock_browserOpenTab,
         Java_JRock_browserEditPrompt: Java_JRock_browserEditPrompt,
+        Java_JRock_browserEditPromptOnTap: Java_JRock_browserEditPromptOnTap,
+        Java_JRock_browserPromptZone: Java_JRock_browserPromptZone,
         Java_JRock_browserScaleImage: Java_JRock_browserScaleImage,
         Java_JRock_browserPdfOpen: Java_JRock_browserPdfOpen,
         Java_JRock_browserPdfRenderPage: Java_JRock_browserPdfRenderPage,

@@ -478,7 +478,7 @@ asks: what is the difference between a message and an answer?
 | **Answer** | The assistant's message: what comes back. Also called *the assistant's message*, elsewhere a *response* or a *completion*. **An answer is always a message; a message is not always an answer.** | Written to `-assistant.txt`. **Extra answers** (Configure → History) counts answers only, without the requests they answered. |
 | **Helper request** | An answer addressed to a program rather than to the operator: the model asking one of JRock's agents for something — *"I need your mail: 7 days"*, *"I need the web: search …"* — which the agent fetches and hands back as the next request. Still an answer in JRock's terms; the operator never hears it. | The [push-to-talk](#the-first-agent-push-to-talk-jrockpushtotalkjava) agent's loop (§20): up to five of them in one turn. |
 | **Log line** | One entry of the log: **a whole message is one log line**, however many lines its text runs to, and each gray line is one. | What the **Log display limit** (Configure → History) counts: *500 log lines shown*. |
-| **Pinned history** | Append fixed at the last *N* messages, standalone ones included, growing by two with every exchange — set by Shift+click on Append, or Ctrl+Shift+E. | The **Pin history** dialog; the box shows a dash and the count reads `N+ messages`. |
+| **Pinned history** | Append fixed at the last *N* messages, standalone ones included, growing by two with every exchange — set by Shift+click on Append (a long tap in the browser), or Ctrl+Shift+E. | The **Pin history** dialog; the box shows a dash and the count reads `N+ messages`. |
 | **Exchange** | A request and the answer to it — **two messages**. | What the local prompt cache keeps: a request's text, and the answer that followed it. |
 | **Include** (attachment) | A file attached to a request, by a token in the prompt — `@img`, `@txt`, `@audio` and the rest. Part of the request, not a message of its own. | Ctrl+I; copied under `__JRock/includes/`. The three switches about includes head Configure → Files. |
 | **Log** | The record of the conversation **and** of what JRock did: every message, and JRock's own gray lines between them. | The window's upper pane, and `__JRock/jrock-log.txt`. **New log** puts it aside under a date and starts a fresh one. |
@@ -582,8 +582,9 @@ as WebAssembly), so nothing runs on a server.
   `..` segment. The page says so itself, under the Run button, with the whole address written
   out — `https://jrock.nosocial.net/?home` — as a link that is equally there to be clicked, or
   copied and bookmarked.
-- **It installs as an app, and the app opens the folder it was installed from.** The page has a
-  web app manifest and a service worker, so Chrome, Edge and Android offer to install it (the
+- **It installs as an app — called *JRock Web*, so its icon is not taken for the desktop
+  program — and the app opens the folder it was installed from.** The page has a web app
+  manifest and a service worker, so Chrome, Edge and Android offer to install it (the
   address bar's install icon, or the **Install as an app** button under the Run button). Install
   it from `https://jrock.nosocial.net/?home` and its icon opens `?home`. The manifest's own start
   address is `?pwa=launch`; the folder is remembered in the browser when the app is installed,
@@ -995,8 +996,8 @@ gives its SHA-256 on a `Prices:` line.
   tick it again and the dialog goes on as if they had never been asked. The headers are kept in
   `jrock-log.txt`, so this holds after a restart too.
 
-  **Pinning history: Ctrl+Shift+E, or Shift+click on Append** — append the last *N* messages,
-  standalone ones too. For the
+  **Pinning history: Ctrl+Shift+E, or Shift+click on Append — a long tap on it in the browser**,
+  where a phone has no Shift to hold — append the last *N* messages, standalone ones too. For the
   request you sent standalone and now want to follow up — without clearing the log or sending
   it again with Append on. A dialog, **Pin history**, asks how many earlier **messages** go with the next one — a
   request and an answer count one each — and **every answered message counts**, dated or not.
@@ -1027,8 +1028,9 @@ gives its SHA-256 on a `Prices:` line.
   log reloaded or edited outside JRock can hold fewer — so the `Calling` line says what it came
   to: `(Append 2 messages + 10 answers: 12 earlier messages)`.
 
-  **A click on the box, or Ctrl+E, leaves it**, to the empty box; Shift+click or Ctrl+Shift+E
-  again changes the number. It is not kept in the config — it is a choice about this log, and
+  **A click on the box, or Ctrl+E, leaves it**, to the empty box; Shift+click, a long tap or
+  Ctrl+Shift+E again changes the number. (In the browser the long tap is the pin, so Append's
+  own explanation there is its tooltip and the Help window, not a long tap.) It is not kept in the config — it is a choice about this log, and
   it ends when another folder is opened — and the Append limit does not cut it short: the
   number you picked is the number that goes.
 - **Enter** — the checkbox beside the Send button, **off when JRock starts and never
@@ -1618,7 +1620,7 @@ backup, and the next keystroke arms it again.
 
 **A backup holds your Bedrock key** — `__JRock/bedrock-key.txt` is in it like every other file —
 and a zip is a file that travels: copied to a network share, synced by OneDrive or Google Drive,
-attached to a mail. So a backup can be locked. Configure → **General** → **Backup password**,
+attached to a mail. So a backup can be locked. Configure → **Backup** → **Backup password**,
 right under *Autobackup*, takes one by **Paste** alone, exactly as the API key does: masked, never
 shown, never prefilled, blank keeps the one there is. It is written to
 **`__JRock/backup-password.txt`**, one line, and from then on **every** backup — *Backup log...*
@@ -5065,7 +5067,7 @@ that you cannot.
 
 ## Configure dialog (top-left button)
 
-![Configure's General tab: the working and prompts directories, the write-only key, the endpoint, the model and where its prices are set, the model timeout, and the backups: the autobackup and the backup password](images/windows-05-configure-general.png)
+![Configure's General tab: the working and prompts directories, the write-only key, demo mode, the endpoint, the model and where its prices are set, and the model timeout](images/windows-05-configure-general.png)
 
 *Every send depends on this tab, and nothing here is guessed at: the key is write-only, the model
 is a free line over a dropdown of what the key can reach, and each row says which file keeps it.*
@@ -5087,16 +5089,26 @@ its `/` and `-`, and the dialog scrolls one way only — down.
 
 | Tab | Holds | Kept in |
 |---|---|---|
-| **General** | working directory, prompts directory, API key, endpoint, model (and where its prices are set), the model timeout, the autobackup of the log and the backup password | `bedrock-key.txt`, and `jrock-config.txt` for the rest |
+| **General** | working directory, prompts directory, API key, demo mode, endpoint, model (and where its prices are set), the model timeout | `bedrock-key.txt`, and `jrock-config.txt` for the rest |
 | **History** | your name with Clock beside it, the Append limit with its extra answers, the Log display limit, the local prompt cache | `jrock-config.txt` |
 | **Files** | the three include switches (Markdown references, processed copies, whether a missing include stops a send), then in: Images DPI, how a PDF is included, how an RTF is, processed copies, Markdown references, whether a missing include stops a send — out: whether an exported DOCX or RTF opens | `jrock-config.txt` |
 | **Audio** | the speaker, the voices, the crackle, the microphone, transcribe, [Mic always on](#mic-always-on) §31 | `jrock-config.txt` — **absent in the browser**, which has neither to choose |
-| **Window** | where the window is and how big ([Ctrl+M](#the-window-its-size-place-title-and-icon) §29) | `window$` |
+| **Backup** | the autobackup of the log, and the backup password | `jrock-config.txt`, and `backup-password.txt` |
 | **Help** | [one window of prose](#help-the-button-on-the-first-line): the shortcuts, the folder, the notes | — |
 
 Every row has its own note behind **Help**, and every control answers a right-click with what it
 does ([context menus](#context-menus-right-click--long-tap) §32). Pressing **OK** runs the whole
 session report again, so what changed is visible in the log rather than taken on trust.
+
+![Configure on a phone, its General tab seen whole: the folders, the key with its Paste button, demo mode, the endpoint, the model, where prices are set and the model timeout, with OK and Cancel right under it and no scroll bar](images/mobile-05-configure-general.png)
+
+**General is short enough to be seen whole on a phone**, and that is why the backups have a tab
+of their own: at the foot of General they made it taller than the screen, and a scroll bar is
+the last thing anybody looks at, so the backup password was the setting nobody found. On a phone
+the dialog is also as tall as **the tab in front** and no taller, so a scroll bar shows up only on
+a tab that really does go on below the screen, never on one that fits because another does not. The
+window's size and place are not a tab at all any more — they are the
+[**Window** dialog](#the-window-its-size-place-title-and-icon), from the `__JRock` menu.
 
 **General**
 
@@ -5158,9 +5170,14 @@ session report again, so what changed is visible in the log rather than taken on
 - **Model timeout** — under the Model: how long a send waits for the answer before giving up, from
   10 seconds to 360, and **60** by default. A reasoning model on a long prompt can need minutes,
   and a quick one that has not answered in ten seconds is not going to. Kept per folder as
-  `model-timeout$`. **Clock** sits on the same line, after *seconds*: it used to be on the
-  window's bottom bar, but it is set once per folder and left (see [**Clock**](#clock) §10).
-- **Autobackup log to __JRock.bak/** — after the Model timeout, and **off by default**: after five
+  `model-timeout$`. **Clock** is not here: it is on the History tab, beside *Your name*, the two
+  being sent together (see [**Clock**](#clock) §10).
+
+**Backup** — where the folder's copies go and how they are locked:
+
+![Configure's Backup tab: Autobackup log to __JRock.bak/, and the backup password with its Paste button and the line saying whether one is set](images/windows-24-configure-backup.png)
+
+- **Autobackup log to __JRock.bak/** — **off by default**: after five
   minutes without the cursor moving in the prompt, the whole `__JRock/` folder is zipped into
   `jrock-backup-yymmddhhmm.zip` in the working directory, with the Send button held for as
   long as it takes (see [**backup and restore**](#backup-and-restore) §13). Reported at startup
@@ -5504,17 +5521,17 @@ brand teal, dense and keyboard-first, in the style of a terminal or a mainframe 
 
 ### The window: its size, place, title and icon
 
-The **Window** tab of the Configure dialog sets the window's **width/height** and **on-screen
-X/Y** numerically, with the screens in a **table** below them — one row each, their sizes and
+The **Window** dialog — **Window...** in the `__JRock` menu, in a section of its own after the
+backups (in the browser, with *Show/hide the page header & footer* under it) — sets the window's
+**width/height** and **on-screen X/Y** numerically, with the screens in a **table** below them — one row each, their sizes and
 top-left corners under each other, the window's own screen in bold — and a line saying where on
 that screen the window is. Handy for precise placement, or for moving across monitors without the
-mouse. **Ctrl+M** opens Configure straight onto it.
+mouse. **Ctrl+M** opens it too.
 
-It has a **Set** button of its own, and that is the point of it being a tab: Set applies the four
-numbers to the window at once, so the result is there to be looked at — and nudged again, and
-again — with the dialog still open. **Enter** in this tab is Set, not OK: every other tab holds
-settings OK saves, but here the button that does the work is Set, and Enter reaching OK would
-close the dialog without moving anything.
+It has a **Set** button of its own, and that is the point of it being a dialog of its own and not
+a tab of Configure: Set applies the four numbers to the window at once, so the result is there to be looked at — and nudged again, and
+again — with the dialog still open, where everything in Configure waits for OK. **Enter** in it is
+Set, and **Close** closes it; nothing else needs saving, Set having saved as it went.
 
 **Where the window is left is where it opens.** Every move and every resize — the title bar, a
 corner, a window manager tiling it, the browser page resizing itself around it — is written to
@@ -5529,7 +5546,7 @@ corner of the screen.
 | dragged by the title bar, or resized by a corner | **yes**, once it has stood still |
 | moved by a window manager tiling it | yes |
 | the browser page resizing around it | yes |
-| **Set** in the Window tab | yes — which is why **Cancel** is the way out |
+| **Set** in the Window dialog | yes — Set is the dialog's whole work, and **Close** leaves it be |
 | **maximized** | no: those bounds are the invisible borders', not a place anybody chose |
 | opened where no screen is any more (a docked laptop) | ignored, with a line in the log, and centred instead |
 
@@ -6184,6 +6201,15 @@ waiting for.*
   saves and Escape cancels**, and the text goes back into the prompt even while it is locked —
   the lock stops a *person* typing, not JRock.
 
+  **A tap on the locked prompt opens it, with the keyboard already up.** A phone raises its
+  keyboard only for a field focused while the finger's own tap is being handled — and JRock hears
+  of a tap later, through CheerpJ, by which time a focus opens the editor with no keyboard and a
+  second tap to get one. So JRock tells the page where the prompt is and whether it is locked,
+  and **the page opens the editor itself, inside the tap**, focused; JRock's text arrives a moment
+  later. Only a **short** tap does it, on finger up: a **long press** is the prompt's menu and
+  opens no editor, a finger that moved was a scroll, and a tap on a menu or a dialog over the
+  prompt is that menu's.
+
   It is full screen rather than a box over the prompt because an overlay would have to track the
   canvas through every resize, scroll and relayout, and the failure mode is a text field floating
   over the wrong part of the window. Full screen has no position to get wrong. On a desktop tab
@@ -6211,14 +6237,13 @@ waiting for.*
   scans**](#merging-duplex-scans-ghostscript) and [**merging
   PDFs**](#merging-pdfs-ghostscript)), then Backup log..., Load from backup..., Fork... and
   Cleanup JRock files... (see [**backup and restore**](#backup-and-restore) §13 and [**cleaning
-  up**](#cleaning-up-the-window-menu)); in the **browser**, also Show/hide the page
-  header & footer. The Explorer entries are not here at all — they are the
+  up**](#cleaning-up-the-window-menu)); then, in a section of their own, **Window...** — the
+  [window's size and place](#the-window-its-size-place-title-and-icon) §29, Ctrl+M too — and in the
+  **browser** Show/hide the page header & footer under it. The Explorer entries are not here at all — they are the
   [installer's](#the-installer-installerinstalljrockjava) §35, which is what keeps this window the
   same window on three platforms. A label with a caret is a target that is always there,
   always the same size and visibly for this, which the empty part of a bar is not — least of all
-  on a phone, where there is hardly any of it. The window's own size and position are **not**
-  here: they are Configure's [**Window** tab](#the-window-its-size-place-title-and-icon) §29,
-  where a Set button applies them without closing anything.
+  on a phone, where there is hardly any of it.
 - **Every button and checkbox in the window, and every checkbox in Configure** — its own name and
   a few plain sentences on what it does, on a right-click or a long press. *Clock* and *Append*
   in particular say which of them the model is told about: Clock sends the model the local time,
@@ -6385,7 +6410,7 @@ second variant** of its plain twin. The same list is in the window itself, behin
 | Ctrl+D | Dialog only, then Monolog only, then everything again |
 | Ctrl+E | Toggle Append (send the prior dialog too) |
 | Ctrl+Shift+E | **Pin history**: append the last N messages, standalone ones too — asks how many; the box shows a dash, the count beside it reads `N+`, and each exchange adds two, until Append is clicked |
-| Ctrl+M | Open Configure on its **Window** tab (size and on-screen position) |
+| Ctrl+M | Open the **Window** dialog (size and on-screen position) |
 | Ctrl+, | Configure |
 | F1 | Help |
 | Tab / Shift+Tab | From the log down to the prompt / from the prompt back up to the log — Tab *in* the prompt types a tab. While the log has the focus, the line the cursor is on is faintly tinted across the whole width, as an editor marks its current line, so the arrow keys show where you are |

@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "JRock",
-  "short_name": "JRock",
+  "name": "JRock Web",
+  "short_name": "JRock Web",
   "description": "JRock in the browser: Amazon Bedrock models, with your key, settings and logs kept in this browser.",
   "start_url": "./?pwa=launch",
   "scope": "./",

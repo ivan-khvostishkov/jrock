@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.12.0";
+    private static final String VERSION = "6.13.0";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -1013,11 +1013,19 @@ public class JRock {
      */
     private static void editPromptInPage(JFrame frame, javax.swing.JTextArea input,
                                          LogView log) {
+        editPromptInPage(frame, input, log, false);
+    }
+
+    // onTap: asked by a tap on the locked prompt, which the page may already have opened
+    // the editor for, inside the tap (see browserEditPromptOnTap).
+    private static void editPromptInPage(JFrame frame, javax.swing.JTextArea input,
+                                         LogView log, boolean onTap) {
         String before = input.getText();
         new SwingWorker<String[], Void>() {
             @Override protected String[] doInBackground() {
                 try {
-                    return bridgeReply(browserEditPrompt(before));
+                    return bridgeReply(onTap ? browserEditPromptOnTap(before)
+                            : browserEditPrompt(before));
                 } catch (Throwable noBridge) {
                     // An older page, served from somewhere that has not caught up with
                     // this jar: the jar says what is missing rather than what broke.
@@ -1060,6 +1068,42 @@ public class JRock {
         input.setBackground(locked ? PROMPT_LOCKED_BG : javax.swing.UIManager.getColor(
                 "TextArea.background"));
         if (locked) input.getCaret().setVisible(false);
+        reportPromptZone(input);
+    }
+
+    // TELLS THE PAGE WHERE THE PROMPT IS, and whether it is locked - in a browser tab,
+    // and only there. The page then knows a tap on the locked prompt for what it is
+    // while the finger is still on the glass, and opens the editor inside that tap, the
+    // one moment a phone lets a field raise its keyboard (see browserEditPromptOnTap).
+    // Said again whenever the prompt moves or changes size, and when it is locked or
+    // unlocked. Off the event thread: a bridge call waits for the page.
+    private static final java.util.concurrent.ExecutorService PROMPT_ZONE_SENDER =
+            java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "jrock-prompt-zone");
+                t.setDaemon(true);
+                return t;
+            });
+
+    static void reportPromptZone(javax.swing.JTextArea input) {
+        if (!isCheerpJ() || input == null) return;
+        java.awt.Component shown = input.getParent() instanceof javax.swing.JViewport
+                ? input.getParent() : input;
+        if (!shown.isShowing()) return;
+        java.awt.Point at;
+        try {
+            at = shown.getLocationOnScreen();
+        } catch (java.awt.IllegalComponentStateException notYet) {
+            return;
+        }
+        int x = at.x, y = at.y, w = shown.getWidth(), h = shown.getHeight();
+        int locked = promptLocked ? 1 : 0;
+        PROMPT_ZONE_SENDER.execute(() -> {
+            try {
+                browserPromptZone(x, y, w, h, locked);
+            } catch (Throwable olderPage) {
+                // A page from before this call: a tap then opens the editor as before.
+            }
+        });
     }
 
     /** The prompt's tint when it is locked: a shade off white, not a grey slab. */
@@ -4018,7 +4062,7 @@ public class JRock {
                     + " - backups are encrypted (AES-256)");
         } else {
             log.gray("Backup password: none - backups are plain zips, and they hold the "
-                    + "Bedrock key. Recommended: Configure > General > Backup password.");
+                    + "Bedrock key. Recommended: Configure > Backup > Backup password.");
         }
         if (isCheerpJ()) {
             // No device to report in the browser: the page speaks through whatever it
@@ -4426,7 +4470,22 @@ public class JRock {
             historyOn = extendMode.isSelected();
             saveConfigQuietly();
         });
-        explains(extendMode, "Append", "Ticked: what was already said in this "
+        // IN THE BROWSER, A LONG TAP IS SHIFT+CLICK: it pins the history (see pinAppend).
+        // A phone has no Shift to hold, and the long tap reaches Swing as a right-click,
+        // which on the desktop explains the box - so in the browser the right-click is
+        // the pin, the one thing here a finger could not otherwise reach, and the
+        // explanation is the tooltip's and the Help window's.
+        if (isCheerpJ()) {
+            extendMode.addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override public void mousePressed(java.awt.event.MouseEvent e) {
+                    if (!javax.swing.SwingUtilities.isRightMouseButton(e) && !e.isPopupTrigger()) {
+                        return;
+                    }
+                    e.consume();
+                    pinAppend(frame, log);
+                }
+            });
+        } else explains(extendMode, "Append", "Ticked: what was already said in this "
                 + "conversation goes out with each new message, so the model follows it "
                 + "instead of reading one message on its own. How much goes is the "
                 + "Append limit in Configure; every message sent is one you pay for, so "
@@ -5456,15 +5515,15 @@ public class JRock {
         };
         configure.addActionListener(e -> openConfigure.accept(null));
 
-        // Ctrl+M opens that dialog straight onto its Window tab, where the window's size
-        // and place are four numbers and a Set button (see windowTab). Bound at the
+        // Ctrl+M opens the Window dialog, where the window's size and place are four
+        // numbers and a Set button (see showWindowDialog). Bound at the
         // window level so it fires regardless of which component has focus. (Ctrl+M
         // rather than Ctrl+R, which reloads the page in the browser build.)
         frame.getRootPane().getInputMap(javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW).put(
                 KeyStroke.getKeyStroke(KeyEvent.VK_M, InputEvent.CTRL_DOWN_MASK), "jrock-move-resize");
         frame.getRootPane().getActionMap().put("jrock-move-resize", new AbstractAction() {
             @Override public void actionPerformed(ActionEvent e) {
-                openConfigure.accept(CONFIGURE_WINDOW_TAB);
+                showWindowDialog(frame);
             }
         });
 
@@ -5730,8 +5789,23 @@ public class JRock {
                     // A single tap, undragged. A long press is the menu's (see
                     // attachPopup), and a press that moved was a scroll.
                     if (promptLocked && e.getClickCount() == 1 && !e.isConsumed()) {
-                        editPromptInPage(frame, input, log);
+                        editPromptInPage(frame, input, log, true);
                     }
+                }
+            });
+            // And where the prompt is, for the page, whenever that changes: the window
+            // moved or resized, the split dragged, the prompt first shown.
+            input.addHierarchyBoundsListener(new java.awt.event.HierarchyBoundsListener() {
+                @Override public void ancestorMoved(java.awt.event.HierarchyEvent e) {
+                    reportPromptZone(input);
+                }
+                @Override public void ancestorResized(java.awt.event.HierarchyEvent e) {
+                    reportPromptZone(input);
+                }
+            });
+            input.addHierarchyListener(e -> {
+                if ((e.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0) {
+                    reportPromptZone(input);
                 }
             });
         }
@@ -5749,8 +5823,9 @@ public class JRock {
         // Configure: what the JRock folder holds, the duplex merge, then the backup pair;
         // in the browser, also show/hide the page's own header and footer; on Windows,
         // install/uninstall the "Open JRock here" folder context-menu entry and the agent
-        // entries. The window's size and place are not here - they are Configure's Window
-        // tab, where a Set button applies them without closing anything (see windowTab).
+        // entries; and Window..., the window's size and place, in a section of its own
+        // after the backups - with the page's header and footer in the browser, the other
+        // thing about how the window sits on the screen (see showWindowDialog).
         //
         // The label is the only way in, and that is the point: a menu on the empty part
         // of a bar is a menu on whatever the bar has no button on, which on a phone is
@@ -5786,8 +5861,11 @@ public class JRock {
         // keeping down to a readable size.
         addMenuItem(windowMenu, "Cleanup JRock files...",
                 () -> cleanupJRockFiles(frame, log));
+        // HOW THE WINDOW SITS ON THE SCREEN, a section of its own after the backups: its
+        // size and place, and in the browser the page around it.
+        windowMenu.addSeparator();
+        addMenuItem(windowMenu, "Window...", () -> showWindowDialog(frame));
         if (isCheerpJ()) {
-            windowMenu.addSeparator();
             addMenuItem(windowMenu, "Show/hide the page header & footer",
                     () -> toggleBrowserChrome(log));
         }
@@ -7770,9 +7848,9 @@ public class JRock {
     }
 
     private static final String APPEND_TIP = "Send the whole prior dialog with each message, "
-            + "so the model follows the conversation (Ctrl+E). Shift+click or Ctrl+Shift+E: "
-            + "pin history - pick how many earlier messages go, standalone ones too, "
-            + "counting on from there";
+            + "so the model follows the conversation (Ctrl+E). Shift+click, Ctrl+Shift+E or "
+            + "a long tap: pin history - pick how many earlier messages go, standalone ones "
+            + "too, counting on from there";
 
     // Asks how many earlier messages go along, and pins Append there (see appendPinned).
     // Cancel changes nothing. EDT.
@@ -9073,14 +9151,14 @@ public class JRock {
     private static final String CONFIGURE_HISTORY_TAB = "History";
     private static final String CONFIGURE_FILES_TAB   = "Files";
     private static final String CONFIGURE_AUDIO_TAB   = "Audio";
-    private static final String CONFIGURE_WINDOW_TAB  = "Window";
+    private static final String CONFIGURE_BACKUP_TAB  = "Backup";
 
     private static boolean showConfigureDialog(JFrame frame) {
         return showConfigureDialog(frame, null);
     }
 
-    // The same, opened on a named tab - Ctrl+M opens it on Window. Null is "whichever
-    // tab is first", which is how the Configure button opens it.
+    // The same, opened on a named tab. Null is "whichever tab is first", which is how the
+    // Configure button opens it.
     private static boolean showConfigureDialog(JFrame frame, String openOnTab) {
         // Named, because these two rows are otherwise indistinguishable from each
         // other: same widget, and on a plain launch the same text as well.
@@ -9849,9 +9927,15 @@ public class JRock {
         addRow(general, c, row++, "Model:", modelF);
         addRow(general, c, row++, "Prices:", priceBox);
         addRow(general, c, row++, "Model timeout:", timeoutRow);
-        // THE BACKUPS, on General: an administrative matter - where the folder's copies
-        // go and how they are locked - rather than part of the conversation.
-        addRow(general, c, row++, "", autoBackupF);
+
+        // THE BACKUP TAB, of its own: on a phone, General with the backups at its foot
+        // was a tab taller than the screen, and the scroll bar that says so is the last
+        // thing anybody looks at - so the password at the bottom was the setting nobody
+        // found. Where the folder's copies go and how they are locked, on a tab named
+        // for it, and General short enough to be seen whole.
+        javax.swing.JPanel backup = new javax.swing.JPanel(new java.awt.GridBagLayout());
+        int backupRow = 0;
+        addRow(backup, c, backupRow++, "", autoBackupF);
         // THE BACKUP PASSWORD, after the autobackup it applies to (and to Backup log as
         // well): the key's rules exactly - masked on the desktop, plain in the browser
         // for the reason given at the key, opens blank, is never prefilled or shown, and
@@ -9865,7 +9949,7 @@ public class JRock {
                 + "Autobackup, with AES-256 - kept in __JRock/backup-password.txt, never "
                 + "shown, and never put into a backup itself. Blank keeps the one there is.");
         addPasteMenu(backupPasswordF, null);
-        addRow(general, c, row++, "Backup password:",
+        addRow(backup, c, backupRow++, "Backup password:",
                 isCheerpJ() ? pasteRow(backupPasswordF, "password") : backupPasswordF);
         // One line, a phone's width; the reason is the tooltip.
         javax.swing.JLabel backupHint = hint(backupPassword() != null
@@ -9874,7 +9958,7 @@ public class JRock {
                 ? "Backups are encrypted (AES-256). Paste a new password to change it."
                 : "A backup holds your Bedrock key. Paste a password to encrypt every "
                   + "backup (AES-256).");
-        addRow(general, c, row++, "", backupHint);
+        addRow(backup, c, backupRow++, "", backupHint);
 
         // THE HISTORY TAB: the conversation itself - the operator's name in it, how many
         // messages go with a request (and how many extra answers), how much of the log is
@@ -10008,15 +10092,34 @@ public class JRock {
             addRow(audio, c, row++, "", receiveLimitF);
         }
 
-        javax.swing.JTabbedPane fields = new javax.swing.JTabbedPane();
+        // ON A PHONE, AS TALL AS THE TAB THAT IS SHOWN, not as the tallest of them: a
+        // tabbed pane asks for room for its biggest tab, so the dialog scrolled on
+        // General - which fits - because Files does not, and a scroll bar with nothing
+        // under it reads as "there is more here" when there is not. Sized to the tab in
+        // front, the scroll bar is there exactly when that tab goes on below the screen.
+        javax.swing.JTabbedPane fields = new javax.swing.JTabbedPane() {
+            private static final long serialVersionUID = 1L;
+            @Override public java.awt.Dimension getPreferredSize() {
+                java.awt.Dimension all = super.getPreferredSize();
+                java.awt.Component shown = getSelectedComponent();
+                if (!stackedForms() || shown == null) return all;
+                int tallest = 0;
+                for (int i = 0; i < getTabCount(); i++) {
+                    tallest = Math.max(tallest, getComponentAt(i).getPreferredSize().height);
+                }
+                return new java.awt.Dimension(all.width,
+                        all.height - tallest + shown.getPreferredSize().height);
+            }
+        };
         fields.setName("configureTabs");
         fields.addTab(CONFIGURE_GENERAL_TAB, topAligned(general));
         fields.addTab(CONFIGURE_HISTORY_TAB, topAligned(history));
         fields.addTab(CONFIGURE_FILES_TAB, topAligned(fileTypes));
         if (row > 0) fields.addTab(CONFIGURE_AUDIO_TAB, topAligned(audio));
-        // The window's size and place, applied by a Set button of its own rather than by
-        // this dialog's OK (see windowTab).
-        fields.addTab(CONFIGURE_WINDOW_TAB, windowTab(frame));
+        fields.addTab(CONFIGURE_BACKUP_TAB, topAligned(backup));
+        // The window's size and place are not a tab here any more: they are applied by a
+        // Set button of their own and not by this dialog's OK, which is a dialog of their
+        // own - Window... in the __JRock menu, and Ctrl+M (see showWindowDialog).
         if (openOnTab != null) {
             int tab = fields.indexOfTab(openOnTab);
             if (tab >= 0) fields.setSelectedIndex(tab);
@@ -10091,6 +10194,13 @@ public class JRock {
         if (stackedForms()) {
             panelScroll.setHorizontalScrollBarPolicy(
                     javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+            // Another tab, another height (see fields): laid out again, from the top.
+            fields.addChangeListener(e -> {
+                fields.revalidate();
+                panelScroll.revalidate();
+                javax.swing.SwingUtilities.invokeLater(() ->
+                        panelScroll.getVerticalScrollBar().setValue(0));
+            });
         }
         int result = javax.swing.JOptionPane.showConfirmDialog(
                 frame, panelScroll, "Configure JRock",
@@ -11953,7 +12063,7 @@ public class JRock {
         keys.add(new String[] {"Ctrl+D", "Dialog only, Monolog only, everything"});
         keys.add(new String[] {"Ctrl+E", "Toggle Append (send the prior dialog too)"});
         keys.add(new String[] {"Ctrl+Shift+E", "Pin history: append the last N messages, standalone ones too, counting on"});
-        keys.add(new String[] {"Ctrl+M", "Window size and position (Configure, Window tab)"});
+        keys.add(new String[] {"Ctrl+M", "Window size and position (the Window dialog)"});
         keys.add(new String[] {"Ctrl+,", "Configure"});
         keys.add(new String[] {"F1", "Opens this Help window (also Help (F1) in What is in the JRock folder)"});
         keys.add(new String[] {"Tab / Shift+Tab", "From the log down to the prompt / from the prompt back up "
@@ -12581,7 +12691,7 @@ public class JRock {
                     if (password == null) {
                         throw new IOException("the backup is encrypted, and no backup password "
                                 + "is set: paste the one it was made with into Configure > "
-                                + "General > Backup password, then load it again");
+                                + "Backup > Backup password, then load it again");
                     }
                     int inner = innerMethod(extra);
                     byte[] salt = new byte[SALT];
@@ -24435,6 +24545,17 @@ public class JRock {
         };
     }
 
+    // THE WINDOW DIALOG: the window's size and place, four numbers and a Set button over
+    // the map of the screens. Its own dialog, from the __JRock menu and Ctrl+M, and not a
+    // tab of Configure: Set does its work at once, with the dialog still open to try
+    // again, where everything in Configure waits for OK - two ways of applying in one
+    // dialog was one too many, and the tab was a sixth on a phone already short of room.
+    static void showWindowDialog(JFrame frame) {
+        javax.swing.JOptionPane.showOptionDialog(frame, windowTab(frame), "Window",
+                javax.swing.JOptionPane.DEFAULT_OPTION, javax.swing.JOptionPane.PLAIN_MESSAGE,
+                null, new Object[] { "Close" }, "Close");
+    }
+
     private static javax.swing.JPanel windowTab(JFrame frame) {
         java.awt.Rectangle win = frame.getBounds();
 
@@ -25527,6 +25648,14 @@ public class JRock {
     // the page's function is async and CheerpJ suspends the calling Java thread until
     // its promise settles. Which is why the caller is a worker and not the event thread.
     static native String browserEditPrompt(String text);
+    // The same from a TAP on the locked prompt: the page has opened the editor inside
+    // that tap already, so its keyboard came up - or opened none, the "tap" having been
+    // a long press, a scroll or a tap on a menu over the prompt, and answers "0\ncancelled".
+    static native String browserEditPromptOnTap(String text);
+    // Where the prompt is on the display, in its pixels, and whether it is locked: what
+    // the page needs to know a tap on it while the finger is still down (see
+    // reportPromptZone).
+    static native String browserPromptZone(int x, int y, int width, int height, int locked);
 
     // Downscaling an image, over the same bridge and the same "<ok>\n<rest>" format.
     // The browser JVM has no image pipeline to speak of - ImageIO.read wants a native
