@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.13.0";
+    private static final String VERSION = "6.14.0";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -1006,7 +1006,7 @@ public class JRock {
      *
      * <p>THE TEXT IS SET THROUGH THE DOCUMENT, not around the lock. setText works on a
      * read-only field - editable only stops a PERSON typing - which is what makes this
-     * worth having with Lock on: the prompt stays untypeable, and this is the way in.
+     * worth having in scroll mode: the prompt stays untypeable, and this is the way in.
      *
      * <p>A cancelled edit changes nothing, and says nothing: the operator shut a box they
      * opened, which is not news for a transcript.
@@ -1021,11 +1021,12 @@ public class JRock {
     private static void editPromptInPage(JFrame frame, javax.swing.JTextArea input,
                                          LogView log, boolean onTap) {
         String before = input.getText();
+        int selStart = input.getSelectionStart(), selEnd = input.getSelectionEnd();
         new SwingWorker<String[], Void>() {
             @Override protected String[] doInBackground() {
                 try {
-                    return bridgeReply(onTap ? browserEditPromptOnTap(before)
-                            : browserEditPrompt(before));
+                    return bridgeReply(onTap ? browserEditPromptOnTap(before, selStart, selEnd)
+                            : browserEditPrompt(before, selStart, selEnd));
                 } catch (Throwable noBridge) {
                     // An older page, served from somewhere that has not caught up with
                     // this jar: the jar says what is missing rather than what broke.
@@ -1043,9 +1044,24 @@ public class JRock {
                     reply = new String[] { "0", String.valueOf(lost.getMessage()) };
                 }
                 if ("1".equals(reply[0])) {
-                    if (!reply[1].equals(before)) {
-                        input.setText(reply[1]);
-                        input.setCaretPosition(input.getDocument().getLength());
+                    // "<start> <end>\n<text>": the editor's selection, then what it held.
+                    String body = reply[1];
+                    int start = -1, end = -1;
+                    int nl = body.indexOf('\n');
+                    java.util.regex.Matcher sel = java.util.regex.Pattern
+                            .compile("^(\\d+) (\\d+)$").matcher(nl < 0 ? "" : body.substring(0, nl));
+                    if (sel.matches()) {
+                        start = Integer.parseInt(sel.group(1));
+                        end = Integer.parseInt(sel.group(2));
+                        body = body.substring(nl + 1);
+                    }
+                    if (!body.equals(before)) input.setText(body);
+                    int length = input.getDocument().getLength();
+                    if (start >= 0 && start < end && end <= length) {
+                        // The same text selected here as there.
+                        input.select(start, end);
+                    } else {
+                        input.setCaretPosition(start >= 0 && start <= length ? start : length);
                     }
                     return;
                 }
@@ -1104,6 +1120,73 @@ public class JRock {
                 // A page from before this call: a tap then opens the editor as before.
             }
         });
+    }
+
+    // THE SCROLLING OF SCROLL MODE: while on, a press and drag with the left button - a
+    // finger, in a browser - moves the pane's view by as much as the pointer moved, and
+    // does not reach the caret, so nothing is selected and no caret appears. Right
+    // button, menus and clicks are left alone, so a long press still opens the menu and
+    // a tap on the scroll-mode prompt still opens the full screen editor.
+    //
+    // FIRST IN LINE: the caret listens to the same presses and drags, and it skips a
+    // consumed one - so this listener is put in front of every listener already there.
+    static void installScrollMode(javax.swing.text.JTextComponent pane,
+                                  java.util.function.BooleanSupplier on) {
+        int[] start = new int[4];   // pointer x, y on the screen; view x, y
+        boolean[] dragging = { false };
+        java.awt.event.MouseAdapter scroller = new java.awt.event.MouseAdapter() {
+            @Override public void mousePressed(java.awt.event.MouseEvent e) {
+                dragging[0] = false;
+                if (!on.getAsBoolean() || !javax.swing.SwingUtilities.isLeftMouseButton(e)
+                        || e.isPopupTrigger()) return;
+                javax.swing.JViewport view = viewportOf(pane);
+                if (view == null) return;
+                java.awt.Point p = view.getViewPosition();
+                start[0] = e.getXOnScreen(); start[1] = e.getYOnScreen();
+                start[2] = p.x; start[3] = p.y;
+                dragging[0] = true;
+                pane.getCaret().setVisible(false);
+                e.consume();
+            }
+            @Override public void mouseDragged(java.awt.event.MouseEvent e) {
+                if (!dragging[0] || !on.getAsBoolean()) return;
+                javax.swing.JViewport view = viewportOf(pane);
+                if (view == null) return;
+                java.awt.Dimension all = view.getViewSize(), seen = view.getExtentSize();
+                int x = start[2] - (e.getXOnScreen() - start[0]);
+                int y = start[3] - (e.getYOnScreen() - start[1]);
+                x = Math.max(0, Math.min(x, Math.max(0, all.width - seen.width)));
+                y = Math.max(0, Math.min(y, Math.max(0, all.height - seen.height)));
+                view.setViewPosition(new java.awt.Point(x, y));
+                e.consume();
+            }
+            @Override public void mouseReleased(java.awt.event.MouseEvent e) {
+                if (!dragging[0]) return;
+                dragging[0] = false;
+                e.consume();
+            }
+        };
+        java.awt.event.MouseListener[] presses = pane.getMouseListeners();
+        for (java.awt.event.MouseListener l : presses) pane.removeMouseListener(l);
+        pane.addMouseListener(scroller);
+        for (java.awt.event.MouseListener l : presses) pane.addMouseListener(l);
+        java.awt.event.MouseMotionListener[] moves = pane.getMouseMotionListeners();
+        for (java.awt.event.MouseMotionListener l : moves) pane.removeMouseMotionListener(l);
+        pane.addMouseMotionListener(scroller);
+        for (java.awt.event.MouseMotionListener l : moves) pane.addMouseMotionListener(l);
+        // And no caret coming back with the focus while it is on.
+        pane.addFocusListener(new java.awt.event.FocusAdapter() {
+            @Override public void focusGained(java.awt.event.FocusEvent e) {
+                if (on.getAsBoolean()) {
+                    javax.swing.SwingUtilities.invokeLater(() -> pane.getCaret().setVisible(false));
+                }
+            }
+        });
+    }
+
+    private static javax.swing.JViewport viewportOf(java.awt.Component c) {
+        java.awt.Container parent = c.getParent();
+        return parent instanceof javax.swing.JViewport ? (javax.swing.JViewport) parent : null;
     }
 
     /** The prompt's tint when it is locked: a shade off white, not a grey slab. */
@@ -1596,9 +1679,10 @@ public class JRock {
             historyExtra = parseHistoryLimit(settings.get(CONFIG_HISTORY_EXTRA), 0);
             displayLimit = parseHistoryLimit(settings.get(CONFIG_DISPLAY_LIMIT), 0);
             historyOn = "true".equalsIgnoreCase(settings.get(CONFIG_HISTORY));
-            if (isCheerpJ()) {
-                promptLocked = "true".equalsIgnoreCase(trimmed(settings.get(CONFIG_PROMPT_LOCKED)));
-            }
+            String scroll = trimmed(settings.get(CONFIG_PROMPT_SCROLL));
+            promptLocked = "true".equalsIgnoreCase(scroll != null && !scroll.isEmpty()
+                    ? scroll : trimmed(settings.get(CONFIG_PROMPT_LOCKED)));
+            logScrollMode = "true".equalsIgnoreCase(trimmed(settings.get(CONFIG_LOG_SCROLL)));
             pdfIncludeMode = pdfModeOf(settings.get(CONFIG_PDF_MODE));
             pdfPageLimit = pdfPageLimitOf(settings.get(CONFIG_PDF_PAGE_LIMIT));
             rtfIncludeMode = RTF_AS_TEXT.equalsIgnoreCase(trimmed(settings.get(CONFIG_RTF_MODE)))
@@ -1718,7 +1802,8 @@ public class JRock {
         appendSetting(text, CONFIG_CLOCK, String.valueOf(clockOn));
         appendSetting(text, CONFIG_OPERATOR, operatorName);          // blank: left out
         appendSetting(text, CONFIG_HISTORY, String.valueOf(historyOn));
-        if (isCheerpJ()) appendSetting(text, CONFIG_PROMPT_LOCKED, String.valueOf(promptLocked));
+        appendSetting(text, CONFIG_PROMPT_SCROLL, String.valueOf(promptLocked));
+        appendSetting(text, CONFIG_LOG_SCROLL, String.valueOf(logScrollMode));
         if (historyExtra > 0) {   // none: left out, which reads back as none
             appendSetting(text, CONFIG_HISTORY_EXTRA, String.valueOf(historyExtra));
         }
@@ -4008,10 +4093,6 @@ public class JRock {
             log.gray("Demo mode: " + DEMO_MODEL_NAME + " (" + DEMO_MODEL + "), built into "
                     + "JRock - no key, no account, and nothing leaves this "
                     + (isCheerpJ() ? "browser tab" : "machine") + ".");
-            log.gray("NOT A REAL MODEL: " + DEMO_MODEL_NAME + " answers every request with "
-                    + "one of two recorded answers, in turn, whatever is asked - it is there to "
-                    + "show how JRock works. For a real model: Configure > General, paste a "
-                    + "Bedrock API key, untick Demo mode, and pick the model.");
         }
         log.gray("Configured model: " + model());
         resolveAndLogCard(model(), log);
@@ -5594,6 +5675,22 @@ public class JRock {
         logMenu.addSeparator();
         javax.swing.JMenuItem copyLogItem = addEditItem(logMenu, "Copy", output,
                 () -> clipboardCopy(output.getSelectedText(), log));
+        // SCROLL MODE for the log as well: no caret, and a drag moves the transcript
+        // instead of selecting a line at a time. Selecting is still a menu item away -
+        // Select last answer, Select shown - and Scroll mode is a tick away from off.
+        logMenu.addSeparator();
+        javax.swing.JCheckBoxMenuItem logScrollItem =
+                new javax.swing.JCheckBoxMenuItem(LOG_SCROLL_LABEL, logScrollMode);
+        logScrollItem.setToolTipText("No caret: a drag scrolls the log instead of selecting "
+                + "text. Kept in this folder's settings.");
+        logScrollItem.addActionListener(e -> {
+            logScrollMode = logScrollItem.isSelected();
+            if (logScrollMode) output.getCaret().setVisible(false);
+            saveConfigQuietly();
+        });
+        logMenu.add(logScrollItem);
+        installScrollMode(output, () -> logScrollMode);
+        installScrollMode(input, () -> promptLocked);
         logMenu.addPopupMenuListener(new javax.swing.event.PopupMenuListener() {
             @Override public void popupMenuWillBecomeVisible(javax.swing.event.PopupMenuEvent e) {
                 boolean selected = log.selectedText() != null;
@@ -5618,6 +5715,7 @@ public class JRock {
                     narrateItem.setEnabled(speaking || selected);
                 }
                 copyLogItem.setEnabled(selected);
+                logScrollItem.setSelected(logScrollMode);
             }
             @Override public void popupMenuWillBecomeInvisible(javax.swing.event.PopupMenuEvent e) { }
             @Override public void popupMenuCanceled(javax.swing.event.PopupMenuEvent e) { }
@@ -5723,17 +5821,15 @@ public class JRock {
         promptMenu.addSeparator();
         javax.swing.JCheckBoxMenuItem lockItem =
                 new javax.swing.JCheckBoxMenuItem(PROMPT_LOCK_LABEL, promptLocked);
-        lockItem.setToolTipText("Makes the prompt read-only, so a tap cannot type into it "
-                + "and - on a phone - cannot raise the keyboard over what you are reading. "
-                + "Send still works, and the text is untouched."
-                + (isCheerpJ() ? " Remembered after a reload." : " Not remembered between "
-                                 + "runs.")
-                + (isCheerpJ() ? " Locked, a single tap on the prompt opens the full "
-                                 + "screen editor: the tap has nothing else to do, and "
-                                 + "that is where the typing happens." : ""));
+        lockItem.setToolTipText("No caret and no typing: a drag scrolls the prompt instead "
+                + "of selecting, and on a phone no tap raises the keyboard over what you are "
+                + "reading. Send still works, and the text is untouched. Kept in this "
+                + "folder's settings."
+                + (isCheerpJ() ? " A single tap opens the full screen editor: that is "
+                                 + "where the typing happens." : ""));
         lockItem.addActionListener(e -> {
             setPromptLocked(input, lockItem.isSelected());
-            if (isCheerpJ()) saveConfigQuietly();
+            saveConfigQuietly();
         });
         promptMenu.add(lockItem);
 
@@ -24927,9 +25023,20 @@ public class JRock {
      * go back to what the OPERATOR chose - not to editable.
      */
     private static volatile boolean promptLocked = false;
-    /** Where a browser tab keeps promptLocked: true or false, absent is false. */
+    /** Where promptLocked is kept: true or false, absent is false. Up to 6.13.0 it was
+     *  "prompt-locked", and only in a browser tab; that line is still read. */
+    private static final String CONFIG_PROMPT_SCROLL = "prompt-scroll";
     private static final String CONFIG_PROMPT_LOCKED = "prompt-locked";
-    private static final String PROMPT_LOCK_LABEL = "Lock prompt read-only";
+    // SCROLL MODE, the prompt's and the log's: no caret, nothing typed, and a drag moves
+    // the text instead of selecting it - which is what a finger on a phone wants from a
+    // pane it is reading, and what a drag there did not do: it selected, a line at a
+    // time, and the text stayed where it was. For the prompt it is what "Lock prompt
+    // read-only" was, renamed for what it is now for; the log was read-only already.
+    private static final String PROMPT_LOCK_LABEL = "Scroll mode";
+    private static final String LOG_SCROLL_LABEL = "Scroll mode";
+    /** The log's scroll mode, kept per folder as log-scroll$. */
+    private static volatile boolean logScrollMode = false;
+    private static final String CONFIG_LOG_SCROLL = "log-scroll";
     /** The browser-only editor, named for what it gives rather than where it runs. */
     private static final String FULL_SCREEN_EDIT_LABEL =
             "Full screen editor (real keyboard, autocorrect)...";
@@ -25647,11 +25754,14 @@ public class JRock {
     // BLOCKS until the editing is over, as browserHttpSend blocks until the reply comes:
     // the page's function is async and CheerpJ suspends the calling Java thread until
     // its promise settles. Which is why the caller is a worker and not the event thread.
-    static native String browserEditPrompt(String text);
+    // WITH THE PROMPT'S SELECTION, start and end, so the editor opens with the same text
+    // selected - Select all in scroll mode, then a tap, and all of it is selected there -
+    // and its reply carries the editor's selection back: "1\n<start> <end>\n<text>".
+    static native String browserEditPrompt(String text, int start, int end);
     // The same from a TAP on the locked prompt: the page has opened the editor inside
     // that tap already, so its keyboard came up - or opened none, the "tap" having been
     // a long press, a scroll or a tap on a menu over the prompt, and answers "0\ncancelled".
-    static native String browserEditPromptOnTap(String text);
+    static native String browserEditPromptOnTap(String text, int start, int end);
     // Where the prompt is on the display, in its pixels, and whether it is locked: what
     // the page needs to know a tap on it while the finger is still down (see
     // reportPromptZone).

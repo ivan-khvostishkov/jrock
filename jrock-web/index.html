@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>JRock 6.13.0 in the browser</title>
+  <title>JRock 6.14.0 in the browser</title>
 
   <!-- The tab's icon, and a phone home screen's: the same rounded teal "JR" tile the
        program's own window wears, drawn by .github/build/Favicon.java from the same
@@ -246,7 +246,7 @@
 
 <body>
   <header>
-    <h1><a class="brand" href="https://github.com/ivan-khvostishkov/jrock" target="_blank" rel="noopener">JRock</a> in the browser<span class="version" id="webVersion">v6.13.0</span></h1>
+    <h1><a class="brand" href="https://github.com/ivan-khvostishkov/jrock" target="_blank" rel="noopener">JRock</a> in the browser<span class="version" id="webVersion">v6.14.0</span></h1>
     <span class="spacer"></span>
     <button id="filesBtn" class="secondary">Files...</button>
     <button id="runBtn" disabled>Run JRock</button>
@@ -794,7 +794,7 @@
       // THE PAGE'S VERSION, the same as jrock.jar's (VERSION in JRock.java) and sw.js's -
       // checked by JRockWebVersionTest, so the three cannot drift apart. It is in the
       // header, and in the browser tab's title.
-      var WEB_VERSION = "6.13.0";
+      var WEB_VERSION = "6.14.0";
       document.title = "JRock " + WEB_VERSION + " in the browser";
 
       if ("serviceWorker" in navigator && window.isSecureContext) {
@@ -1270,9 +1270,9 @@
       // Java's way in. Everything after these two lines is openPromptEditor, which the
       // screenshot hook calls as well - so the picture in the README is of this editor
       // and not of something assembled to be photographed.
-      async function Java_JRock_browserEditPrompt(lib, text) {
+      async function Java_JRock_browserEditPrompt(lib, text, start, end) {
         if (promptEditorBusy) return "0\nthe editor is already open";
-        return await openPromptEditor(text);
+        return await openPromptEditor(text, start, end);
       }
 
       // THE EDITOR FOLLOWS THE VISIBLE WINDOW, not the layout one. When iOS raises the
@@ -1364,14 +1364,17 @@
       // a long press (whose menu is open now), a scroll, or a tap on something over the
       // prompt. A click with no finger behind it is a mouse's, in a desktop browser, and
       // opens the editor as it always has.
-      async function Java_JRock_browserEditPromptOnTap(lib, text) {
+      async function Java_JRock_browserEditPromptOnTap(lib, text, start, end) {
         if (promptEditorBusy) return "0\nthe editor is already open";
         var byFinger = Date.now() - lastTouchAt < 2000;
         if (byFinger && !primedAt) return "0\ncancelled";
-        return await openPromptEditor(text);
+        return await openPromptEditor(text, start, end);
       }
 
-      async function openPromptEditor(text) {
+      // start and end: the prompt's selection, which the editor opens with - the same
+      // text selected in both, so "Select all, then tap" is all of it selected here. No
+      // selection (or none given) puts the caret at the end, as before.
+      async function openPromptEditor(text, start, end) {
         var box = document.getElementById("promptEditor");
         var area = document.getElementById("promptEditorText");
         var save = document.getElementById("promptEditorSave");
@@ -1392,10 +1395,17 @@
         // up by itself. Focusing a field outside a gesture is what mobile browsers
         // refuse, and the reason JRock cannot raise the keyboard at startup.
         area.focus();
-        // At the end rather than the beginning: somebody opening this is about to add to
-        // what is there, not to retype it.
+        // The prompt's selection when it has one; otherwise at the end rather than the
+        // beginning: somebody opening this is about to add to what is there, not to
+        // retype it.
         try {
-          area.setSelectionRange(area.value.length, area.value.length);
+          var n = area.value.length;
+          var s0 = Number(start), s1 = Number(end);
+          if (isFinite(s0) && isFinite(s1) && s0 >= 0 && s0 < s1 && s1 <= n) {
+            area.setSelectionRange(s0, s1);
+          } else {
+            area.setSelectionRange(n, n);
+          }
         } catch (noRange) { /* a browser that will not be told where the caret goes */ }
 
         try {
@@ -1409,7 +1419,11 @@
               area.removeEventListener("keydown", onKey);
               settle(reply);
             }
-            function onSave() { close("1\n" + area.value); }
+            // The editor's selection goes back with the text, so the prompt has the same
+            // text selected (see editPromptInPage): "1\n<start> <end>\n<text>".
+            function onSave() {
+              close("1\n" + area.selectionStart + " " + area.selectionEnd + "\n" + area.value);
+            }
             function onCancel() { close("0\ncancelled"); }
             function onKey(e) {
               // Ctrl/Cmd+Enter saves, Escape abandons - the two keys a desktop hand

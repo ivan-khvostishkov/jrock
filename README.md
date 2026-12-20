@@ -1472,7 +1472,8 @@ from inside the running application, and different for every way of launching it
 | `clock$` | the **Clock** tick | `true` |
 | `operator$` | your name on your header lines, and in the clock | not set, and nothing is sent |
 | `history$` / `history-limit$` | the **Append** tick, and how many messages back (`-1` unlimited) | `false`, and unlimited |
-| `prompt-locked$` | the prompt's **Lock**, in a browser tab only | `false` |
+| `prompt-scroll$` | the prompt's **Scroll mode** (`prompt-locked$` up to 6.13.0, still read) | `false` |
+| `log-scroll$` | the log's **Scroll mode** | `false` |
 | `include-pdf-as$` / `include-rtf-as$` | which [conversion](#multimodal-includes-ctrli) §14 an include uses | page images, and Markdown |
 | `include-pdf-page-limit$` | how many pages of a PDF an include takes, from the first | `0`: every page |
 | `include-mp4-frames$` / `include-mp4-audio$` | how many frames an MP4 is included as, and whether each brings 10 s of its sound | `5`, and `true` |
@@ -5139,9 +5140,11 @@ window's size and place are not a tab at all any more — they are the
   Model and the Prices line are greyed out and kept as they are for when it is off. **On by
   default in a fresh folder** — no settings yet and no key: a first start, a fresh install, the
   browser page opened for the first time — so the window works from the first second. The
-  session report then says, in so many words, **NOT A REAL MODEL**, and what to do for one:
-  paste a Bedrock API key, untick Demo mode, pick the model; the line about the missing key is
-  there as always. A folder that has a key stays on Bedrock. Kept per folder as `demo-mode$`,
+  session report says so in one line — `Demo mode: JRock LLVM (jrock-llvm), built into JRock - no
+  key, no account, and nothing leaves this browser tab.` — and the line about the missing key is
+  there as always; for a real model, paste a Bedrock API key, untick Demo mode and pick the
+  model. The log reports and does not explain: the rest is here and in the Demo mode tick's own
+  tooltip. A folder that has a key stays on Bedrock. Kept per folder as `demo-mode$`,
   written either way once decided. Fetch URL
   is not a model call and still goes out as ever.
 - **API endpoint** — free text: the **Chat Completions URL every request goes to**, in full
@@ -6171,26 +6174,32 @@ waiting for.*
   correction is made in (see [**Markdown export**](#markdown-export-rtf-and-docx) §30),
   Load prompt from file..., Save prompt copy
   as..., then Cut / Copy / Paste / *Insert document number* / **Select all** / Undo / Redo, and
-  last of all **Lock prompt read-only**.
+  last of all **Scroll mode** (it was *Lock prompt read-only*).
 
-  **Lock** is last because it is the one item here somebody goes *looking* for, and the end of a
-  list is where a thumb lands. It makes the prompt read-only: a tap cannot type into it, and
-  on a phone cannot raise the keyboard over the answer you are reading — which is the whole
-  point of it. A caret in a text field is what makes iOS throw its keyboard up over half the
+  **Scroll mode** is last because it is the one item here somebody goes *looking* for, and the
+  end of a list is where a thumb lands. It makes the prompt read-only with **no caret**, and **a
+  drag scrolls it** — a finger slid over the prompt moves the text, where it used to select it a
+  line at a time and leave it where it was. A tap cannot type into it, and on a phone cannot
+  raise the keyboard over the answer you are reading — which is the whole point of it. A caret in a text field is what makes iOS throw its keyboard up over half the
   window, so reading a long answer on a phone otherwise means dismissing a keyboard nobody
   asked for, over and over. Send still works, the text is untouched, and the field is tinted
   while it holds, because a read-only field the same colour as an editable one is a field that
-  looks broken. **In a browser tab it is remembered**, per folder, as `prompt-locked$`: a phone
-  reloads a tab whenever it likes, and a lock that a reload undid would bring back the keyboard
-  it was set to keep down. **On the desktop it is not remembered between runs**: a prompt that
-  came back locked there would look broken, and nobody would remember why they could not type.
+  looks broken. **It is remembered**, per folder, as `prompt-scroll$` (up to 6.13.0
+  `prompt-locked$`, in a browser tab only, which is still read): a phone reloads a tab whenever it
+  likes, and a scroll mode that a reload undid would bring back the keyboard it was set to keep
+  down.
+
+  **The log's menu has a Scroll mode of its own**, last, after Copy — the same drag that moves
+  the transcript instead of selecting it, and no caret — kept per folder as `log-scroll$`.
+  Selecting is still there through the menu (*Select last answer*, *Select shown*), and Scroll
+  mode is a tick away from off.
   An agent or flow locks the same
   field for its own reasons, and when it finishes the prompt goes back to what *you* chose
   rather than to editable.
 
-  And in a browser tab only, under Lock: **Full screen editor (real keyboard, autocorrect)...**
+  And in a browser tab only, under Scroll mode: **Full screen editor (real keyboard, autocorrect)...**
 
-  **This is the pair that makes a phone usable.** Lock the prompt so no tap can disturb it or
+  **This is the pair that makes a phone usable.** Put the prompt in scroll mode so no tap can disturb it or
   raise a keyboard over the answer you are reading; open the editor when there is something to
   write. The editor is a real HTML `<textarea>` over the whole tab, put there by the page — not
   by Java — which is the entire point: JRock's own prompt is Swing *painted onto a canvas*, and a
@@ -6201,7 +6210,7 @@ waiting for.*
   saves and Escape cancels**, and the text goes back into the prompt even while it is locked —
   the lock stops a *person* typing, not JRock.
 
-  **A tap on the locked prompt opens it, with the keyboard already up.** A phone raises its
+  **A tap on the prompt in scroll mode opens it, with the keyboard already up.** A phone raises its
   keyboard only for a field focused while the finger's own tap is being handled — and JRock hears
   of a tap later, through CheerpJ, by which time a focus opens the editor with no keyboard and a
   second tap to get one. So JRock tells the page where the prompt is and whether it is locked,
@@ -6209,6 +6218,11 @@ waiting for.*
   later. Only a **short** tap does it, on finger up: a **long press** is the prompt's menu and
   opens no editor, a finger that moved was a scroll, and a tap on a menu or a dialog over the
   prompt is that menu's.
+
+  **The selection goes with the text, both ways.** What is selected in the prompt is selected in
+  the editor when it opens — *Select all* in scroll mode, then a tap, and all of it is selected
+  there, ready to be typed over — and what is selected in the editor when you press Save is
+  selected in the prompt afterwards. Nothing selected, and the caret is at the end as before.
 
   It is full screen rather than a box over the prompt because an overlay would have to track the
   canvas through every resize, scroll and relayout, and the failure mode is a text field floating
