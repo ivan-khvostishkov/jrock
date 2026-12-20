@@ -18,7 +18,8 @@ import javax.swing.SwingUtilities;
  * the entries it wrote in them.
  *
  * <p>Run on Windows, from the root of an unpacked release (or of this repository, which
- * has the same layout: {@code jrock.jar} beside {@code samples/}):
+ * has the same layout: {@code jrock.jar} beside {@code jrock-samples/} - or {@code samples/}
+ * in a clone, which the installer takes as well):
  *
  * <pre>
  *     javac -encoding UTF-8 -d out-installer installer/InstallJRock.java

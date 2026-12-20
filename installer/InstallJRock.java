@@ -4,7 +4,7 @@
 //     java InstallJRock.java --check    what it would find, printed; changes nothing
 //
 // Run it from the folder the release artifact was unpacked into - the one holding
-// jrock.jar and samples/ - which is the first thing it checks.
+// jrock.jar and jrock-samples/ - which is the first thing it checks.
 //
 // ONE FOLDER holds the installation, and that is the only thing to decide:
 //
@@ -40,7 +40,7 @@
 //
 // What it does, in order, and nothing else:
 //
-//   1. finds jrock.jar and samples/ beside itself;
+//   1. finds jrock.jar and jrock-samples/ beside itself (samples/ in a clone);
 //   2. copies jrock.jar into the folder you choose, with its SHA-256 and MD5 beside it,
 //      as the release publishes them;
 //   3. looks for Ghostscript, xpdf and ffmpeg on PATH, and says where to get them;
@@ -153,7 +153,16 @@ public final class InstallJRock {
 
     // What the artifact must hold, beside this installer.
     private static final String JAR = "jrock.jar";
-    private static final String SAMPLES = "samples";
+    // The samples' folder, beside this file: jrock-samples/ in a release - named for whose
+    // they are, which a folder called "samples" beside another tool's files does not say
+    // - and samples/ in a clone of the repository.
+    private static final String SAMPLES = "jrock-samples";
+    private static final String SAMPLES_IN_A_CLONE = "samples";
+
+    private static Path samplesDir() {
+        Path release = source.resolve(SAMPLES);
+        return Files.isDirectory(release) ? release : source.resolve(SAMPLES_IN_A_CLONE);
+    }
     private static final String SIMPLE_PROMPTS_SUB = "simple-prompts";
     private static final String AGENTS_SUB = "agents";
     private static final String FLOWS_SUB = "flows";
@@ -439,8 +448,8 @@ public final class InstallJRock {
         System.out.println("Unpacked artifact:   " + source);
         System.out.println("  " + JAR + ":        " + (Files.isRegularFile(source.resolve(JAR))
                 ? "found, " + size(source.resolve(JAR)) + " bytes" : "MISSING"));
-        System.out.println("  " + SAMPLES + "/:          "
-                + (Files.isDirectory(source.resolve(SAMPLES)) ? "found" : "MISSING"));
+        System.out.println("  " + samplesDir().getFileName() + "/:    "
+                + (Files.isDirectory(samplesDir()) ? "found" : "MISSING"));
         System.out.println("Agents (they loop):  " + ofKind(Kind.AGENT).size());
         for (Sample s : ofKind(Kind.AGENT)) {
             System.out.println("  " + s.stem + "  (" + s.words() + ")  prompts: "
@@ -530,8 +539,8 @@ public final class InstallJRock {
         Map<String, Sample> before = new LinkedHashMap<>();
         for (Sample s : found) before.put(s.stem, s);
         found.clear();
-        collect(source.resolve(SAMPLES).resolve(AGENTS_SUB), Kind.AGENT);
-        collect(source.resolve(SAMPLES).resolve(FLOWS_SUB), Kind.FLOW);
+        collect(samplesDir().resolve(AGENTS_SUB), Kind.AGENT);
+        collect(samplesDir().resolve(FLOWS_SUB), Kind.FLOW);
         for (Sample s : found) {
             Sample had = before.get(s.stem);
             if (had == null) {
@@ -572,7 +581,7 @@ public final class InstallJRock {
                 while (m.find()) names.add(m.group());
                 for (String name : names) {
                     Path beside = dir.resolve(name);
-                    Path spare = source.resolve(SAMPLES).resolve(SIMPLE_PROMPTS_SUB).resolve(name);
+                    Path spare = samplesDir().resolve(SIMPLE_PROMPTS_SUB).resolve(name);
                     if (Files.isRegularFile(beside)) sample.prompts.add(beside);
                     else if (Files.isRegularFile(spare)) sample.prompts.add(spare);
                 }
@@ -587,7 +596,7 @@ public final class InstallJRock {
     private static List<Path> allPrompts() {
         List<Path> prompts = new ArrayList<>();
         for (String sub : new String[] { SIMPLE_PROMPTS_SUB, AGENTS_SUB, FLOWS_SUB }) {
-            Path dir = source.resolve(SAMPLES).resolve(sub);
+            Path dir = samplesDir().resolve(sub);
             if (!Files.isDirectory(dir)) continue;
             try (java.util.stream.Stream<Path> files = Files.list(dir)) {
                 files.filter(p -> p.getFileName().toString().endsWith(".txt"))
@@ -609,7 +618,7 @@ public final class InstallJRock {
     // edited in one of them.
     private static List<Path> simplePrompts() {
         List<Path> rest = new ArrayList<>();
-        Path dir = source.resolve(SAMPLES).resolve(SIMPLE_PROMPTS_SUB);
+        Path dir = samplesDir().resolve(SIMPLE_PROMPTS_SUB);
         if (!Files.isDirectory(dir)) return rest;
         try (java.util.stream.Stream<Path> files = Files.list(dir)) {
             files.filter(p -> p.getFileName().toString().endsWith(".txt"))
@@ -816,18 +825,18 @@ public final class InstallJRock {
         // 1. What was unpacked.
         steps.add(new Step("What was unpacked", panel -> {
             boolean jar = Files.isRegularFile(source.resolve(JAR));
-            boolean samples = Files.isDirectory(source.resolve(SAMPLES));
+            boolean samples = Files.isDirectory(samplesDir());
             panel.add(text("This installer works on the folder it was started in:"));
             panel.add(value(source.toString()));
             panel.add(found(jar, JAR + (jar ? " - " + fmt(size(source.resolve(JAR)))
                     + " bytes" : "")));
-            panel.add(found(samples, SAMPLES + "/" + (samples
+            panel.add(found(samples, samplesDir().getFileName() + "/" + (samples
                     ? " - " + ofKind(Kind.AGENT).size() + " agent(s) that loop, "
                       + ofKind(Kind.FLOW).size() + " flow(s) that run once, "
                       + allPrompts().size() + " prompt file(s)" : "")));
             if (!jar || !samples) {
                 panel.add(note("Start this installer from the folder the release zip was "
-                        + "unpacked into - the one holding jrock.jar and samples/. Press "
+                        + "unpacked into - the one holding jrock.jar and jrock-samples/. Press "
                         + "Retry when it is."));
             } else if (!previouslyInstalled.isEmpty()) {
                 panel.add(found(true, previouslyInstalled.size() + " agent(s) and flow(s) "
@@ -859,8 +868,10 @@ public final class InstallJRock {
         }, () -> {
             findSamples();
             if (!Files.isRegularFile(source.resolve(JAR))) return "jrock.jar is not here.";
-            if (!Files.isDirectory(source.resolve(SAMPLES))) return SAMPLES + "/ is not here.";
-            if (found.isEmpty()) return "No agents or flows in " + SAMPLES + "/.";
+            if (!Files.isDirectory(samplesDir())) {
+                return SAMPLES + "/ is not here (nor samples/, as in a clone).";
+            }
+            if (found.isEmpty()) return "No agents or flows in " + samplesDir().getFileName() + "/.";
             return null;
         }));
         steps.get(0).nextLabel = () -> "Next >";
@@ -953,7 +964,7 @@ public final class InstallJRock {
             }));
             if (!withSamples) {
                 panel.add(note("Nothing but JRock itself is installed. Every agent and "
-                        + "every flow is a single .java file in the samples/ folder of "
+                        + "every flow is a single .java file in the jrock-samples/ folder of "
                         + "this artifact: copy one in beside jrock.jar whenever you like "
                         + "and run this installer again to give it a right-click entry."));
                 return;

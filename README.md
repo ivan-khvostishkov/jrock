@@ -6544,8 +6544,9 @@ written again.
 
 Nine pages, in this order:
 
-1. **What was unpacked** — `jrock.jar` and `samples/` have to be in the folder it was started
-   from, which is where a release unpacks to. Missing, it says so and waits for Retry. It also
+1. **What was unpacked** — `jrock.jar` and `jrock-samples/` have to be in the folder it was
+   started from, which is where a release unpacks to (`samples/` does as well, in a clone of the
+   repository). Missing, it says so and waits for Retry. It also
    names **what is running right now** — *JRock (javaw.exe 17880), Browser, PaperDocs, Timer…* —
    with a **Stop them all now** button: Windows will not replace a file a process has open, and
    `jrock.jar` is open in every one of them. Stopping them loses nothing (the log is written as
@@ -6766,7 +6767,9 @@ Each archive contains the **same bit-perfect `jrock.jar`** plus its checksum fil
 [installer](#the-installer-installerinstalljrockjava) §35 (`InstallJRock.java`), the zipped
 source (`jrock-src.zip`, which holds `JRock.java`, `BuildJar.java` and the published build's
 provenance as `jrock.jar.original.txt` — what rebuilds the jar and what to check it against, and
-nothing else) and `samples/` loose beside it, so the prompts, the agents
+nothing else) and **`jrock-samples/`** loose beside it — the repository's `samples/`, named for
+whose they are, because unpacked beside another tool's own files a folder called `samples` says
+nothing, and the prompts folder is the one somebody has to find — so the prompts, the agents
 and the flows can all be read without unpacking anything. `java InstallJRock.java` is what puts the jar and each sample in a folder
 where it runs; by hand, `-cp` has to name the jar wherever you keep it. Because the
 build is reproducible, the `jrock.jar` inside all three archives is identical.

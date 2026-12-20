@@ -83,6 +83,16 @@ jobs:
         shell: bash
         run: cp installer/InstallJRock.java InstallJRock.java
 
+      # THE SAMPLES AS jrock-samples/, not samples/: unpacked beside another tool's own
+      # files - JRock used as a part of something else - a folder called "samples" says
+      # nothing about whose they are, and the prompts folder is the one a person has to
+      # find. The installer looks for this name first (and samples/, in a clone).
+      - name: Name the samples for the release
+        shell: bash
+        run: |
+          rm -rf jrock-samples
+          cp -R samples jrock-samples
+
       - name: Show checksums (job summary)
         shell: bash
         run: |
@@ -106,8 +116,8 @@ jobs:
           # jar + its checksums side by side, the installer that puts them somewhere,
           # plus the zipped source (JRock.java, jrock-model-prices.txt, BuildJar.java,
           # jrock.jar.txt) and the
-          # samples - prompts, agents and flows - loose, so they can be read without
-          # unpacking anything. They are not in jrock-src.zip.
+          # samples - prompts, agents and flows - loose, as jrock-samples/, so they can be
+          # read without unpacking anything. They are not in jrock-src.zip.
           path: |
             jrock.jar
             jrock.jar.sha256
@@ -115,7 +125,7 @@ jobs:
             jrock.jar.txt
             InstallJRock.java
             jrock-src.zip
-            samples/
+            jrock-samples/
           if-no-files-found: error
 
       # The README as a DOCX, written by the program the README is about: JRock's own
