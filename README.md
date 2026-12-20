@@ -4162,13 +4162,14 @@ java -cp jrock.jar JRockBrowser.java --shot zdnet.com    # the photographs, and 
 java -cp jrock.jar JRockBrowser.java --links zdnet --wanted "the innovation section"
 ```
 
-- **Twenty hosts, five parts of hosts and one page, and nothing else, ever.** The hosts:
+- **Twenty-two hosts, five parts of hosts and one page, and nothing else, ever.** The hosts:
   `duckduckgo.com`, `businessinsider.com`, `zdnet.com`, `techcrunch.com`, `scmp.com`,
   `arstechnica.com`, `theverge.com`, `artificialintelligence-news.com`,
   `analyticsindiamag.com`, `venturebeat.com`, `marktechpost.com`, `testingcatalog.com`,
   `news9live.com`, `officechai.com`, `latestly.com`; the parcel tracker `parcelsapp.com`; and
   the shops `ebay.de`, `vinted.de`, `kleinanzeigen.de`, `imdb.com` and `shop.deutschepost.de`
-  (searched with `#find`, below) — a list
+  (searched with `#find`, below); and the grocers `waitrose.com` and `ocado.com` (matched with
+  `#grocery`, below) — a list
   in the agent's own source, not a setting, not a line in a request, and not something a model
   can add to. The web is the one thing an agent reaches that nobody in the room controls, so
   what it may reach is written down where it can be read.
@@ -4308,7 +4309,8 @@ java -cp jrock.jar JRockBrowser.java --links zdnet --wanted "the innovation sect
 | `#follow the AI link on https://www.zdnet.com/news/` | the matching link on that page, found in its DOM |
 | `#links on https://www.zdnet.com/` | what else can be opened there, in words |
 | `#parcel 5500148972` | where a parcel is: the tracking page on parcelsapp.com, waited for and read |
-| `#find ebay sold sony wh-1000xm4` | a search inside a shop: `ebay`, `ebay sold` (what things went for), `vinted`, `kleinanzeigen`, `imdb`, `deutsche post` |
+| `#find ebay sold sony wh-1000xm4` | a search inside a shop: `ebay`, `ebay sold` (what things went for), `vinted`, `kleinanzeigen`, `imdb`, `deutsche post`, `waitrose`, `ocado` |
+| `#grocery German flour type 550` | the closest thing Waitrose and Ocado sell to a food as you know it, with its size and price — or that nothing is close, and the nearest |
 | `#page imdb watchlist`, `#page imdb recommendations` | the operator's own IMDb pages, once they have signed in in the browser's window |
 | `#hosts` | the list |
 
@@ -4333,6 +4335,30 @@ The search addresses are in a table in the agent (`SHOPS`), as DuckDuckGo's is: 
 address is the most stable thing it has. Nothing is bought, and nothing is clicked — a
 consent wall or a sign-in is answered by you in the window, once. Push-to-talk asks for it as
 *I need the web: find ebay sold sony wh-1000xm4*.
+
+### Is there anything like it at the grocer's (`#grocery`)
+
+Food named the way **you** know it, which is often not how a shop in another country sells it.
+`#grocery German flour type 550` — Waitrose has no "type 550", and its nearest is strong white
+bread flour; `#grocery chanterelle` — out of season the nearest may be a frozen wild mushroom
+mix; `#grocery beef tongue` — not sold, and the nearest is beef cheeks. A search for your own
+words finds none of that, so it is two questions to a model with a search between them:
+
+1. **What would a British grocer call it** — one or two search terms, the best first
+   (`jrock-prompt-grocery-terms.txt`, beside the agent);
+2. each term **searched at Waitrose and at Ocado**, and each results page photographed and
+   read, as `#find` reads a shop;
+3. **the closest match in each shop** — its name as the shop sells it, its **size or weight**,
+   its **price**, and the price per kilo where the page shows one — or plainly that **nothing is
+   close**, and what the nearest thing is (`jrock-prompt-grocery-match.txt`). Only what is on
+   the pages: no guessed product and no guessed price.
+
+So: *"No type 550 at Waitrose; the closest is strong white bread flour, 1.5 kg, £1.85. Ocado has
+the same, …"* — or *"Nothing close to beef tongue at either; the nearest is beef cheeks, 400 g,
+£6.50."* Both shops are searched every time, so a request is up to four pages read and two
+questions asked. Nothing goes in a basket — that is yours, in the window, which is left on the
+last page searched. `#find waitrose <words>` and `#find ocado <words>` search one shop for exact
+words, as for any other shop. Push-to-talk asks for it as *I need the web: grocery beef tongue*.
 
 ### Where is my parcel (`#parcel`)
 

@@ -1084,6 +1084,11 @@ public final class JRockPushToTalk {
                 // thing costs, new or second-hand, or whether a model is offered at all.
                 { "find", "#find" }, { "shop", "#find" }, { "prices", "#find" },
                 { "price", "#find" },
+                // FOOD, matched rather than searched for: "grocery german flour type
+                // 550" - the closest thing two British grocers sell, with its size and
+                // its price, or that nothing is close and what the nearest thing is.
+                { "grocery", "#grocery" }, { "groceries", "#grocery" },
+                { "food", "#grocery" },
                 { "page", "#page" }, { "hosts", "#hosts" },
                 // Documentation, which is a walk through a product's own labels rather
                 // than a page or a search: "docs how do I set a baseline grid in

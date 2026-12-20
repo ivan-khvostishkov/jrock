@@ -1,0 +1,16 @@
+Someone wants to buy this, described the way they know it:
+
+#item
+
+Below are the search results pages of two British grocers, Waitrose and Ocado, read off their screenshots. Find the CLOSEST MATCH to what they want in each shop.
+
+Answer in a few short lines a person can listen to - no tables, no links, no addresses:
+
+- For each shop: the product's name as the shop sells it, its size or weight, its price, and the price per kilo or per litre when the page shows one. If the closest match is a different thing that does the same job, say what it is and why it is the nearest - "no type 550 flour; the closest is strong white bread flour, which is used the same way".
+- If NOTHING on a page is close, say so plainly, and then name the nearest thing there is - "nothing close to beef tongue; the nearest is beef cheeks, 400 g, 6.50 pounds" - or that there is nothing at all.
+- If a page did not show results (a cookie wall, a sign-in, an empty page, or "could not be read"), say that shop could not be checked, and nothing more about it.
+- Last, one line on which shop is the better buy for this, if both have it.
+
+Use only what is on these pages. Never guess a price, a size or a product. Prices are in pounds.
+
+#pages

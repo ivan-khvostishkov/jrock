@@ -177,6 +177,12 @@ public final class JRockBrowser {
         // "what does a parcel of this size and weight cost", and the same for a letter.
         // The shop host only - not the whole of deutschepost.de.
         "shop.deutschepost.de",
+        // GROCERS, for "is there anything like this, and what does it cost": food named
+        // the way the operator knows it - German flour type 550, Pfifferlinge, beef
+        // tongue - matched against what two British grocers actually sell (see
+        // grocery). Read, never bought from: a basket is the operator's, in that window.
+        "waitrose.com",
+        "ocado.com",
     };
 
     // PART OF A HOST, AND NOT THE HOST. The third kind of entry, between a whole host and
@@ -231,6 +237,21 @@ public final class JRockBrowser {
     // addresses look like; it is told the number and asked for the address, and what comes
     // back is checked against the host list like any other (see parcel).
     private static final String PARCEL_PROMPT = "jrock-prompt-parcel-url.txt";
+    // The two prompts of #grocery (see grocery): the words a British grocer would sell
+    // the thing under, and then the closest match on the pages those words found.
+    private static final String GROCERY_TERMS_PROMPT = "jrock-prompt-grocery-terms.txt";
+    private static final String GROCERY_MATCH_PROMPT = "jrock-prompt-grocery-match.txt";
+    private static final String ITEM_PLACEHOLDER = "#item";
+    private static final String PAGES_PLACEHOLDER = "#pages";
+    // The grocers, and the search address of each: the words go on the end, encoded.
+    private static final String[][] GROCERS = {
+        { "Waitrose", "https://www.waitrose.com/ecom/shop/search?searchTerm=" },
+        { "Ocado", "https://www.ocado.com/search?entry=" },
+    };
+    // How many of the model's search terms are tried in each shop: the best one, and one
+    // more for a thing sold under two names - flour sold as "bread flour" and as "white
+    // flour". Each is a page photographed and read, so a request at the most.
+    private static final int GROCERY_TERMS_MAX = 2;
     private static final String NUMBER_PLACEHOLDER = "#number";
 
     // A tracking number: letters, digits and the dashes some carriers put in them. Not a
@@ -536,6 +557,15 @@ public final class JRockBrowser {
                 return docs(rest);
             case "#links":
                 return links(rest);
+            case "#grocery":
+            case "#groceries":
+            case "#food":
+                if (rest.isEmpty()) {
+                    throw new Stop("#grocery wants the food, as you know it - #grocery "
+                            + "German flour type 550, #grocery chanterelle, #grocery beef "
+                            + "tongue.");
+                }
+                return grocery(rest);
             case "#parcel":
             case "#track":
                 if (rest.isEmpty()) {
@@ -545,6 +575,7 @@ public final class JRockBrowser {
             default:
                 throw new Stop("\"" + line + "\" is not something this agent answers. Ask "
                         + "#page <site or address>, #search <words>, #find <shop> <words>, "
+                        + "#grocery <food>, "
                         + "#docs <question with "
                         + "the product in it>, #follow <what to open>, #parcel <tracking "
                         + "number>, #links or #hosts.");
@@ -583,6 +614,8 @@ public final class JRockBrowser {
         { "vinted.de", "vinted", "vinted de" },
         { "kleinanzeigen.de", "kleinanzeigen", "ebay kleinanzeigen", "klein anzeigen" },
         { "imdb.com", "imdb", "i m d b", "internet movie database" },
+        { "waitrose.com", "waitrose", "waitrose com" },
+        { "ocado.com", "ocado", "ocado com" },
         { "https://www.imdb.com/list/watchlist", "imdb watchlist", "my watchlist",
           "watchlist", "my imdb watchlist" },
         { "https://www.imdb.com/what-to-watch/", "imdb recommendations",
@@ -647,6 +680,8 @@ public final class JRockBrowser {
         { "vinted", "https://www.vinted.de/catalog?search_text=" },
         { "kleinanzeigen", "https://www.kleinanzeigen.de/s-suchanfrage.html?keywords=" },
         { "imdb", "https://www.imdb.com/find/?q=" },
+        { "waitrose", "https://www.waitrose.com/ecom/shop/search?searchTerm=" },
+        { "ocado", "https://www.ocado.com/search?entry=" },
         { "deutsche post", SEARCH + encode("site:shop.deutschepost.de") + "%20" },
         { "post", SEARCH + encode("site:shop.deutschepost.de") + "%20" },
     };
@@ -671,7 +706,7 @@ public final class JRockBrowser {
         }
         throw new Stop("#find wants a shop and the words to look for in it, as #find ebay "
                 + "sony wh-1000xm4. The shops: ebay, ebay sold (what things went for), "
-                + "vinted, kleinanzeigen, imdb, deutsche post.");
+                + "vinted, kleinanzeigen, imdb, deutsche post, waitrose, ocado.");
     }
 
     private static String address(String given) {
@@ -728,9 +763,106 @@ public final class JRockBrowser {
                 + "\"ars technica\", \"venturebeat\", \"data science in your pocket\", "
                 + "\"indesign\", \"lightroom\", \"bedrock\". A search goes to DuckDuckGo; "
                 + "#find <shop> <words> searches inside ebay, ebay sold, vinted, "
-                + "kleinanzeigen, imdb or deutsche post. "
+                + "kleinanzeigen, imdb, deutsche post, waitrose or ocado; #grocery <food> "
+                + "finds the closest thing Waitrose and Ocado sell. "
                 + "The list is in the agent's own source: nothing in a request can add "
                 + "to it.").toString();
+    }
+
+    // ---- Groceries, matched ---------------------------------------------------------
+    // "IS THERE ANYTHING LIKE THIS, AND WHAT DOES IT COST": food named the way the operator
+    // knows it, which is often not how a shop in another country sells it. German flour
+    // type 550 is not a phrase Waitrose uses - its nearest is strong white bread flour;
+    // fresh chanterelles are seasonal, and what there is the rest of the year may be a
+    // frozen wild mushroom mix; beef tongue may not be sold at all, and the nearest is
+    // beef cheeks. A search for the operator's own words finds none of that.
+    //
+    // So it is two questions to a model and a search between them:
+    //
+    //   1. what would a British grocer call this - one or two search terms (the
+    //      jrock-prompt-grocery-terms.txt prompt);
+    //   2. each term searched at Waitrose and at Ocado, and each results page photographed
+    //      and read, as #find reads a shop;
+    //   3. which of what is on those pages is the closest match - or that nothing is
+    //      close, and what the nearest thing is - with its size or weight and its price,
+    //      and the price per kilo where the page gives it (jrock-prompt-grocery-match.txt).
+    //
+    // Read, never bought from: a basket is the operator's, in the browser's window, which
+    // is left on the last page searched.
+    private static String grocery(String asked) {
+        String item = asked.trim();
+        String termsPrompt = promptText(GROCERY_TERMS_PROMPT);
+        String matchPrompt = promptText(GROCERY_MATCH_PROMPT);
+
+        later(() -> say("Asking the model what a British grocer calls " + item + "\u2026"));
+        java.util.List<String> terms = new java.util.ArrayList<>();
+        for (String line : askModel(termsPrompt.replace(ITEM_PLACEHOLDER, item)).split("\\r?\\n")) {
+            String term = line.replaceFirst("^\\s*(?:[-*\\u2022]|\\d+[.)])\\s*", "")
+                    .replaceAll("[\"'`]", "").trim();
+            if (term.isEmpty() || term.length() > 60 || terms.contains(term)) continue;
+            terms.add(term);
+            if (terms.size() == GROCERY_TERMS_MAX) break;
+        }
+        if (terms.isEmpty()) terms.add(item);
+        later(() -> say("Searching Waitrose and Ocado for: " + String.join("; ", terms)));
+
+        StringBuilder pages = new StringBuilder();
+        java.util.List<String> searched = new java.util.ArrayList<>();
+        for (String[] grocer : GROCERS) {
+            for (String term : terms) {
+                String url = grocer[1] + encode(term);
+                pages.append("\n\n## ").append(grocer[0]).append(", searched for \"")
+                        .append(term).append("\"\n");
+                try {
+                    Page page = fetch(url, note -> later(() -> say(note)));
+                    later(() -> say("Reading " + grocer[0] + "'s results for " + term
+                            + " from their picture\u2026"));
+                    pages.append(toMarkdown(page));
+                    searched.add(grocer[0] + ": " + term);
+                } catch (Stop stop) {
+                    // One shop not answering is no reason to say nothing about the other.
+                    pages.append("(This page could not be read: ").append(stop.getMessage())
+                            .append(")");
+                }
+            }
+        }
+        later(() -> say("Asking the model for the closest match\u2026"));
+        String answer = askModel(matchPrompt.replace(ITEM_PLACEHOLDER, item)
+                .replace(PAGES_PLACEHOLDER, pages.toString().trim()));
+        return "Groceries: " + item
+                + "\nSearched: " + (searched.isEmpty() ? "nothing could be read"
+                        : String.join("; ", searched))
+                + "\n\n" + answer.trim()
+                + "\n\n(Prices are the shops' own, in pounds, as their search pages showed "
+                + "them. The browser window is on the last page searched; nothing was put "
+                + "in a basket.)";
+    }
+
+    // A prompt beside this agent, as text - or a stop that says which one is missing.
+    private static String promptText(String name) {
+        Path prompt = ownDirectory().resolve(name);
+        if (!Files.isRegularFile(prompt)) {
+            throw new Stop("there is no " + prompt + " - that prompt is part of this agent.");
+        }
+        String text = textOf(prompt);
+        if (text == null) throw new Stop(prompt + " could not be read.");
+        return text;
+    }
+
+    // One question to this agent's own JRock, and its answer as text.
+    private static String askModel(String text) {
+        check(JRock.automationClearPrompt());
+        check(JRock.automationSetPrompt(text));
+        JRock.Sent sent = JRock.automationSend(SEND_TIMEOUT_MS);
+        if (!sent.ok()) {
+            throw new Stop("the model did not answer: "
+                    + (sent.failure() == null ? "no reason given" : sent.failure()));
+        }
+        Path file = JRock.automationMessageFile("assistant", sent.assistant());
+        if (file == null) throw new Stop("the answer was not written to __JRock/messages/.");
+        String reply = textOf(file);
+        if (reply == null) throw new Stop("the answer could not be read.");
+        return reply;
     }
 
     // ---- A parcel, tracked -----------------------------------------------------------

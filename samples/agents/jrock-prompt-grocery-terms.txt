@@ -1,0 +1,11 @@
+Someone wants to buy this food or ingredient, and describes it the way they know it - which may be the name it has in another country, a technical grade, a dialect word or a translation:
+
+#item
+
+Waitrose and Ocado are British grocers. Give the search terms each would sell the closest thing under, as a British shopper would type them into the shop's search box: plain English, two to four words, no brand names unless the thing is only sold by brand.
+
+- A German flour type (405, 550, 812, 1050, Vollkorn) maps to the British flour that does the same job - type 550 is closest to strong white bread flour.
+- A seasonal or fresh thing that may only be sold another way should get that way as its second term - fresh chanterelles, then frozen wild mushrooms.
+- A cut of meat or a part not commonly sold should get the cut itself first, then its nearest common relative - beef tongue, then beef cheeks.
+
+Answer with one or two search terms, the best first, one per line, and nothing else.
