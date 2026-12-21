@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>JRock 6.19.0 in the browser</title>
+  <title>JRock 6.19.1 in the browser</title>
 
   <!-- The tab's icon, and a phone home screen's: the same rounded teal "JR" tile the
        program's own window wears, drawn by .github/build/Favicon.java from the same
@@ -259,7 +259,7 @@
 
 <body>
   <header>
-    <h1><a class="brand" href="https://github.com/ivan-khvostishkov/jrock" target="_blank" rel="noopener">JRock</a> in the browser<span class="version" id="webVersion">v6.19.0</span></h1>
+    <h1><a class="brand" href="https://github.com/ivan-khvostishkov/jrock" target="_blank" rel="noopener">JRock</a> in the browser<span class="version" id="webVersion">v6.19.1</span></h1>
     <span class="spacer"></span>
     <button id="filesBtn" class="secondary">Files...</button>
     <button id="runBtn" disabled>Run JRock</button>
@@ -819,7 +819,7 @@
       // THE PAGE'S VERSION, the same as jrock.jar's (VERSION in JRock.java) and sw.js's -
       // checked by JRockWebVersionTest, so the three cannot drift apart. It is in the
       // header, and in the browser tab's title.
-      var WEB_VERSION = "6.19.0";
+      var WEB_VERSION = "6.19.1";
       document.title = "JRock " + WEB_VERSION + " in the browser";
 
       if ("serviceWorker" in navigator && window.isSecureContext) {
@@ -1333,6 +1333,34 @@
           var w = window.open(String(url), "_blank");
           if (!w) return "0\nthe browser blocked the new tab (allow pop-ups for this page)";
           w.opener = null;
+          return "1\n";
+        } catch (e) {
+          return "0\n" + ((e && e.message) ? e.message : e);
+        }
+      }
+
+      // THE WHOLE DISPLAY for a QR code or a barcode, over the same wire format:
+      // on = true asks the browser for full screen, so the white reaches the edges of
+      // the display rather than of the tab; on = false gives it back - but only if
+      // this asked for it, so a page the operator put in full screen stays there.
+      // Within the tap or key that opened the code, which is what full screen needs.
+      // iPhones have no full screen for a page: the code then fills the tab.
+      var fullscreenByCode = false;
+      async function Java_JRock_browserFullscreen(lib, on) {
+        try {
+          if (on) {
+            if (document.fullscreenElement) return "1\nalready";
+            var el = document.documentElement;
+            if (!el.requestFullscreen) return "0\nthis browser has no full screen for a page";
+            await el.requestFullscreen({ navigationUI: "hide" });
+            fullscreenByCode = true;
+            return "1\n";
+          }
+          if (fullscreenByCode && document.fullscreenElement && document.exitFullscreen) {
+            fullscreenByCode = false;
+            await document.exitFullscreen();
+          }
+          fullscreenByCode = false;
           return "1\n";
         } catch (e) {
           return "0\n" + ((e && e.message) ? e.message : e);
@@ -2333,6 +2361,7 @@
         Java_JRock_browserClipboardWrite: Java_JRock_browserClipboardWrite,
         Java_JRock_browserToggleChrome: Java_JRock_browserToggleChrome,
         Java_JRock_browserOpenTab: Java_JRock_browserOpenTab,
+        Java_JRock_browserFullscreen: Java_JRock_browserFullscreen,
         Java_JRock_browserEditPrompt: Java_JRock_browserEditPrompt,
         Java_JRock_browserEditPromptOnTap: Java_JRock_browserEditPromptOnTap,
         Java_JRock_browserPromptZone: Java_JRock_browserPromptZone,

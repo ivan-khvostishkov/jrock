@@ -87,13 +87,13 @@ class JRockQrCodeTest extends JRockGuiFixture {
     }
 
     @Test
-    @DisplayName("Ctrl+Shift+B shows the selection as a barcode, full screen, and a key closes it")
+    @DisplayName("Ctrl+Shift+B shows the selection as a barcode, full screen, and Esc closes it")
     void showsAndClosesTheBarcode() throws Exception {
         showAndClose("Document 1234567890 is filed.", "1234567890", KeyEvent.VK_B, "barcode");
     }
 
     @Test
-    @DisplayName("Ctrl+Shift+Q shows the selected address full screen, and any key closes it")
+    @DisplayName("Ctrl+Shift+Q shows the selected address full screen, and Esc closes it")
     void showsAndClosesTheCode() throws Exception {
         showAndClose("Read it at https://example.com/qr on a phone.", "example", KeyEvent.VK_Q,
                 "qrCode");
@@ -143,8 +143,26 @@ class JRockQrCodeTest extends JRockGuiFixture {
             @Override
             protected Void executeInEDT() {
                 JComponent canvas = (JComponent) d.getContentPane();
+                // Not any key: a letter, or the Shift of a screenshot's Win+Shift+S,
+                // leaves it showing...
                 canvas.dispatchEvent(new KeyEvent(canvas, KeyEvent.KEY_PRESSED,
                         System.currentTimeMillis(), 0, KeyEvent.VK_A, 'a'));
+                canvas.dispatchEvent(new KeyEvent(canvas, KeyEvent.KEY_PRESSED,
+                        System.currentTimeMillis(), KeyEvent.SHIFT_DOWN_MASK,
+                        KeyEvent.VK_SHIFT, KeyEvent.CHAR_UNDEFINED));
+                return null;
+            }
+        });
+        Thread.sleep(300);
+        assertThat(codeWindow(name)).describedAs("still showing after A and Shift").isNotNull();
+        GuiActionRunner.execute(new GuiQuery<Void>() {
+            @Override
+            protected Void executeInEDT() {
+                // ...and Esc closes it.
+                JComponent canvas = (JComponent) d.getContentPane();
+                canvas.dispatchEvent(new KeyEvent(canvas, KeyEvent.KEY_PRESSED,
+                        System.currentTimeMillis(), 0, KeyEvent.VK_ESCAPE,
+                        KeyEvent.CHAR_UNDEFINED));
                 return null;
             }
         });
@@ -153,7 +171,7 @@ class JRockQrCodeTest extends JRockGuiFixture {
             gone = codeWindow(name) == null;
             if (!gone) Thread.sleep(100);
         }
-        assertThat(gone).describedAs("closed by a key").isTrue();
+        assertThat(gone).describedAs("closed by Esc").isTrue();
     }
 
     private static JDialog codeWindow(final String name) {

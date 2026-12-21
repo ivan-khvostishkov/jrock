@@ -6179,7 +6179,14 @@ waiting for.*
   of opening it, **shows it as a QR code over the whole screen**: white, the code in the middle as
   large as the screen allows, and nothing else — for a phone's camera to pick up off this screen.
   The code is JRock's brand dark teal rather than black, still over seven times darker than the
-  white round it. **Any key, click or tap closes it.** Level M error correction, so up to 2,331
+  white round it. **Only Esc, Enter, a click or a tap close it** — not any key, so the keys that
+  take a screenshot (**Win+Shift+S**) or switch windows (**Alt+Tab**) leave it where it is. It
+  covers **the whole display the JRock window is on**, at its full resolution — a 1920 × 1080
+  screen is white edge to edge, taskbar included — not just the JRock window; and it is still an
+  ordinary window, which Alt+Tab leaves and a screenshot takes. In JRock Web the page goes
+  **full screen** for it and comes back when it closes; the browser's own Esc for leaving full
+  screen closes the code too. (An iPhone has no full screen for a page, so there the code
+  fills the tab.) Level M error correction, so up to 2,331
   bytes of address fit; a longer one gets a line in the log instead. JRock draws the code
   itself — no library, nothing sent anywhere. (In a browser, Ctrl+Shift+Q may be the browser's
   own quit key; the menu item is always there.)
@@ -6192,7 +6199,8 @@ waiting for.*
   barcode runs down the screen, along its long side, for the same reason. The text goes in as it
   was selected, spaces round it trimmed: for a scanner that looks a product number up, select the
   digits alone. Text that Code 128 cannot carry (letters with accents, more than one line) gets a
-  line in the log instead. Any key, click or tap closes it.
+  line in the log instead. The same full screen window as the QR code: the whole display, and
+  only Esc, Enter, a click or a tap close it.
 
   *Open local file* (**Ctrl+Shift+L**) is the same idea for the other kind of address in a log:
   **select a path and
@@ -6489,8 +6497,8 @@ second variant** of its plain twin. The same list is in the window itself, behin
 | Ctrl+Shift+I | Include a whole **folder** |
 | Ctrl+U | Fetch a URL and include what it answers with |
 | Ctrl+Shift+U | **Open** the address the log's selection points at — any part of one will do — in the default browser, or a new tab in JRock Web |
-| Ctrl+Shift+Q | **Show** that address as a **QR code**, full screen on white, for a phone to read; any key, click or tap closes it |
-| Ctrl+Shift+B | **Show** the log's selection as a **barcode** (Code 128), full screen — a document number, an EAN/GTIN, an ISBN; any key, click or tap closes it |
+| Ctrl+Shift+Q | **Show** that address as a **QR code**, full screen on white, for a phone to read, over the whole display; Esc, Enter, a click or a tap closes it |
+| Ctrl+Shift+B | **Show** the log's selection as a **barcode** (Code 128), full screen — a document number, an EAN/GTIN, an ISBN; Esc, Enter, a click or a tap closes it |
 | Ctrl+Shift+L | **Open** the file or folder the log's selection names, with whatever this desktop opens it with (desktop only; *L* for local) |
 | Ctrl+Space | Start recording from the microphone; again to stop and include it as `@audio` (or type it into the prompt, with Transcribe on) |
 | Ctrl+N | Narrate the selected text, or stop what is playing |

@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.19.0";
+    private static final String VERSION = "6.19.1";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -12403,7 +12403,7 @@ public class JRock {
         keys.add(new String[] {"Ctrl+Shift+U",
                 "Open the address the log's selection points at (any part of one will do)"});
         keys.add(new String[] {"Ctrl+Shift+Q", "Show that address as a QR code, full "
-                + "screen, for a phone to read; any key or tap closes it"});
+                + "screen, for a phone to read; Esc, Enter or a tap closes it"});
         keys.add(new String[] {"Ctrl+Shift+B", "Show the log's selection as a barcode "
                 + "(Code 128), full screen: a document number, an EAN/GTIN, an ISBN"});
         if (!isCheerpJ()) {
@@ -18529,7 +18529,7 @@ public class JRock {
 
     // The QR code of url over the whole screen: white, the code in the middle as large as
     // the screen's short side allows with its four-module quiet zone, and nothing else.
-    // Any key, click or tap closes it. Says in the log when the address is too long.
+    // Esc, Enter, a click or a tap closes it. Says in the log when the address is too long.
     static void showUrlQrCode(JFrame frame, String url, LogView log) {
         boolean[][] code = qrCode(url, -1);
         if (code == null) {
@@ -18559,13 +18559,33 @@ public class JRock {
     static final java.util.Set<String> FULL_SCREEN_CODES =
             new java.util.HashSet<>(java.util.Arrays.asList("qrCode", "barcode"));
 
-    // An undecorated window the size of the screen, white, with painter's code on it and
-    // nothing else; any key, click or tap closes it. For the QR code and the barcode.
+    // An undecorated window over THE WHOLE DISPLAY the JRock window is on - its full
+    // resolution, taskbar and all, not the JRock window - white, with painter's code on
+    // it and nothing else. That hides everything behind it, and is still an ordinary
+    // window: Alt+Tab leaves it, and a screenshot (Win+Shift+S) takes it.
+    //
+    // ONLY ESC, ENTER, A CLICK OR A TAP CLOSE IT - not any key, or the keys that
+    // take a screenshot or switch windows would close it on the way.
+    //
+    // IN THE BROWSER the display is the tab, so the page is asked for full screen as
+    // well (browserFullscreen) and the window follows the display as it grows to it.
+    // The browser keeps Esc for leaving full screen, so a display that shrinks back
+    // closes the code too; and closing the code leaves full screen.
     static void fullScreenCode(JFrame frame, String name, CodePainter painter) {
-        java.awt.Rectangle screen = frame.getGraphicsConfiguration().getBounds();
         javax.swing.JDialog d = new javax.swing.JDialog(frame);
         d.setName(name);
         d.setUndecorated(true);
+        boolean[] closed = {false};
+        Runnable close = () -> {
+            if (closed[0]) return;
+            closed[0] = true;
+            d.dispose();
+            if (isCheerpJ()) {
+                new Thread(() -> {
+                    try { browserFullscreen(false); } catch (Throwable ignored) { }
+                }, "jrock-fullscreen-off").start();
+            }
+        };
         javax.swing.JComponent canvas = new javax.swing.JComponent() {
             @Override protected void paintComponent(java.awt.Graphics g) {
                 g.setColor(java.awt.Color.WHITE);
@@ -18579,23 +18599,59 @@ public class JRock {
         canvas.setFocusable(true);
         canvas.addKeyListener(new java.awt.event.KeyAdapter() {
             @Override public void keyPressed(java.awt.event.KeyEvent e) {
-                e.consume();
-                d.dispose();
+                int k = e.getKeyCode();
+                if (k == java.awt.event.KeyEvent.VK_ESCAPE
+                        || k == java.awt.event.KeyEvent.VK_ENTER) {
+                    e.consume();
+                    close.run();
+                }
             }
         });
         canvas.addMouseListener(new java.awt.event.MouseAdapter() {
-            @Override public void mousePressed(java.awt.event.MouseEvent e) { d.dispose(); }
+            @Override public void mousePressed(java.awt.event.MouseEvent e) { close.run(); }
         });
         d.setContentPane(canvas);
-        d.setBounds(screen);
+        d.setBounds(displayOf(frame));
         d.setVisible(true);
         canvas.requestFocusInWindow();
+        if (isCheerpJ()) {
+            new Thread(() -> {
+                try { browserFullscreen(true); } catch (Throwable ignored) { }
+            }, "jrock-fullscreen-on").start();
+            // Follow the display: grown to full screen, and shrunk back when the browser
+            // left it (its Esc) - which closes the code, as Esc does on the desktop.
+            int[] largest = { d.getWidth() * d.getHeight() };
+            javax.swing.Timer follow = new javax.swing.Timer(250, null);
+            follow.addActionListener(e -> {
+                if (closed[0] || !d.isDisplayable()) { follow.stop(); return; }
+                java.awt.Rectangle now = displayOf(frame);
+                if (now.equals(d.getBounds())) return;
+                int area = now.width * now.height;
+                if (area < largest[0]) { follow.stop(); close.run(); return; }
+                largest[0] = area;
+                d.setBounds(now);
+                d.validate();
+                d.repaint();
+            });
+            follow.start();
+        }
+    }
+
+    // The whole of the display a window is on, in the coordinates windows are placed in.
+    static java.awt.Rectangle displayOf(java.awt.Window w) {
+        java.awt.GraphicsConfiguration gc = w.getGraphicsConfiguration();
+        if (gc == null) {
+            gc = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
+                    .getDefaultScreenDevice().getDefaultConfiguration();
+        }
+        return gc.getDevice().getDefaultConfiguration().getBounds();
     }
 
     // ---- A selection as a barcode, full screen -------------------------------
     // "Show selection as barcode" in the log's menu, beside the QR code: the selected
     // text as a Code 128 barcode, full screen on white in the brand's dark teal, for a
-    // scanner or a phone to read off this screen. Any key, click or tap closes it.
+    // scanner or a phone to read off this screen. Esc, Enter, a click or a tap
+    // closes it.
     //
     // CODE 128, not Code 39: it carries all of printable ASCII rather than upper case,
     // digits and seven signs, and it packs a run of digits two to a symbol (code set C).
@@ -26761,6 +26817,12 @@ public class JRock {
     // One call FLIPS the state, so JRock never has to track it: the page owns the
     // chrome, including whether it is currently there.
     static native String browserToggleChrome();
+
+    // The page in full screen, for a QR code or a barcode (see fullScreenCode):
+    //   browserFullscreen(true)  -> "1\n" once the browser has gone full screen,
+    //                               "1\nalready", or "0\n<reason>" (an iPhone has none);
+    //   browserFullscreen(false) -> "1\n", leaving full screen only if true entered it.
+    static native String browserFullscreen(boolean on);
 
     // A new tab, for "Open URL in new tab" in the log, over the same wire format.
     //   browserOpenTab("<url>") -> "1\n", or "0\n<reason>" (a popup blocker, say).
