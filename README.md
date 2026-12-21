@@ -2013,8 +2013,9 @@ The log says how the field was read when that is not what was typed.
 **The dialog is sized against the screen**, so it fits a phone as well as a desktop window, with
 its **OK** button in reach. The explanation wraps to a width taken from the screen, and in the
 browser the field asks for fewer columns, since the layout stretches it to the room there is
-anyway. In the browser the URL row also carries a **Paste** button of its own, exactly like the [Bedrock API
-key](#configure-dialog-top-left-button) row: an address is pasted rather than typed, and a button
+anyway. The URL row carries a **Paste** button of its own — on the desktop as well as in the
+browser, where it works exactly like the [Bedrock API
+key](#configure-dialog-top-left-button) row's: an address is pasted rather than typed, and a button
 is one tap that no browser gesture can take away.
 
 What decides which of the two it is — and the extension the file is saved under — is the
@@ -6174,6 +6175,15 @@ waiting for.*
   the page in the browser. It is greyed out when the selection points at no address, and the log
   says what was opened, or why it could not be.
 
+  *Show URL as QR code* (**Ctrl+Shift+Q**), right under it, takes the same address and, instead
+  of opening it, **shows it as a QR code over the whole screen**: white, the code in the middle as
+  large as the screen allows, and nothing else — for a phone's camera to pick up off this screen.
+  The code is JRock's brand dark teal rather than black, still over seven times darker than the
+  white round it. **Any key, click or tap closes it.** Level M error correction, so up to 2,331
+  bytes of address fit; a longer one gets a line in the log instead. JRock draws the code
+  itself — no library, nothing sent anywhere. (In a browser, Ctrl+Shift+Q may be the browser's
+  own quit key; the menu item is always there.)
+
   *Open local file* (**Ctrl+Shift+L**) is the same idea for the other kind of address in a log:
   **select a path and
   it opens with whatever this desktop opens it with** — a `.docx` in the word processor, a `.wav`
@@ -6469,6 +6479,7 @@ second variant** of its plain twin. The same list is in the window itself, behin
 | Ctrl+Shift+I | Include a whole **folder** |
 | Ctrl+U | Fetch a URL and include what it answers with |
 | Ctrl+Shift+U | **Open** the address the log's selection points at — any part of one will do — in the default browser, or a new tab in JRock Web |
+| Ctrl+Shift+Q | **Show** that address as a **QR code**, full screen on white, for a phone to read; any key, click or tap closes it |
 | Ctrl+Shift+L | **Open** the file or folder the log's selection names, with whatever this desktop opens it with (desktop only; *L* for local) |
 | Ctrl+Space | Start recording from the microphone; again to stop and include it as `@audio` (or type it into the prompt, with Transcribe on) |
 | Ctrl+N | Narrate the selected text, or stop what is playing |

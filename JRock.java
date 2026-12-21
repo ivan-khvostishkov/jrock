@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.17.3";
+    private static final String VERSION = "6.18.0";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -5565,6 +5565,23 @@ public class JRock {
                 }
             }
         });
+        // Ctrl+Shift+Q: THE SAME ADDRESS AS A QR CODE, full screen - Q for QR, beside U,
+        // which opens it here. Says so when the selection points at none, as U does.
+        frame.getRootPane().getInputMap(javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW).put(
+                KeyStroke.getKeyStroke(KeyEvent.VK_Q,
+                        InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK),
+                "jrock-qr-url");
+        frame.getRootPane().getActionMap().put("jrock-qr-url", new AbstractAction() {
+            @Override public void actionPerformed(ActionEvent e) {
+                String url = log.selectedUrl();
+                if (url != null) {
+                    showUrlQrCode(frame, url, log);
+                } else {
+                    log.gray("Nothing to show: select an address in the log first - any "
+                            + "part of one will do.");
+                }
+            }
+        });
         // Not in the browser, which has no disk of the operator's to open anything on and no
         // shell to hand a name to - the same reason its menu has no such item.
         if (!isCheerpJ()) {
@@ -5767,6 +5784,12 @@ public class JRock {
             String url = log.selectedUrl();
             if (url != null) openUrlInNewTab(url, log);
         });
+        // And the same address as a QR code, full screen, for a phone to read off this
+        // screen instead of opening it here (see showUrlQrCode). Ctrl+Shift+Q.
+        javax.swing.JMenuItem qrUrlItem = addMenuItem(logMenu, QR_URL_LABEL, () -> {
+            String url = log.selectedUrl();
+            if (url != null) showUrlQrCode(frame, url, log);
+        });
         // Beside it, for the other kind of address in the log: a file on this machine.
         // Greyed out unless the WHOLE selection looks like a local name, and nothing is
         // started until the click has found something there (see localPathIn). Not in
@@ -5820,6 +5843,7 @@ public class JRock {
                 exportRtfItem.setEnabled(selected);
                 exportDocxItem.setEnabled(selected);
                 openUrlItem.setEnabled(selected && log.selectedUrl() != null);
+                qrUrlItem.setEnabled(openUrlItem.isEnabled());
                 if (openFileItem != null) {
                     openFileItem.setEnabled(localPathIn(log.selectedText()) != null);
                 }
@@ -10730,8 +10754,9 @@ public class JRock {
     }
 
     // A field with a "Paste" button beside it, the way dirRow gives one a "Browse..."
-    // button. For the browser only: the API key row, and the URL the Fetch URL dialog
-    // asks for. what names the thing in the tooltip ("key", "address").
+    // button: the API key row and the backup password in the browser, and the URL the
+    // Fetch URL dialog asks for everywhere. what names the thing in the tooltip ("key",
+    // "address").
     //
     // The long-press menu (addPasteMenu) is already on those fields, and on a phone a
     // long press is a gesture competing with the browser's own - the iOS text callout,
@@ -10742,7 +10767,7 @@ public class JRock {
     private static javax.swing.JPanel pasteRow(javax.swing.text.JTextComponent field,
                                                String what) {
         JButton paste = new JButton("Paste");
-        paste.setToolTipText("Paste the " + what + " from the browser's clipboard");
+        paste.setToolTipText("Paste the " + what + " from the clipboard");
         paste.addActionListener(ev -> {
             clipboardPaste(field, null);        // no log to write to in a modal dialog
             field.requestFocusInWindow();
@@ -11634,6 +11659,8 @@ public class JRock {
         java.awt.Window parent = dialog.getOwner();
         if (parent == null || !parent.isShowing() || !dialog.isShowing()) return;
         if (parent.getWidth() < 50 || parent.getHeight() < 50) return;  // a hidden owner
+        // The QR code is the screen on purpose (see showUrlQrCode): no margin, no border.
+        if ("qrCode".equals(dialog.getName())) return;
         wrapButtonRows(dialog);
         // The wrapping button row is a few pixels taller than the row it replaced, and
         // the dialog was packed before it: grown to what it now wants, or Configure's
@@ -12359,6 +12386,8 @@ public class JRock {
         keys.add(new String[] {"Ctrl+U", "Fetch a URL and include what it answers with"});
         keys.add(new String[] {"Ctrl+Shift+U",
                 "Open the address the log's selection points at (any part of one will do)"});
+        keys.add(new String[] {"Ctrl+Shift+Q", "Show that address as a QR code, full "
+                + "screen, for a phone to read; any key or tap closes it"});
         if (!isCheerpJ()) {
             keys.add(new String[] {"Ctrl+Shift+L", "Open the file or folder the log's "
                     + "selection names, with whatever this desktop opens it with"});
@@ -18177,6 +18206,356 @@ public class JRock {
         return null;
     }
 
+    // ---- A URL as a QR code, full screen ------------------------------------
+    // "Show URL as QR code" in the log's menu, beside Open URL in new tab: the address
+    // the selection points at, drawn as a QR code in the middle of a white screen with
+    // nothing else on it, for a phone's camera to read off this one. Any key, click or
+    // tap closes it.
+    //
+    // DARK TEAL, NOT BLACK: the brand's own dark (BRAND_DARK), which is a little over
+    // seven times darker than the white round it - as much contrast as a reader needs,
+    // and still JRock's. Level M error correction (15% of it may be lost), byte mode,
+    // the smallest version that holds the address.
+
+    // The modules of text's QR code, [row][column], true for a dark one - without the
+    // quiet zone, which the painter leaves round it. forcedMask 0-7 uses that mask, -1
+    // picks the one the standard's penalty rules like best. null when text is too long
+    // for any version (2331 bytes at level M).
+    static final String QR_URL_LABEL = "Show URL as QR code";
+
+    static boolean[][] qrCode(String text, int forcedMask) {
+        byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+        int version = 1;
+        for (;; version++) {
+            if (version > 40) return null;
+            int bits = 4 + (version < 10 ? 8 : 16) + 8 * bytes.length;
+            if (bits <= qrDataCodewords(version) * 8) break;
+        }
+        int capacity = qrDataCodewords(version) * 8;
+        java.util.BitSet bs = new java.util.BitSet();
+        int[] n = {0};
+        java.util.function.BiConsumer<Integer, Integer> put = (value, len) -> {
+            for (int i = len - 1; i >= 0; i--) bs.set(n[0]++, ((value >>> i) & 1) != 0);
+        };
+        put.accept(0b0100, 4);                                   // byte mode
+        put.accept(bytes.length, version < 10 ? 8 : 16);
+        for (byte b : bytes) put.accept(b & 0xFF, 8);
+        put.accept(0, Math.min(4, capacity - n[0]));             // terminator
+        put.accept(0, (8 - n[0] % 8) % 8);
+        for (int pad = 0xEC; n[0] < capacity; pad ^= 0xEC ^ 0x11) put.accept(pad, 8);
+        byte[] data = new byte[capacity / 8];
+        for (int i = 0; i < n[0]; i++) if (bs.get(i)) data[i >>> 3] |= (byte) (0x80 >>> (i & 7));
+
+        byte[] codewords = qrWithEcc(data, version);
+        int size = version * 4 + 17;
+        boolean[][] dark = new boolean[size][size];
+        boolean[][] fixed = new boolean[size][size];
+        qrFunctionPatterns(dark, fixed, version);
+        // The codewords, in the zigzag of two-module columns from the bottom right.
+        int i = 0;
+        for (int right = size - 1; right >= 1; right -= 2) {
+            if (right == 6) right = 5;
+            for (int vert = 0; vert < size; vert++) {
+                for (int j = 0; j < 2; j++) {
+                    int x = right - j;
+                    boolean upward = ((right + 1) & 2) == 0;
+                    int y = upward ? size - 1 - vert : vert;
+                    if (!fixed[y][x] && i < codewords.length * 8) {
+                        dark[y][x] = ((codewords[i >>> 3] >>> (7 - (i & 7))) & 1) != 0;
+                        i++;
+                    }
+                }
+            }
+        }
+        int mask = forcedMask;
+        if (mask < 0) {
+            int best = Integer.MAX_VALUE;
+            for (int m = 0; m < 8; m++) {
+                qrApplyMask(dark, fixed, m);
+                qrFormatBits(dark, fixed, m);
+                int p = qrPenalty(dark);
+                if (p < best) { best = p; mask = m; }
+                qrApplyMask(dark, fixed, m);                     // XOR: undoes it
+            }
+        }
+        qrApplyMask(dark, fixed, mask);
+        qrFormatBits(dark, fixed, mask);
+        return dark;
+    }
+
+    // Level M's error correction codewords per block, and its number of blocks, by version.
+    private static final int[] QR_ECC_PER_BLOCK = { -1,
+            10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26,
+            26, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28 };
+    private static final int[] QR_BLOCKS = { -1,
+            1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16,
+            17, 17, 18, 20, 21, 23, 25, 26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49 };
+
+    // The modules left for codewords once the finders, timing, alignment, format and
+    // version patterns have theirs.
+    private static int qrRawModules(int version) {
+        int result = (16 * version + 128) * version + 64;
+        if (version >= 2) {
+            int align = version / 7 + 2;
+            result -= (25 * align - 10) * align - 55;
+            if (version >= 7) result -= 36;
+        }
+        return result;
+    }
+
+    private static int qrDataCodewords(int version) {
+        return qrRawModules(version) / 8 - QR_ECC_PER_BLOCK[version] * QR_BLOCKS[version];
+    }
+
+    // data split into the version's blocks, each followed by its Reed-Solomon codewords,
+    // and the blocks interleaved a codeword at a time.
+    private static byte[] qrWithEcc(byte[] data, int version) {
+        int blocks = QR_BLOCKS[version], eccLen = QR_ECC_PER_BLOCK[version];
+        int raw = qrRawModules(version) / 8;
+        int shortBlocks = blocks - raw % blocks, shortLen = raw / blocks;
+        byte[] divisor = qrDivisor(eccLen);
+        byte[][] all = new byte[blocks][];
+        for (int i = 0, k = 0; i < blocks; i++) {
+            int len = shortLen - eccLen + (i < shortBlocks ? 0 : 1);
+            byte[] dat = java.util.Arrays.copyOfRange(data, k, k + len);
+            k += len;
+            byte[] block = new byte[shortLen + 1];
+            System.arraycopy(dat, 0, block, 0, len);
+            byte[] ecc = qrRemainder(dat, divisor);
+            System.arraycopy(ecc, 0, block, block.length - eccLen, eccLen);
+            all[i] = block;
+        }
+        byte[] out = new byte[raw];
+        int o = 0;
+        for (int i = 0; i < shortLen + 1; i++) {
+            for (int j = 0; j < blocks; j++) {
+                // A short block has no codeword where the long ones have their last data one.
+                if (i != shortLen - eccLen || j >= shortBlocks) out[o++] = all[j][i];
+            }
+        }
+        return out;
+    }
+
+    private static byte[] qrDivisor(int degree) {
+        byte[] result = new byte[degree];
+        result[degree - 1] = 1;
+        int root = 1;
+        for (int i = 0; i < degree; i++) {
+            for (int j = 0; j < degree; j++) {
+                result[j] = (byte) qrMultiply(result[j] & 0xFF, root);
+                if (j + 1 < degree) result[j] ^= result[j + 1];
+            }
+            root = qrMultiply(root, 0x02);
+        }
+        return result;
+    }
+
+    private static byte[] qrRemainder(byte[] data, byte[] divisor) {
+        byte[] result = new byte[divisor.length];
+        for (byte b : data) {
+            int factor = (b ^ result[0]) & 0xFF;
+            System.arraycopy(result, 1, result, 0, result.length - 1);
+            result[result.length - 1] = 0;
+            for (int i = 0; i < result.length; i++) {
+                result[i] ^= (byte) qrMultiply(divisor[i] & 0xFF, factor);
+            }
+        }
+        return result;
+    }
+
+    // x times y in GF(2^8) modulo x^8 + x^4 + x^3 + x^2 + 1.
+    private static int qrMultiply(int x, int y) {
+        int z = 0;
+        for (int i = 7; i >= 0; i--) {
+            z = (z << 1) ^ ((z >>> 7) * 0x11D);
+            z ^= ((y >>> i) & 1) * x;
+        }
+        return z;
+    }
+
+    private static void qrSet(boolean[][] dark, boolean[][] fixed, int x, int y, boolean on) {
+        dark[y][x] = on;
+        fixed[y][x] = true;
+    }
+
+    private static void qrFunctionPatterns(boolean[][] dark, boolean[][] fixed, int version) {
+        int size = dark.length;
+        for (int i = 0; i < size; i++) {
+            qrSet(dark, fixed, 6, i, i % 2 == 0);
+            qrSet(dark, fixed, i, 6, i % 2 == 0);
+        }
+        int[][] finders = { {3, 3}, {size - 4, 3}, {3, size - 4} };
+        for (int[] f : finders) {
+            for (int dy = -4; dy <= 4; dy++) {
+                for (int dx = -4; dx <= 4; dx++) {
+                    int x = f[0] + dx, y = f[1] + dy;
+                    int dist = Math.max(Math.abs(dx), Math.abs(dy));
+                    if (x >= 0 && x < size && y >= 0 && y < size) {
+                        qrSet(dark, fixed, x, y, dist != 2 && dist != 4);
+                    }
+                }
+            }
+        }
+        if (version > 1) {
+            int count = version / 7 + 2;
+            int step = (version * 8 + count * 3 + 5) / (count * 4 - 4) * 2;
+            int[] pos = new int[count];
+            pos[0] = 6;
+            for (int i = count - 1, p = size - 7; i >= 1; i--, p -= step) pos[i] = p;
+            for (int i = 0; i < count; i++) {
+                for (int j = 0; j < count; j++) {
+                    if ((i == 0 && j == 0) || (i == 0 && j == count - 1)
+                            || (i == count - 1 && j == 0)) continue;    // the finders' corners
+                    for (int dy = -2; dy <= 2; dy++) {
+                        for (int dx = -2; dx <= 2; dx++) {
+                            qrSet(dark, fixed, pos[i] + dx, pos[j] + dy,
+                                    Math.max(Math.abs(dx), Math.abs(dy)) != 1);
+                        }
+                    }
+                }
+            }
+        }
+        qrFormatBits(dark, fixed, 0);                        // reserves them; drawn again later
+        if (version >= 7) {
+            int rem = version;
+            for (int i = 0; i < 12; i++) rem = (rem << 1) ^ ((rem >>> 11) * 0x1F25);
+            int bits = version << 12 | rem;
+            for (int i = 0; i < 18; i++) {
+                boolean on = ((bits >>> i) & 1) != 0;
+                int a = size - 11 + i % 3, b = i / 3;
+                qrSet(dark, fixed, a, b, on);
+                qrSet(dark, fixed, b, a, on);
+            }
+        }
+    }
+
+    // Level M (00) and the mask, BCH-coded, in both copies; and the dark module.
+    private static void qrFormatBits(boolean[][] dark, boolean[][] fixed, int mask) {
+        int size = dark.length;
+        int data = mask;                                     // M is 00
+        int rem = data;
+        for (int i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+        int bits = (data << 10 | rem) ^ 0x5412;
+        java.util.function.IntPredicate bit = i -> ((bits >>> i) & 1) != 0;
+        for (int i = 0; i <= 5; i++) qrSet(dark, fixed, 8, i, bit.test(i));
+        qrSet(dark, fixed, 8, 7, bit.test(6));
+        qrSet(dark, fixed, 8, 8, bit.test(7));
+        qrSet(dark, fixed, 7, 8, bit.test(8));
+        for (int i = 9; i < 15; i++) qrSet(dark, fixed, 14 - i, 8, bit.test(i));
+        for (int i = 0; i < 8; i++) qrSet(dark, fixed, size - 1 - i, 8, bit.test(i));
+        for (int i = 8; i < 15; i++) qrSet(dark, fixed, 8, size - 15 + i, bit.test(i));
+        qrSet(dark, fixed, 8, size - 8, true);
+    }
+
+    private static void qrApplyMask(boolean[][] dark, boolean[][] fixed, int mask) {
+        for (int y = 0; y < dark.length; y++) {
+            for (int x = 0; x < dark.length; x++) {
+                if (fixed[y][x]) continue;
+                boolean flip;
+                switch (mask) {
+                    case 0:  flip = (x + y) % 2 == 0; break;
+                    case 1:  flip = y % 2 == 0; break;
+                    case 2:  flip = x % 3 == 0; break;
+                    case 3:  flip = (x + y) % 3 == 0; break;
+                    case 4:  flip = (x / 3 + y / 2) % 2 == 0; break;
+                    case 5:  flip = x * y % 2 + x * y % 3 == 0; break;
+                    case 6:  flip = (x * y % 2 + x * y % 3) % 2 == 0; break;
+                    default: flip = ((x + y) % 2 + x * y % 3) % 2 == 0; break;
+                }
+                if (flip) dark[y][x] = !dark[y][x];
+            }
+        }
+    }
+
+    // The standard's four penalties: runs of five or more alike, 2x2 blocks alike,
+    // finder-like 1:1:3:1:1 runs with light either side, and dark far from half.
+    private static int qrPenalty(boolean[][] dark) {
+        int size = dark.length, penalty = 0, darkCount = 0;
+        for (int pass = 0; pass < 2; pass++) {
+            for (int a = 0; a < size; a++) {
+                int run = 0;
+                boolean last = false;
+                int pattern = 0;                              // the last 11 modules, as bits
+                for (int b = 0; b < size + 4; b++) {
+                    boolean on = b < size && (pass == 0 ? dark[a][b] : dark[b][a]);
+                    if (b < size) {
+                        if (b > 0 && on == last) {
+                            run++;
+                            if (run == 5) penalty += 3; else if (run > 5) penalty++;
+                        } else {
+                            run = 1;
+                        }
+                        last = on;
+                    }
+                    // Past the edge counts as light, for the pattern's light side.
+                    pattern = ((pattern << 1) | (on ? 1 : 0)) & 0x7FF;
+                    if (b >= 10 && (pattern == 0b10111010000 || pattern == 0b00001011101)) {
+                        penalty += 40;
+                    }
+                }
+            }
+        }
+        for (int y = 0; y < size; y++) {
+            for (int x = 0; x < size; x++) {
+                if (dark[y][x]) darkCount++;
+                if (x + 1 < size && y + 1 < size && dark[y][x] == dark[y][x + 1]
+                        && dark[y][x] == dark[y + 1][x] && dark[y][x] == dark[y + 1][x + 1]) {
+                    penalty += 3;
+                }
+            }
+        }
+        int total = size * size;
+        int k = (Math.abs(darkCount * 20 - total * 10) + total - 1) / total - 1;
+        return penalty + k * 10;
+    }
+
+    // The QR code of url over the whole screen: white, the code in the middle as large as
+    // the screen's short side allows with its four-module quiet zone, and nothing else.
+    // Any key, click or tap closes it. Says in the log when the address is too long.
+    static void showUrlQrCode(JFrame frame, String url, LogView log) {
+        boolean[][] code = qrCode(url, -1);
+        if (code == null) {
+            log.gray("Too long for a QR code: " + shownUrl(url) + ".");
+            return;
+        }
+        java.awt.Rectangle screen = frame.getGraphicsConfiguration().getBounds();
+        javax.swing.JDialog d = new javax.swing.JDialog(frame);
+        d.setName("qrCode");
+        d.setUndecorated(true);
+        javax.swing.JComponent canvas = new javax.swing.JComponent() {
+            @Override protected void paintComponent(java.awt.Graphics g) {
+                g.setColor(java.awt.Color.WHITE);
+                g.fillRect(0, 0, getWidth(), getHeight());
+                int modules = code.length + 8;                // with the quiet zone
+                int cell = Math.max(1, Math.min(getWidth(), getHeight()) * 9 / 10 / modules);
+                int side = cell * code.length;
+                int x0 = (getWidth() - side) / 2, y0 = (getHeight() - side) / 2;
+                g.setColor(BRAND_DARK);
+                for (int y = 0; y < code.length; y++) {
+                    for (int x = 0; x < code.length; x++) {
+                        if (code[y][x]) g.fillRect(x0 + x * cell, y0 + y * cell, cell, cell);
+                    }
+                }
+            }
+        };
+        canvas.setName("qrCanvas");
+        canvas.setOpaque(true);
+        canvas.setFocusable(true);
+        canvas.addKeyListener(new java.awt.event.KeyAdapter() {
+            @Override public void keyPressed(java.awt.event.KeyEvent e) {
+                e.consume();
+                d.dispose();
+            }
+        });
+        canvas.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mousePressed(java.awt.event.MouseEvent e) { d.dispose(); }
+        });
+        d.setContentPane(canvas);
+        d.setBounds(screen);
+        d.setVisible(true);
+        canvas.requestFocusInWindow();
+    }
+
     // Opens url in a new browser tab: the hosting page's, in the browser, and the
     // default browser's on the desktop. Says in the log what it did.
     private static void openUrlInNewTab(String url, LogView log) {
@@ -18245,7 +18624,9 @@ public class JRock {
         panel.add(what, BorderLayout.NORTH);
         javax.swing.JPanel row = new javax.swing.JPanel(new BorderLayout(6, 0));
         row.add(new javax.swing.JLabel("URL:"), BorderLayout.WEST);
-        row.add(isCheerpJ() ? pasteRow(urlF, "address") : urlF, BorderLayout.CENTER);
+        // Paste everywhere, not only in the browser: an address is practically always
+        // pasted, and a button beside the field says so where Ctrl+V does not.
+        row.add(pasteRow(urlF, "address"), BorderLayout.CENTER);
 
         // Which internet protocol to fetch over, said outright rather than left to the
         // system: a site that answers differently over IPv4 and IPv6, or a network where
