@@ -1490,7 +1490,7 @@ from inside the running application, and different for every way of launching it
 | `log-scroll$` | the log's **Scroll mode** | `false` |
 | `include-pdf-as$` / `include-rtf-as$` | which [conversion](#multimodal-includes-ctrli) §14 an include uses | page images, and Markdown |
 | `include-pdf-page-limit$` | how many pages of a PDF an include takes, from the first | `0`: every page |
-| `include-mp4-frames$` / `include-mp4-audio$` | how many frames an MP4 is included as, and whether each brings 10 s of its sound | `5`, and `true` |
+| `include-mp4-frames$` / `include-mp4-audio-seconds$` | how many frames an MP4 is included as, and how many seconds of its sound each brings (`0` for none; `include-mp4-audio$` true/false from before 6.17.2 still reads as 10/0) | `5`, and `10` |
 | `include-processed-copies$` | copy each picked file into `includes/` | `true` |
 | `include-markdown-references$` | write a `![...](name)` above an include | `true` |
 | `include-missing-stops-send$` | refuse a send whose include has gone | `true` |
@@ -1762,9 +1762,9 @@ JPEGs):
      the video at equal intervals, each from the middle of its stretch — so 5 frames are at 10%,
      30%, 50%, 70% and 90% of the way through. They are written to `__JRock/includes/` as
      `<name>.mp4.ffmpeg.001.png` and on, and included as `@img`, downscaled to **Images DPI**
-     like any copied picture. With **MP4 audio** on (Configure, **on** by default) each frame is
-     followed by the **10 seconds of sound centred on it** — moved in to fit at the start and end
-     of the video — cut to a mono mp3 (`<name>.mp4.ffmpeg.001.mp3` and on) and included as
+     like any copied picture. Each frame is then followed by **the seconds of sound centred on
+     it** that Configure → Files → MP4 asks for — *seconds of sound per frame*: none, 5, **10** (the
+     default), 20 or 30 — moved in to fit at the start and end of the video — cut to a mono mp3 (`<name>.mp4.ffmpeg.001.mp3` and on) and included as
      `@audio`, exactly as a picked mp3 or a [recording](#recording-from-the-microphone-ctrlspace)
      §31 is. The prompt then reads picture, sound, picture, sound. A video with no sound track
      gets its frames alone.

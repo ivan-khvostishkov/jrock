@@ -12,7 +12,11 @@
   - `jrock-web/sw.js`: `const VERSION`
 - Say the new version number in the reply that reports the change.
 - Tests: `cd tests && LANG=C.UTF-8 LC_ALL=C.UTF-8 xvfb-run -a -s "-screen 0 1280x1024x24" mvn -B -q test`.
-  Without xpdf installed, `JRockAutomationDocTest` and `JRockXpdfIncludeTest` fail; nothing else should.
+  `JRockAutomationDocTest` and `JRockXpdfIncludeTest` need **xpdf's** `pdftohtml` and `pdftotext`
+  on PATH - not Poppler's, which Ubuntu installs under the same names and which takes other options
+  and writes no folder of pages. Without xpdf's, those two fail and nothing else should. To get them
+  (as the Tests workflow does; needs dl.xpdfreader.com):
+  `curl -sSL https://dl.xpdfreader.com/xpdf-tools-linux-4.06.tar.gz | tar xz -C /opt && cp /opt/xpdf-tools-linux-4.06/bin64/pdftohtml /opt/xpdf-tools-linux-4.06/bin64/pdftotext /usr/local/bin/`
 - **The README's ending never changes.** Its last lines are always the build hashes
   block, then "Or, if you want to modify the source and run it in place (no build step):",
   then a `sh` block whose only line is `java JRock.java`. Insert new material anywhere

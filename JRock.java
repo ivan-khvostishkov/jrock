@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.17.1";
+    private static final String VERSION = "6.17.2";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -1620,11 +1620,14 @@ public class JRock {
     private static final int[] MP4_FRAMES_OPTIONS = { 1, 2, 3, 4, 5, 10 };
     private static final int MP4_FRAMES_DEFAULT = 5;
     private static volatile int mp4Frames = MP4_FRAMES_DEFAULT;
-    // Whether each MP4 frame is followed by MP4_AUDIO_SECONDS of the video's sound around
-    // it, as @audio: true or false, and absent is true (see includeMp4).
+    // How many seconds of the video's sound follow each MP4 frame, as @audio, centred on
+    // it - 0 for none (see includeMp4). Kept as include-mp4-audio-seconds; a folder from
+    // before 6.17.2 has include-mp4-audio, true or false, which reads as 10 or 0.
+    private static final String CONFIG_MP4_AUDIO_SECONDS = "include-mp4-audio-seconds";
     private static final String CONFIG_MP4_AUDIO = "include-mp4-audio";
-    private static final int MP4_AUDIO_SECONDS = 10;
-    private static volatile boolean mp4Audio = true;
+    private static final int[] MP4_AUDIO_OPTIONS = { 0, 5, 10, 20, 30 };
+    private static final int MP4_AUDIO_DEFAULT = 10;
+    private static volatile int mp4AudioSeconds = MP4_AUDIO_DEFAULT;
     // Whether every include gets a Markdown reference above its token - an image's
     // "![...](name)", any other file's "[...](name)" - naming the file and saying what
     // it is: true or false, and absent is true (see includeOne).
@@ -1772,7 +1775,13 @@ public class JRock {
             rtfIncludeMode = RTF_AS_TEXT.equalsIgnoreCase(trimmed(settings.get(CONFIG_RTF_MODE)))
                     ? RTF_AS_TEXT : RTF_AS_MARKDOWN;
             mp4Frames = mp4FramesOf(settings.get(CONFIG_MP4_FRAMES));
-            mp4Audio = !"false".equalsIgnoreCase(trimmed(settings.get(CONFIG_MP4_AUDIO)));
+            String audioSeconds = trimmed(settings.get(CONFIG_MP4_AUDIO_SECONDS));
+            if (audioSeconds != null && audioSeconds.matches("\\d{1,3}")) {
+                mp4AudioSeconds = Integer.parseInt(audioSeconds);
+            } else {
+                mp4AudioSeconds = "false".equalsIgnoreCase(
+                        trimmed(settings.get(CONFIG_MP4_AUDIO))) ? 0 : MP4_AUDIO_DEFAULT;
+            }
             includeMarkdownRefs = !"false".equalsIgnoreCase(trimmed(settings.get(CONFIG_MARKDOWN_REFS)));
             includeProcessedCopies =
                     !"false".equalsIgnoreCase(trimmed(settings.get(CONFIG_PROCESSED_COPIES)));
@@ -1902,7 +1911,7 @@ public class JRock {
         appendSetting(text, CONFIG_PDF_PAGE_LIMIT, String.valueOf(pdfPageLimit));
         appendSetting(text, CONFIG_RTF_MODE, rtfIncludeMode);
         appendSetting(text, CONFIG_MP4_FRAMES, String.valueOf(mp4Frames));
-        appendSetting(text, CONFIG_MP4_AUDIO, String.valueOf(mp4Audio));
+        appendSetting(text, CONFIG_MP4_AUDIO_SECONDS, String.valueOf(mp4AudioSeconds));
         appendSetting(text, CONFIG_MARKDOWN_REFS, String.valueOf(includeMarkdownRefs));
         appendSetting(text, CONFIG_PROCESSED_COPIES, String.valueOf(includeProcessedCopies));
         appendSetting(text, CONFIG_MISSING_STOPS_SEND, String.valueOf(missingIncludeStopsSend));
@@ -4214,8 +4223,9 @@ public class JRock {
         if (mp4Frames != MP4_FRAMES_DEFAULT) {
             log.gray("MP4 frames: " + mp4Frames + " (default " + MP4_FRAMES_DEFAULT + ")");
         }
-        if (!mp4Audio) {
-            log.gray("MP4 audio: off");
+        if (mp4AudioSeconds != MP4_AUDIO_DEFAULT) {
+            log.gray("MP4 audio: " + (mp4AudioSeconds == 0 ? "none"
+                    : mp4AudioSeconds + " s per frame") + " (default " + MP4_AUDIO_DEFAULT + " s)");
         }
         // Same rule: a backup being taken by itself is worth a line, so its zips in the
         // working directory are no surprise.
@@ -9944,15 +9954,25 @@ public class JRock {
         javax.swing.JPanel mp4FramesRow = new javax.swing.JPanel(new BorderLayout(12, 0));
         mp4FramesRow.add(mp4FramesF, BorderLayout.WEST);
         mp4FramesRow.add(new javax.swing.JLabel("frames, with ffmpeg"), BorderLayout.CENTER);
-        javax.swing.JCheckBox mp4AudioF = new javax.swing.JCheckBox(
-                "MP4 audio: " + MP4_AUDIO_SECONDS + " s of sound around each frame", mp4Audio);
-        mp4AudioF.setName("mp4Audio");
+        // THE SOUND AS A NUMBER OF SECONDS, on one line like the frames: a dropdown and a
+        // few words, where a sentence on a checkbox wrapped onto two lines on a phone.
+        javax.swing.JComboBox<String> mp4AudioF = new javax.swing.JComboBox<>();
+        for (int n : MP4_AUDIO_OPTIONS) mp4AudioF.addItem(n == 0 ? "none" : String.valueOf(n));
+        mp4AudioF.setName("mp4AudioSeconds");
+        mp4AudioF.setSelectedItem(mp4AudioSeconds == 0 ? "none" : String.valueOf(mp4AudioSeconds));
+        if (mp4AudioF.getSelectedIndex() < 0) {
+            mp4AudioF.addItem(String.valueOf(mp4AudioSeconds));
+            mp4AudioF.setSelectedItem(String.valueOf(mp4AudioSeconds));
+        }
         mp4AudioF.setFont(mp4AudioF.getFont().deriveFont(java.awt.Font.PLAIN));
-        mp4AudioF.setToolTipText("Each frame of an MP4 is followed in the prompt by the "
-                + MP4_AUDIO_SECONDS + " seconds of its sound centred on it, cut by ffmpeg as "
-                + "an mp3 and included as @audio, the way a recording is - picture, sound, "
-                + "picture, sound. For a model that listens; a video with no sound gets "
-                + "the pictures alone.");
+        mp4AudioF.setToolTipText("How many seconds of its sound follow each frame of an MP4 "
+                + "in the prompt, centred on the frame - cut by ffmpeg as an mp3 and "
+                + "included as @audio, the way a recording is: picture, sound, picture, "
+                + "sound. For a model that listens; none gives the pictures alone, and a "
+                + "video with no sound gets them alone anyway.");
+        javax.swing.JPanel mp4AudioRow = new javax.swing.JPanel(new BorderLayout(12, 0));
+        mp4AudioRow.add(mp4AudioF, BorderLayout.WEST);
+        mp4AudioRow.add(new javax.swing.JLabel("seconds of sound per frame"), BorderLayout.CENTER);
         javax.swing.JCheckBox refsF = new javax.swing.JCheckBox(
                 "Markdown reference above each include", includeMarkdownRefs);
         refsF.setName("includeMarkdownRefs");
@@ -9962,7 +9982,7 @@ public class JRock {
                 + "[Text: ...](notes.txt) for anything else. A model reads it as the "
                 + "file's place in the text, and the DOCX export places a picture there.");
         javax.swing.JCheckBox cacheF = new javax.swing.JCheckBox(
-                "Local prompt cache: answer a request sent before from __JRock/messages/",
+                "Local prompt cache from __JRock/messages/",
                 promptCacheOn);
         cacheF.setName("promptCacheOn");
         cacheF.setFont(cacheF.getFont().deriveFont(java.awt.Font.PLAIN));
@@ -10022,7 +10042,7 @@ public class JRock {
         // told exactly what a mouse is told.
         for (javax.swing.JCheckBox box : new javax.swing.JCheckBox[] {
                 autoBackupF, refsF, copiesF, missingF, cacheF, openExportF,
-                transcribeF, alwaysOnF, mp4AudioF }) {
+                transcribeF, alwaysOnF }) {
             if (box != null && box.getToolTipText() != null) {
                 explains(box, box.getText(), box.getToolTipText());
             }
@@ -10212,7 +10232,7 @@ public class JRock {
                 isCheerpJ() ? pasteRow(backupPasswordF, "password") : backupPasswordF);
         // One line, a phone's width; the reason is the tooltip.
         javax.swing.JLabel backupHint = hint(backupPassword() != null
-                ? "Set: backups are AES-256" : "Recommended: backups hold the key");
+                ? "Set: backups are AES-256" : "Password is recommended: backups hold the key");
         backupHint.setToolTipText(backupPassword() != null
                 ? "Backups are encrypted (AES-256). Paste a new password to change it."
                 : "A backup holds your Bedrock key. Paste a password to encrypt every "
@@ -10286,7 +10306,7 @@ public class JRock {
         addRow(fileTypes, c, row++, "", pdfPageLimitRow);
         addSection(fileTypes, c, row++, "RTF",  rtfModeRow);
         addSection(fileTypes, c, row++, "MP4",  mp4FramesRow);
-        addRow(fileTypes, c, row++, "", mp4AudioF);
+        addRow(fileTypes, c, row++, "", mp4AudioRow);
         // NO NOTES UNDER THE ROWS: where an include is written, and which types need
         // processed copies, are the Help window's (see configNotes) - two paragraphs at
         // the foot of this tab made it the one that scrolled on a phone, and the rows are
@@ -10615,7 +10635,9 @@ public class JRock {
         rtfIncludeMode = rtfModeF.getSelectedIndex() == 1 ? RTF_AS_TEXT : RTF_AS_MARKDOWN;
         Object frames = mp4FramesF.getSelectedItem();
         if (frames instanceof Integer) { mp4Frames = (Integer) frames; }
-        mp4Audio = mp4AudioF.isSelected();
+        Object audioChoice = mp4AudioF.getSelectedItem();
+        mp4AudioSeconds = audioChoice == null || "none".equals(audioChoice) ? 0
+                : Integer.parseInt(audioChoice.toString());
         includeMarkdownRefs = refsF.isSelected();
         includeProcessedCopies = copiesF.isSelected();
         missingIncludeStopsSend = missingF.isSelected();
@@ -17084,7 +17106,7 @@ public class JRock {
 
     private static String mp4FilterLabel() {
         return "MP4 videos, as " + mp4Frames + " frame image" + (mp4Frames == 1 ? "" : "s")
-                + (mp4Audio ? " with " + MP4_AUDIO_SECONDS + " s of sound each" : "")
+                + (mp4AudioSeconds > 0 ? " with " + mp4AudioSeconds + " s of sound each" : "")
                 + ", with ffmpeg (*.mp4)";
     }
 
@@ -19470,7 +19492,7 @@ public class JRock {
     // 10%, 30%, 50%, 70% and 90% - never the very first frame, which is so often a black
     // one or a title card.
     //
-    // With mp4Audio on, each frame is followed by MP4_AUDIO_SECONDS of the video's sound
+    // With mp4AudioSeconds above 0, each frame is followed by that much of the video's sound
     // centred on it (moved in to fit at either end) as an mp3, included as @audio the
     // way a recording or a picked mp3 is - so the prompt reads picture, sound, picture,
     // sound, and the model hears what was said while it sees what was shown. A video with
@@ -19506,9 +19528,9 @@ public class JRock {
         }
 
         int count = mp4Frames;
-        boolean sound = mp4Audio;
+        boolean sound = mp4AudioSeconds > 0;
         log.gray("Cutting " + count + " frame(s)" + (sound ? ", each with "
-                + MP4_AUDIO_SECONDS + " s of sound," : "") + " out of " + shown(video.getFileName()) + " ("
+                + mp4AudioSeconds + " s of sound," : "") + " out of " + shown(video.getFileName()) + " ("
                 + String.format(java.util.Locale.ROOT, "%.1f", seconds) + " s) with ffmpeg.");
         // In prompt order: a frame, then its sound when there is any.
         java.util.List<Path> parts = new java.util.ArrayList<>();
@@ -19558,7 +19580,7 @@ public class JRock {
                 + shown(video.getFileName()) + ".");
     }
 
-    // The MP4_AUDIO_SECONDS of sound centred on middle, as a mono mp3 at out - moved in to
+    // The mp4AudioSeconds of sound centred on middle, as a mono mp3 at out - moved in to
     // fit when middle is near either end, and the whole of it for a shorter video. Null
     // when ffmpeg wrote nothing, which is what a video without a sound track gives.
     //
@@ -19566,7 +19588,7 @@ public class JRock {
     // ten seconds of it is then 80 KB rather than the 1.7 MB of a CD-quality wav.
     private static Path mp4AudioClip(String exe, String source, double seconds, double middle,
                                      Path out, LogView log) {
-        double length = Math.min(MP4_AUDIO_SECONDS, seconds);
+        double length = Math.min(Math.max(1, mp4AudioSeconds), seconds);
         double start = Math.max(0, Math.min(middle - length / 2, seconds - length));
         String from = String.format(java.util.Locale.ROOT, "%.3f", start);
         String span = String.format(java.util.Locale.ROOT, "%.3f", length);
