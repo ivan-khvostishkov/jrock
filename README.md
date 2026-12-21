@@ -1362,7 +1362,11 @@ The folder holds:
   included (see [**Narrate**](#narrate-and-record-the-speaker-and-the-microphone-windows-and-the-browser) §31 and
   [**recording from the microphone**](#recording-from-the-microphone-ctrlspace) §31).
 
-  These three — `includes/`, `urls/` and `wav/` — are what [**Cleanup JRock
+- `__JRock/camera/` — what **Take photo from camera...** took, `photo-<date>-<time>.jpg` at the
+  camera's own size (the include is a downscaled copy in `includes/`). Originals, so the cleanup
+  below leaves them.
+
+  The three before it — `includes/`, `urls/` and `wav/` — are what [**Cleanup JRock
   files...**](#cleaning-up-the-window-menu) sweeps by age, along with the backup zips. They hold
   material; everything else in the folder is record, and is never touched.
 - `__JRock/jrock-context-menus.reg` and `__JRock/jrock-context-menus-removed.reg` — on Windows,
@@ -1465,6 +1469,7 @@ from inside the running application, and different for every way of launching it
 | `narrate-device$` / `narrate-voice$` | the one speaker, and the voice | nothing set — [Narrate](#narrate-and-record-the-speaker-and-the-microphone-windows-and-the-browser) §31 says so |
 | `crackle$` | which tone crackles on that speaker while a model thinks | none at all |
 | `record-device$` | the one microphone | nothing set — [Ctrl+Space](#recording-from-the-microphone-ctrlspace) §31 lists them |
+| `camera-device$` | the camera *Take photo from camera...* uses | the default camera (the back one on a phone) |
 | `record-transcribe$` | transcribe a recording into the prompt | `false`: include it as audio |
 | `record-always-on$` | [Mic always on](#mic-always-on) §31 | `false` |
 | `duplex$` | full or half duplex: whether the microphone hears while JRock speaks | full |
@@ -1780,6 +1785,19 @@ JPEGs):
    reading order. `__JRock/` itself is never gone into, nor a link
    to a folder. A file of any other type is skipped, and the log says so for each. The log
    then gives the count of files included and skipped.
+
+   **Take photo from camera...** (prompt context menu, third) is the way in for a picture that is
+   not a file yet — the letter on the desk, the label on the jar. **In the browser** the page
+   shows the camera live over the window, and **Take photo** or **Cancel** is yours: on a phone
+   it is the back camera unless another is chosen. **On the desktop**, where Java has no camera
+   of its own, ffmpeg takes one frame a second after the camera starts (so its exposure has
+   settled) — DirectShow on Windows, AVFoundation on macOS, video4linux on Linux — and JRock
+   shows it with **Include**, **Retake** and **Cancel**. Either way the photo is saved as
+   `__JRock/camera/photo-<date>-<time>.jpg` and included from there exactly as a picked image
+   is, downscaled to **Images DPI**. Which camera is **Configure → Files → Camera**, under
+   Images: an editable list that is filled in when it is opened, as the microphone's is, kept
+   per folder as `camera-device$`; empty is the default camera. ffmpeg missing on the desktop
+   is said, with where to get it, as for an MP4.
 
    **Without the dialog: drop or paste.** A file dragged onto the window is included as Ctrl+I
    includes it, and a folder as Include directory does. **Ctrl+V in the prompt** does the same
@@ -5118,8 +5136,8 @@ its `/` and `-`, and the dialog scrolls one way only — down.
 | Tab | Holds | Kept in |
 |---|---|---|
 | **General** | working directory, prompts directory, API key, demo mode, endpoint, model (and where its prices are set), the model timeout | `bedrock-key.txt`, and `jrock-config.txt` for the rest |
+| **Files** | the three include switches (Markdown references, processed copies, whether a missing include stops a send), then in: Images DPI, the **Camera** for *Take photo from camera...*, how a PDF is included, how an RTF is — out: whether an exported DOCX or RTF opens | `jrock-config.txt` |
 | **History** | your name with Clock beside it, the Append limit with its extra answers, the Log display limit, the local prompt cache | `jrock-config.txt` |
-| **Files** | the three include switches (Markdown references, processed copies, whether a missing include stops a send), then in: Images DPI, how a PDF is included, how an RTF is, processed copies, Markdown references, whether a missing include stops a send — out: whether an exported DOCX or RTF opens | `jrock-config.txt` |
 | **Audio** | the speaker, the voices, the crackle, the microphone, transcribe, [Mic always on](#mic-always-on) §31 | `jrock-config.txt` — **absent in the browser**, which has neither to choose |
 | **Backup** | the autobackup of the log, and the backup password | `jrock-config.txt`, and `backup-password.txt` |
 | **Help** | [one window of prose](#help-the-button-on-the-first-line): the shortcuts, the folder, the notes | — |

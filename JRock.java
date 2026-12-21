@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.15.1";
+    private static final String VERSION = "6.16.0";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -1214,6 +1214,9 @@ public class JRock {
     // made (see the Narrate and Record sections) - so this folder grows with the talking,
     // which is why "Cleanup JRock files..." sweeps it by age like the two above.
     private static Path wavDir()           { return jrockDir().resolve("wav"); }
+    // Photos taken with "Take photo from camera...", one JPEG each, kept as a recording
+    // is kept in wav/ (see takePhoto).
+    private static Path cameraDir()        { return jrockDir().resolve("camera"); }
     // The two settings files (see "Settings files"): the credential on its own, and
     // everything else beside it.
     private static Path keyFile()          { return jrockDir().resolve("bedrock-key.txt"); }
@@ -1427,6 +1430,9 @@ public class JRock {
     private static final String CONFIG_RECEIVE_LIMIT = "receive-limit";
     // The same for the one microphone Ctrl+Space records from.
     private static final String CONFIG_RECORD_DEVICE = "record-device";
+    // The camera "Take photo from camera..." uses: its name as the list shows it, or empty
+    // for the default one (see cameraNames).
+    private static final String CONFIG_CAMERA = "camera-device";
     // Whether a recording is transcribed into the prompt rather than included: true or
     // false, and absent is false.
     private static final String CONFIG_RECORD_TRANSCRIBE = "record-transcribe";
@@ -1659,6 +1665,8 @@ public class JRock {
             narrateVoice = (voice == null) ? "" : voice.trim();
             String mic = settings.get(CONFIG_RECORD_DEVICE);
             recordDevice = (mic == null) ? "" : mic.trim();
+            String camera = settings.get(CONFIG_CAMERA);
+            cameraDevice = (camera == null) ? "" : camera.trim();
             recordTranscribe = "true".equalsIgnoreCase(settings.get(CONFIG_RECORD_TRANSCRIBE));
             micAlwaysOn = "true".equalsIgnoreCase(settings.get(CONFIG_RECORD_ALWAYS_ON));
             halfDuplex = "half".equalsIgnoreCase(trimmed(settings.get(CONFIG_DUPLEX)));
@@ -1779,6 +1787,7 @@ public class JRock {
         appendSetting(text, CONFIG_CRACKLE, crackleTone);            // blank: left out
         appendSetting(text, CONFIG_NARRATE_VOICE, narrateVoiceName(narrateVoice));
         appendSetting(text, CONFIG_RECORD_DEVICE, recordDevice);     // likewise
+        appendSetting(text, CONFIG_CAMERA, cameraDevice);             // blank: the default
         if (transcribeAvailable()) {
             appendSetting(text, CONFIG_RECORD_TRANSCRIBE, String.valueOf(recordTranscribe));
         }
@@ -5730,6 +5739,10 @@ public class JRock {
         // showIncludeDirectoryDialog).
         addMenuItem(promptMenu, "Include directory...",
                 () -> showIncludeDirectoryDialog(frame, input, log, extendMode.isSelected()));
+        // The third way in, for a picture that is not a file yet: the camera (see
+        // takePhoto) - the document on the desk, the label on the jar.
+        addMenuItem(promptMenu, "Take photo from camera...",
+                () -> takePhoto(frame, input, log, extendMode.isSelected()));
         // The same include for a file that is not on this machine: the address is
         // fetched into __JRock/urls/ and included from there, as text or as a picture
         // according to what it answered with (see fetchUrl).
@@ -10097,6 +10110,22 @@ public class JRock {
         addRow(fileTypes, c, row++, "", copiesF);
         addRow(fileTypes, c, row++, "", missingF);
         addSection(fileTypes, c, row++, "Images", dpiRow);
+        // THE CAMERA "Take photo from camera..." uses, under Images because a photo is one:
+        // listed when the list is opened, as the microphone is (see listOnOpen), and kept
+        // per folder; empty is the default camera - the back one, on a phone.
+        javax.swing.JComboBox<String> cameraF =
+                new javax.swing.JComboBox<>(new String[] { cameraDevice });
+        cameraF.setName("cameraDevice");
+        cameraF.setEditable(true);
+        cameraF.setSelectedItem(cameraDevice);
+        cameraF.setFont(cameraF.getFont().deriveFont(java.awt.Font.PLAIN));
+        cameraF.getEditor().getEditorComponent()
+                .setFont(cameraF.getFont().deriveFont(java.awt.Font.PLAIN));
+        cameraF.setToolTipText("The camera \"Take photo from camera...\" uses. Open the list "
+                + "to see this " + (isCheerpJ() ? "browser's" : "machine's") + " cameras; "
+                + "empty the field for the default one.");
+        listOnOpen(cameraF, () -> cameraNames());
+        addSection(fileTypes, c, row++, "Camera", cameraF);
         addSection(fileTypes, c, row++, "PDF *",  pdfModeRow);
         addRow(fileTypes, c, row++, "", pdfPageLimitRow);
         addSection(fileTypes, c, row++, "RTF *",  rtfModeRow);
@@ -10209,8 +10238,8 @@ public class JRock {
         };
         fields.setName("configureTabs");
         fields.addTab(CONFIGURE_GENERAL_TAB, topAligned(general));
-        fields.addTab(CONFIGURE_HISTORY_TAB, topAligned(history));
         fields.addTab(CONFIGURE_FILES_TAB, topAligned(fileTypes));
+        fields.addTab(CONFIGURE_HISTORY_TAB, topAligned(history));
         if (row > 0) fields.addTab(CONFIGURE_AUDIO_TAB, topAligned(audio));
         fields.addTab(CONFIGURE_BACKUP_TAB, topAligned(backup));
         // The window's size and place are not a tab here any more: they are applied by a
@@ -10461,6 +10490,8 @@ public class JRock {
             recordDevice = (mic == null) ? "" : mic.toString().trim();
         }
         if (transcribeF != null) recordTranscribe = transcribeF.isSelected();
+        Object camera = cameraF.getEditor().getItem();
+        cameraDevice = (camera == null) ? "" : camera.toString().trim();
         if (rateF != null) recordRate = recordRateOf(String.valueOf(rateF.getSelectedItem()));
         if (cuesF != null) recordCues = cuesF.isSelected();
         if (alwaysOnF != null) micAlwaysOn = alwaysOnF.isSelected();
@@ -11964,6 +11995,9 @@ public class JRock {
             + "named for the moment it was made: narration-<date>-<time>.wav, "
             + "recording-<date>-<time>.wav, and transcribe-<date>-<time>.wav where a "
             + "recording was transcribed into the prompt rather than included.\n\n"
+            + "camera/ - what \"Take photo from camera...\" took, photo-<date>-<time>.jpg, "
+            + "at the camera's own size; the include is a downscaled copy in includes/. "
+            + "These are originals, so the cleanup below leaves them.\n\n"
             + "Those three folders - includes/, urls/ and wav/ - are what \"Cleanup JRock "
             + "files...\" sweeps by age, along with the backup zips. They hold material; "
             + "everything else here is record, and nothing touches it.\n\n"
@@ -19014,6 +19048,257 @@ public class JRock {
         }
     }
 
+    // ---- A photo, from a camera -------------------------------------------------------
+    // TAKE PHOTO FROM CAMERA: the third way a picture gets into the prompt, after a file
+    // and a folder - for the one that is not a file yet: the letter on the desk, the label
+    // on the jar, the screen of another device. Saved as __JRock/camera/photo-<date>-
+    // <time>.jpg and included from there exactly as a picked image is, so Images DPI and
+    // the folder's other include settings apply to it as to any picture.
+    //
+    // IN THE BROWSER the page does it: a live preview over the window, the chosen camera
+    // (the back one on a phone, by default), and Take photo / Cancel - the operator aims,
+    // and decides. ON THE DESKTOP, where Java has no camera of its own, ffmpeg takes one
+    // frame - after a second, so the camera has set its exposure - and JRock shows it with
+    // Include, Retake and Cancel. ffmpeg is the one JRock already uses for MP4 frames, and
+    // the one tool that speaks to a camera on Windows (DirectShow), macOS (AVFoundation)
+    // and Linux (video4linux) alike.
+    static String cameraDevice = "";
+
+    private static final java.time.format.DateTimeFormatter PHOTO_STAMP =
+            java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
+
+    static void takePhoto(JFrame frame, JTextArea input, LogView log, boolean extend) {
+        String exe = isCheerpJ() ? null : findOnPath("ffmpeg");
+        if (!isCheerpJ() && exe == null) {
+            ffmpegMissing(frame, log);
+            return;
+        }
+        String device = cameraDevice;
+        log.gray("Taking a photo with " + (device.isEmpty() ? "the default camera" : device)
+                + " ...");
+        new SwingWorker<Path, Void>() {
+            private String problem;
+
+            @Override protected Path doInBackground() {
+                try {
+                    byte[] jpeg = isCheerpJ() ? browserPhoto(device) : desktopPhoto(frame, exe, device);
+                    if (jpeg == null) return null;   // cancelled: nothing to say
+                    Path dir = cameraDir();
+                    Files.createDirectories(dir);
+                    Path file = dir.resolve("photo-" + java.time.LocalDateTime.now()
+                            .format(PHOTO_STAMP) + ".jpg");
+                    for (int n = 2; Files.exists(file); n++) {
+                        file = dir.resolve("photo-" + java.time.LocalDateTime.now()
+                                .format(PHOTO_STAMP) + "-" + n + ".jpg");
+                    }
+                    Files.write(file, jpeg);
+                    return file;
+                } catch (IOException | RuntimeException ex) {
+                    problem = ex.getMessage() != null ? ex.getMessage() : ex.toString();
+                    return null;
+                }
+            }
+
+            @Override protected void done() {
+                Path photo;
+                try {
+                    photo = get();
+                } catch (Exception ex) {
+                    photo = null;
+                    problem = String.valueOf(ex.getMessage());
+                }
+                if (photo == null) {
+                    log.gray(problem == null ? "No photo taken." : "No photo: " + problem);
+                    log.gray("");
+                    return;
+                }
+                log.gray("Photo saved as " + shown(photo));
+                includeFile(new IncludeAction(frame, input, log, extend, false, false), photo);
+                log.gray("");
+            }
+        }.execute();
+    }
+
+    // The page's photo: null when the operator cancelled the preview.
+    private static byte[] browserPhoto(String device) throws IOException {
+        String[] reply;
+        try {
+            reply = bridgeReply(browserCameraPhoto(device));
+        } catch (Throwable noBridge) {
+            throw new IOException("this page has no camera - it was served before the jar had "
+                    + "one (see Java_JRock_browserCameraPhoto in jrock-web/index.html)");
+        }
+        if (!"1".equals(reply[0])) {
+            if ("cancelled".equals(reply[1].trim())) return null;
+            throw new IOException(reply[1].trim());
+        }
+        try {
+            return java.util.Base64.getDecoder().decode(reply[1].trim());
+        } catch (IllegalArgumentException bad) {
+            throw new IOException("the page's photo was not a picture");
+        }
+    }
+
+    // ffmpeg's photo, shown before it is kept: Include keeps it, Retake takes another,
+    // Cancel keeps none (null).
+    private static byte[] desktopPhoto(JFrame frame, String exe, String device)
+            throws IOException {
+        while (true) {
+            Path tmp = Files.createTempFile("jrock-photo", ".jpg");
+            try {
+                java.util.List<String> command = new java.util.ArrayList<>(java.util.List.of(
+                        exe, "-hide_banner", "-loglevel", "error", "-y"));
+                command.addAll(cameraInput(device));
+                command.addAll(java.util.List.of("-ss", "1", "-frames:v", "1", "-q:v", "2",
+                        tmp.toString()));
+                String said = run(command, 30);
+                if (!Files.isRegularFile(tmp) || Files.size(tmp) == 0) {
+                    throw new IOException("ffmpeg took no photo" + (said.isBlank() ? ""
+                            : ": " + said.trim().lines().reduce((a, b) -> b).orElse("")));
+                }
+                byte[] jpeg = Files.readAllBytes(tmp);
+                int[] choice = { -1 };
+                onEdt(() -> choice[0] = askAboutPhoto(frame, jpeg));
+                if (choice[0] == 0) return jpeg;     // Include
+                if (choice[0] != 1) return null;     // Cancel, or closed
+                // Retake: round again
+            } finally {
+                Files.deleteIfExists(tmp);
+            }
+        }
+    }
+
+    private static int askAboutPhoto(JFrame frame, byte[] jpeg) {
+        javax.swing.ImageIcon icon;
+        try {
+            java.awt.image.BufferedImage image = javax.imageio.ImageIO.read(
+                    new java.io.ByteArrayInputStream(jpeg));
+            if (image == null) return 2;
+            java.awt.Rectangle screen = java.awt.GraphicsEnvironment
+                    .getLocalGraphicsEnvironment().getMaximumWindowBounds();
+            double scale = Math.min(1.0, Math.min((screen.width - 120) / (double) image.getWidth(),
+                    (screen.height - 220) / (double) image.getHeight()));
+            int w = Math.max(1, (int) (image.getWidth() * scale));
+            int h = Math.max(1, (int) (image.getHeight() * scale));
+            icon = new javax.swing.ImageIcon(image.getScaledInstance(w, h,
+                    java.awt.Image.SCALE_SMOOTH));
+        } catch (IOException unreadable) {
+            return 2;
+        }
+        Object[] options = { "Include", "Retake", "Cancel" };
+        return javax.swing.JOptionPane.showOptionDialog(frame, new javax.swing.JLabel(icon),
+                "Take photo from camera", javax.swing.JOptionPane.DEFAULT_OPTION,
+                javax.swing.JOptionPane.PLAIN_MESSAGE, null, options, options[0]);
+    }
+
+    // ffmpeg's input for a camera, by the name the list shows (see cameraNames), or the
+    // default one when the name is empty.
+    static java.util.List<String> cameraInput(String device) throws IOException {
+        String os = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT);
+        if (os.contains("win")) {
+            String name = device;
+            if (name.isEmpty()) {
+                java.util.List<String> all = cameraNames();
+                if (all.isEmpty()) throw new IOException("this machine has no camera ffmpeg can see");
+                name = all.get(0);
+            }
+            return java.util.List.of("-f", "dshow", "-i", "video=" + name);
+        }
+        if (os.contains("mac")) {
+            return java.util.List.of("-f", "avfoundation", "-framerate", "30",
+                    "-i", device.isEmpty() ? "0" : device);
+        }
+        // Linux: "/dev/video0 (name)" in the list; the device file is what ffmpeg wants.
+        String file = device.isEmpty() ? "/dev/video0" : device.split(" ", 2)[0];
+        return java.util.List.of("-f", "v4l2", "-i", file);
+    }
+
+    // The cameras, by name, for the Configure dialog's list: the page's in a browser, and
+    // what ffmpeg (or, on Linux, /sys) says on the desktop. Empty when there are none, or
+    // none can be asked about.
+    static java.util.List<String> cameraNames() {
+        java.util.List<String> names = new java.util.ArrayList<>();
+        try {
+            if (isCheerpJ()) {
+                String[] reply = bridgeReply(browserCameraList());
+                if ("1".equals(reply[0])) {
+                    for (String line : reply[1].split("\n")) {
+                        if (!line.isBlank()) names.add(line.trim());
+                    }
+                }
+                return names;
+            }
+            String os = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT);
+            if (!os.contains("win") && !os.contains("mac")) {
+                java.io.File[] devices = new java.io.File("/sys/class/video4linux").listFiles();
+                if (devices != null) {
+                    java.util.Arrays.sort(devices);
+                    for (java.io.File d : devices) {
+                        String name = readFileQuietly(d.toPath().resolve("name"));
+                        names.add("/dev/" + d.getName()
+                                + (name == null || name.isBlank() ? "" : " (" + name.trim() + ")"));
+                    }
+                }
+                return names;
+            }
+            String exe = findOnPath("ffmpeg");
+            if (exe == null) return names;
+            java.util.List<String> command = os.contains("win")
+                    ? java.util.List.of(exe, "-hide_banner", "-list_devices", "true", "-f", "dshow",
+                            "-i", "dummy")
+                    : java.util.List.of(exe, "-hide_banner", "-f", "avfoundation",
+                            "-list_devices", "true", "-i", "");
+            String listing = run(command, 15);
+            boolean video = !os.contains("mac");
+            for (String line : listing.split("\r?\n")) {
+                if (os.contains("mac")) {
+                    if (line.contains("video devices")) { video = true; continue; }
+                    if (line.contains("audio devices")) { video = false; continue; }
+                    java.util.regex.Matcher m = java.util.regex.Pattern
+                            .compile("\\[(\\d+)\\] (.+)$").matcher(line);
+                    if (video && m.find() && !m.group(2).startsWith("Capture screen")) {
+                        names.add(m.group(2).trim());
+                    }
+                } else {
+                    java.util.regex.Matcher m = java.util.regex.Pattern
+                            .compile("\"([^\"]+)\" \\(video\\)").matcher(line);
+                    if (m.find()) names.add(m.group(1));
+                }
+            }
+        } catch (IOException | RuntimeException | UnsatisfiedLinkError none) {
+            // none to offer; the field still takes a name typed in
+        }
+        return names;
+    }
+
+    // A command run to the end (or killed at the limit), its output and errors as text.
+    private static String run(java.util.List<String> command, int seconds) throws IOException {
+        Process p = new ProcessBuilder(command).redirectErrorStream(true).start();
+        p.getOutputStream().close();
+        StringBuilder out = new StringBuilder();
+        Thread reader = new Thread(() -> {
+            try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(
+                    p.getInputStream(), StandardCharsets.UTF_8))) {
+                for (String line; (line = r.readLine()) != null; ) out.append(line).append('\n');
+            } catch (IOException ignored) {
+                // what was read is what there is
+            }
+        }, "jrock-run");
+        reader.setDaemon(true);
+        reader.start();
+        try {
+            if (!p.waitFor(seconds, java.util.concurrent.TimeUnit.SECONDS)) {
+                p.destroyForcibly();
+                throw new IOException(command.get(0) + " did not finish in " + seconds + " s");
+            }
+            reader.join(2000);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new IOException("interrupted");
+        }
+        synchronized (out) { return out.toString(); }
+    }
+
     // ---- MP4 as frame images (ffmpeg) ----------------------------------------
     // Cuts mp4Frames still frames out of a video with the ffmpeg on PATH and includes
     // each as @img. The video is split into that many equal stretches and the frame in
@@ -25825,6 +26110,11 @@ public class JRock {
     // and a WAV put through one is a WAV no longer. There is no device to choose, as
     // there is no output device for narration: the browser picks the microphone, and its
     // own site settings are where that is changed.
+    // The page's cameras, one name a line: "1\n<name>\n<name>...". And a photo from the
+    // one named (empty for the default - the back camera on a phone), taken by the
+    // operator in a live preview the page shows: "1\n<base64 JPEG>", or "0\ncancelled".
+    static native String browserCameraList();
+    static native String browserCameraPhoto(String name);
     static native String browserMicStart();
     static native String browserMicStop();
 

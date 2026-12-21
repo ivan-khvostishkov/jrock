@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>JRock 6.15.1 in the browser</title>
+  <title>JRock 6.16.0 in the browser</title>
 
   <!-- The tab's icon, and a phone home screen's: the same rounded teal "JR" tile the
        program's own window wears, drawn by .github/build/Favicon.java from the same
@@ -193,6 +193,19 @@
       background: var(--panel);
     }
     #promptEditor[data-open="yes"] { display: flex; }
+    /* The camera's live preview (see Java_JRock_browserCameraPhoto): over everything, like
+       the editor, the picture filling what is left under the bar. */
+    #cameraBox {
+      position: fixed; inset: 0; z-index: 50;
+      display: none; flex-direction: column; background: #000;
+    }
+    #cameraBox[data-open="yes"] { display: flex; }
+    #cameraBox .bar {
+      display: flex; align-items: center; gap: 8px; flex: 0 0 auto;
+      padding: 10px 12px; background: var(--bg);
+    }
+    #cameraBox .bar strong { font-size: 14px; flex: 1 1 auto; min-width: 0; }
+    #cameraBox video { flex: 1 1 auto; width: 100%; min-height: 0; object-fit: contain; }
     #promptEditor .bar {
       display: flex; align-items: center; gap: 8px; flex: 0 0 auto;
       padding: 10px 12px; border-bottom: 1px solid var(--border);
@@ -246,7 +259,7 @@
 
 <body>
   <header>
-    <h1><a class="brand" href="https://github.com/ivan-khvostishkov/jrock" target="_blank" rel="noopener">JRock</a> in the browser<span class="version" id="webVersion">v6.15.1</span></h1>
+    <h1><a class="brand" href="https://github.com/ivan-khvostishkov/jrock" target="_blank" rel="noopener">JRock</a> in the browser<span class="version" id="webVersion">v6.16.0</span></h1>
     <span class="spacer"></span>
     <button id="filesBtn" class="secondary">Files...</button>
     <button id="runBtn" disabled>Run JRock</button>
@@ -334,6 +347,18 @@
               aria-label="Prompt text"></textarea>
     <div class="foot" id="promptEditorFoot">Your keyboard, autocorrect and spelling are
       the device's own here. Save puts the text back into JRock.</div>
+  </div>
+
+  <!-- The camera, for "Take photo from camera..." in JRock's prompt menu: a live preview,
+       and the operator decides when (see Java_JRock_browserCameraPhoto). -->
+  <div id="cameraBox" data-open="no" role="dialog" aria-modal="true"
+       aria-label="Take a photo">
+    <div class="bar">
+      <strong>Camera</strong>
+      <button id="cameraCancel" class="secondary" type="button">Cancel</button>
+      <button id="cameraTake" type="button">Take photo</button>
+    </div>
+    <video id="cameraVideo" autoplay muted playsinline></video>
   </div>
 
   <footer id="bottom">Unmodified JRock bytecode - the same <code>jrock.jar</code> as the desktop release - running on CheerpJ, which runs Java as WebAssembly inside this tab. There is no JRock server: Bedrock calls go out through this page's own <code>fetch()</code> straight to AWS, and nothing goes anywhere else. Need a key? Make a short-term one in the <a href="https://console.aws.amazon.com/bedrock-mantle/api-keys" target="_blank" rel="noopener">AWS console</a>: it expires by itself, so a tab left open somewhere does not keep a working key.</footer>
@@ -794,7 +819,7 @@
       // THE PAGE'S VERSION, the same as jrock.jar's (VERSION in JRock.java) and sw.js's -
       // checked by JRockWebVersionTest, so the three cannot drift apart. It is in the
       // header, and in the browser tab's title.
-      var WEB_VERSION = "6.15.1";
+      var WEB_VERSION = "6.16.0";
       document.title = "JRock " + WEB_VERSION + " in the browser";
 
       if ("serviceWorker" in navigator && window.isSecureContext) {
@@ -1374,6 +1399,82 @@
       // start and end: the prompt's selection, which the editor opens with - the same
       // text selected in both, so "Select all, then tap" is all of it selected here. No
       // selection (or none given) puts the caret at the end, as before.
+      // THE CAMERAS, by name, for JRock's Configure: what enumerateDevices calls them. A
+      // browser names its cameras only once it has been allowed to use one, so before
+      // that they are "Camera 1", "Camera 2" - which still pick the right one, by place.
+      async function cameraDevices() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return [];
+        var all = await navigator.mediaDevices.enumerateDevices();
+        var cams = all.filter(function (d) { return d.kind === "videoinput"; });
+        return cams.map(function (d, i) {
+          return { name: d.label || ("Camera " + (i + 1)), id: d.deviceId };
+        });
+      }
+      async function Java_JRock_browserCameraList(lib) {
+        try {
+          var cams = await cameraDevices();
+          return "1\n" + cams.map(function (c) { return c.name; }).join("\n");
+        } catch (e) {
+          return "0\n" + ((e && e.message) ? e.message : e);
+        }
+      }
+
+      // A PHOTO, TAKEN BY THE OPERATOR: the named camera (or, with no name, the one facing
+      // away from the screen - a phone's back camera, which is the one that photographs
+      // a document), shown live over everything until Take photo or Cancel. The frame is
+      // the camera's own size, as a JPEG; JRock saves and includes it.
+      async function Java_JRock_browserCameraPhoto(lib, name) {
+        var box = document.getElementById("cameraBox");
+        var video = document.getElementById("cameraVideo");
+        var take = document.getElementById("cameraTake");
+        var cancel = document.getElementById("cameraCancel");
+        if (!box || !video || !take || !cancel) return "0\nthis page has no camera view";
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          return "0\nthis browser gives a page no camera";
+        }
+        var stream = null;
+        try {
+          var video0 = { width: { ideal: 1920 }, height: { ideal: 1080 } };
+          var wanted = name ? String(name) : "";
+          var chosen = null;
+          if (wanted) {
+            var cams = await cameraDevices();
+            chosen = cams.find(function (c) { return c.name === wanted; }) || null;
+          }
+          video0 = chosen ? Object.assign(video0, { deviceId: { exact: chosen.id } })
+                          : Object.assign(video0, { facingMode: "environment" });
+          stream = await navigator.mediaDevices.getUserMedia({ video: video0, audio: false });
+          video.srcObject = stream;
+          box.setAttribute("data-open", "yes");
+          await video.play().catch(function () {});
+          return await new Promise(function (settle) {
+            function close(reply) {
+              box.setAttribute("data-open", "no");
+              take.removeEventListener("click", onTake);
+              cancel.removeEventListener("click", onCancel);
+              settle(reply);
+            }
+            function onTake() {
+              var c = document.createElement("canvas");
+              c.width = video.videoWidth || 1280;
+              c.height = video.videoHeight || 720;
+              c.getContext("2d").drawImage(video, 0, 0, c.width, c.height);
+              var url = c.toDataURL("image/jpeg", 0.92);
+              close("1\n" + url.substring(url.indexOf(",") + 1));
+            }
+            function onCancel() { close("0\ncancelled"); }
+            take.addEventListener("click", onTake);
+            cancel.addEventListener("click", onCancel);
+          });
+        } catch (e) {
+          box.setAttribute("data-open", "no");
+          return "0\n" + ((e && e.message) ? e.message : e);
+        } finally {
+          if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+          video.srcObject = null;
+        }
+      }
+
       async function openPromptEditor(text, start, end) {
         var box = document.getElementById("promptEditor");
         var area = document.getElementById("promptEditorText");
@@ -2131,6 +2232,8 @@
         Java_JRock_browserEditPrompt: Java_JRock_browserEditPrompt,
         Java_JRock_browserEditPromptOnTap: Java_JRock_browserEditPromptOnTap,
         Java_JRock_browserPromptZone: Java_JRock_browserPromptZone,
+        Java_JRock_browserCameraList: Java_JRock_browserCameraList,
+        Java_JRock_browserCameraPhoto: Java_JRock_browserCameraPhoto,
         Java_JRock_browserScaleImage: Java_JRock_browserScaleImage,
         Java_JRock_browserPdfOpen: Java_JRock_browserPdfOpen,
         Java_JRock_browserPdfRenderPage: Java_JRock_browserPdfRenderPage,
