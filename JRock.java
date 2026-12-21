@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.18.0";
+    private static final String VERSION = "6.19.0";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -5582,6 +5582,17 @@ public class JRock {
                 }
             }
         });
+        // Ctrl+Shift+B: THE SELECTION AS A BARCODE, full screen - B for barcode, the
+        // QR code's neighbour. showBarcode says so when there is nothing to show.
+        frame.getRootPane().getInputMap(javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW).put(
+                KeyStroke.getKeyStroke(KeyEvent.VK_B,
+                        InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK),
+                "jrock-barcode");
+        frame.getRootPane().getActionMap().put("jrock-barcode", new AbstractAction() {
+            @Override public void actionPerformed(ActionEvent e) {
+                showBarcode(frame, log.selectedText(), log);
+            }
+        });
         // Not in the browser, which has no disk of the operator's to open anything on and no
         // shell to hand a name to - the same reason its menu has no such item.
         if (!isCheerpJ()) {
@@ -5790,6 +5801,10 @@ public class JRock {
             String url = log.selectedUrl();
             if (url != null) showUrlQrCode(frame, url, log);
         });
+        // And whatever is selected as a barcode, full screen (see showBarcode): a document
+        // number, a product's EAN/GTIN, an ISBN. Ctrl+Shift+B.
+        javax.swing.JMenuItem barcodeItem = addMenuItem(logMenu, BARCODE_LABEL,
+                () -> showBarcode(frame, log.selectedText(), log));
         // Beside it, for the other kind of address in the log: a file on this machine.
         // Greyed out unless the WHOLE selection looks like a local name, and nothing is
         // started until the click has found something there (see localPathIn). Not in
@@ -5844,6 +5859,7 @@ public class JRock {
                 exportDocxItem.setEnabled(selected);
                 openUrlItem.setEnabled(selected && log.selectedUrl() != null);
                 qrUrlItem.setEnabled(openUrlItem.isEnabled());
+                barcodeItem.setEnabled(selected);
                 if (openFileItem != null) {
                     openFileItem.setEnabled(localPathIn(log.selectedText()) != null);
                 }
@@ -11659,8 +11675,8 @@ public class JRock {
         java.awt.Window parent = dialog.getOwner();
         if (parent == null || !parent.isShowing() || !dialog.isShowing()) return;
         if (parent.getWidth() < 50 || parent.getHeight() < 50) return;  // a hidden owner
-        // The QR code is the screen on purpose (see showUrlQrCode): no margin, no border.
-        if ("qrCode".equals(dialog.getName())) return;
+        // A QR code or a barcode is the screen on purpose (see fullScreenCode).
+        if (FULL_SCREEN_CODES.contains(dialog.getName())) return;
         wrapButtonRows(dialog);
         // The wrapping button row is a few pixels taller than the row it replaced, and
         // the dialog was packed before it: grown to what it now wants, or Configure's
@@ -12388,6 +12404,8 @@ public class JRock {
                 "Open the address the log's selection points at (any part of one will do)"});
         keys.add(new String[] {"Ctrl+Shift+Q", "Show that address as a QR code, full "
                 + "screen, for a phone to read; any key or tap closes it"});
+        keys.add(new String[] {"Ctrl+Shift+B", "Show the log's selection as a barcode "
+                + "(Code 128), full screen: a document number, an EAN/GTIN, an ISBN"});
         if (!isCheerpJ()) {
             keys.add(new String[] {"Ctrl+Shift+L", "Open the file or folder the log's "
                     + "selection names, with whatever this desktop opens it with"});
@@ -18518,27 +18536,45 @@ public class JRock {
             log.gray("Too long for a QR code: " + shownUrl(url) + ".");
             return;
         }
+        fullScreenCode(frame, "qrCode", (g, w, h) -> {
+            int modules = code.length + 8;                    // with the quiet zone
+            int cell = Math.max(1, Math.min(w, h) * 9 / 10 / modules);
+            int side = cell * code.length;
+            int x0 = (w - side) / 2, y0 = (h - side) / 2;
+            for (int y = 0; y < code.length; y++) {
+                for (int x = 0; x < code.length; x++) {
+                    if (code[y][x]) g.fillRect(x0 + x * cell, y0 + y * cell, cell, cell);
+                }
+            }
+        });
+    }
+
+    // Draws a code in BRAND_DARK on white, given the canvas's width and height.
+    interface CodePainter {
+        void paint(java.awt.Graphics g, int width, int height);
+    }
+
+    // The windows fullScreenCode opens, by name: fitInsideParent leaves them the whole
+    // screen rather than a margin inside it.
+    static final java.util.Set<String> FULL_SCREEN_CODES =
+            new java.util.HashSet<>(java.util.Arrays.asList("qrCode", "barcode"));
+
+    // An undecorated window the size of the screen, white, with painter's code on it and
+    // nothing else; any key, click or tap closes it. For the QR code and the barcode.
+    static void fullScreenCode(JFrame frame, String name, CodePainter painter) {
         java.awt.Rectangle screen = frame.getGraphicsConfiguration().getBounds();
         javax.swing.JDialog d = new javax.swing.JDialog(frame);
-        d.setName("qrCode");
+        d.setName(name);
         d.setUndecorated(true);
         javax.swing.JComponent canvas = new javax.swing.JComponent() {
             @Override protected void paintComponent(java.awt.Graphics g) {
                 g.setColor(java.awt.Color.WHITE);
                 g.fillRect(0, 0, getWidth(), getHeight());
-                int modules = code.length + 8;                // with the quiet zone
-                int cell = Math.max(1, Math.min(getWidth(), getHeight()) * 9 / 10 / modules);
-                int side = cell * code.length;
-                int x0 = (getWidth() - side) / 2, y0 = (getHeight() - side) / 2;
                 g.setColor(BRAND_DARK);
-                for (int y = 0; y < code.length; y++) {
-                    for (int x = 0; x < code.length; x++) {
-                        if (code[y][x]) g.fillRect(x0 + x * cell, y0 + y * cell, cell, cell);
-                    }
-                }
+                painter.paint(g, getWidth(), getHeight());
             }
         };
-        canvas.setName("qrCanvas");
+        canvas.setName(name + "Canvas");
         canvas.setOpaque(true);
         canvas.setFocusable(true);
         canvas.addKeyListener(new java.awt.event.KeyAdapter() {
@@ -18554,6 +18590,141 @@ public class JRock {
         d.setBounds(screen);
         d.setVisible(true);
         canvas.requestFocusInWindow();
+    }
+
+    // ---- A selection as a barcode, full screen -------------------------------
+    // "Show selection as barcode" in the log's menu, beside the QR code: the selected
+    // text as a Code 128 barcode, full screen on white in the brand's dark teal, for a
+    // scanner or a phone to read off this screen. Any key, click or tap closes it.
+    //
+    // CODE 128, not Code 39: it carries all of printable ASCII rather than upper case,
+    // digits and seven signs, and it packs a run of digits two to a symbol (code set C).
+    // So a 10-digit document number, the 13 digits of an EAN/GTIN or an ISBN, and an
+    // ISBN written with its hyphens all come out short - and the shorter the barcode, the
+    // wider its bars on the same screen, and the easier it scans. The text goes in as it
+    // was selected (spaces round it trimmed): select the digits alone for a scanner that
+    // looks a product number up.
+
+    static final String BARCODE_LABEL = "Show selection as barcode";
+
+    // The widths of bar, space, bar, space, bar, space for each Code 128 value 0-105
+    // (103-105 are Start A, B and C), and the stop's seven. Each adds up to 11 modules.
+    private static final String[] CODE128 = {
+        "212222", "222122", "222221", "121223", "121322", "131222", "122213", "122312",
+        "132212", "221213", "221312", "231212", "112232", "122132", "122231", "113222",
+        "123122", "123221", "223211", "221132", "221231", "213212", "223112", "312131",
+        "311222", "321122", "321221", "312212", "322112", "322211", "212123", "212321",
+        "232121", "111323", "131123", "131321", "112313", "132113", "132311", "211313",
+        "231113", "231311", "112133", "112331", "132131", "113123", "113321", "133121",
+        "313121", "211331", "231131", "213113", "213311", "213131", "311123", "311321",
+        "331121", "312113", "312311", "332111", "314111", "221411", "431111", "111224",
+        "111422", "121124", "121421", "141122", "141221", "112214", "112412", "122114",
+        "122411", "142112", "142211", "241211", "221114", "413111", "241112", "134111",
+        "111242", "121142", "121241", "114212", "124112", "124211", "411212", "421112",
+        "421211", "212141", "214121", "412121", "111143", "111341", "131141", "114113",
+        "114311", "411113", "411311", "113141", "114131", "311141", "411131", "211412",
+        "211214", "211232" };
+    private static final String CODE128_STOP = "2331112";
+
+    // text's Code 128 symbol values - start, data, checksum - or null when text holds a
+    // character outside printable ASCII, which code set B cannot carry. Runs of digits
+    // go in code set C, two to a value: a run of four or more at either end, or six or
+    // more in the middle, where switching in and out again costs two values.
+    static int[] code128Values(String text) {
+        if (text == null || text.isEmpty()) return null;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c < 32 || c > 126) return null;
+        }
+        java.util.List<Integer> v = new java.util.ArrayList<>();
+        int set = 0;                                       // 'B' or 'C' once started
+        int i = 0, n = text.length();
+        while (i < n) {
+            int run = 0;
+            while (i + run < n && Character.isDigit(text.charAt(i + run))) run++;
+            boolean edge = i == 0 || i + run == n;
+            if (run >= (edge ? 4 : 6)) {
+                // An odd run: its first digit in B, unless the text starts with it - then
+                // the last one, after the pairs, so the symbol can start straight in C.
+                if (run % 2 == 1 && i != 0) {
+                    if (set != 'B') { v.add(set == 0 ? 104 : 100); set = 'B'; }
+                    v.add(text.charAt(i) - 32);
+                    i++;
+                    run--;
+                }
+                int pairs = run / 2;
+                if (set != 'C') { v.add(set == 0 ? 105 : 99); set = 'C'; }
+                for (int p = 0; p < pairs; p++, i += 2) {
+                    v.add((text.charAt(i) - '0') * 10 + (text.charAt(i + 1) - '0'));
+                }
+            } else {
+                if (set != 'B') { v.add(set == 0 ? 104 : 100); set = 'B'; }
+                v.add(text.charAt(i) - 32);
+                i++;
+            }
+        }
+        int sum = v.get(0);
+        for (int k = 1; k < v.size(); k++) sum += v.get(k) * k;
+        v.add(sum % 103);
+        int[] out = new int[v.size()];
+        for (int k = 0; k < out.length; k++) out[k] = v.get(k);
+        return out;
+    }
+
+    // The modules of text's barcode, true for a bar, quiet zones not included; null as
+    // for code128Values.
+    static boolean[] code128(String text) {
+        int[] values = code128Values(text);
+        if (values == null) return null;
+        StringBuilder widths = new StringBuilder();
+        for (int value : values) widths.append(CODE128[value]);
+        widths.append(CODE128_STOP);
+        java.util.List<Boolean> modules = new java.util.ArrayList<>();
+        for (int k = 0; k < widths.length(); k++) {
+            for (int w = 0; w < widths.charAt(k) - '0'; w++) modules.add(k % 2 == 0);
+        }
+        boolean[] out = new boolean[modules.size()];
+        for (int k = 0; k < out.length; k++) out[k] = modules.get(k);
+        return out;
+    }
+
+    // The selection's barcode over the whole screen, like showUrlQrCode: white, the
+    // bars along the screen's long side - across a phone held upright, so they are as
+    // wide as the screen allows - and nothing else. Ten modules of quiet zone either
+    // end. Says in the log what cannot be shown.
+    static void showBarcode(JFrame frame, String selected, LogView log) {
+        String text = selected == null ? "" : selected.trim();
+        if (text.isEmpty()) {
+            log.gray("Nothing to show: select the text for the barcode in the log first.");
+            return;
+        }
+        boolean[] bars = code128(text);
+        if (bars == null) {
+            log.gray("No barcode for that: Code 128 carries letters, digits and the signs "
+                    + "on a US keyboard, on one line - nothing else.");
+            return;
+        }
+        java.awt.Rectangle screen = frame.getGraphicsConfiguration().getBounds();
+        int length = Math.max(screen.width, screen.height);
+        if (length * 9 / 10 / (bars.length + 20) < 1) {
+            log.gray("Too long for a barcode on this screen: " + text.length()
+                    + " characters.");
+            return;
+        }
+        fullScreenCode(frame, "barcode", (g, w, h) -> {
+            boolean upright = h > w;                     // bars across the long side
+            int along = upright ? h : w, across = upright ? w : h;
+            int module = Math.max(1, along * 9 / 10 / (bars.length + 20));
+            int total = module * bars.length;
+            int start = (along - total) / 2;
+            int thick = Math.min(across * 6 / 10, Math.max(total / 3, across / 4));
+            int side = (across - thick) / 2;
+            for (int k = 0; k < bars.length; k++) {
+                if (!bars[k]) continue;
+                if (upright) g.fillRect(side, start + k * module, thick, module);
+                else g.fillRect(start + k * module, side, module, thick);
+            }
+        });
     }
 
     // Opens url in a new browser tab: the hosting page's, in the browser, and the

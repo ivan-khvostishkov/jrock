@@ -13,11 +13,13 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * <em>Show URL as QR code</em> (Ctrl+Shift+Q): the encoder JRock carries itself, and the
- * full screen window it draws the code in.
+ * <em>Show URL as QR code</em> (Ctrl+Shift+Q) and <em>Show selection as barcode</em>
+ * (Ctrl+Shift+B): the encoders JRock carries itself, and the full screen window it draws
+ * either code in.
  * <p>
  * The fixed matrix below was read back by zxing-cpp when it was taken, as were codes of
- * every mask from version 1 to 40; this keeps the encoder from drifting since.
+ * every mask from version 1 to 40; this keeps the encoder from drifting since. The
+ * barcodes were read back by it too: document numbers, EAN/GTIN, ISBN with hyphens.
  */
 class JRockQrCodeTest extends JRockGuiFixture {
 
@@ -70,10 +72,36 @@ class JRockQrCodeTest extends JRockGuiFixture {
     }
 
     @Test
+    @DisplayName("a run of digits goes in code set C, two to a symbol, with the checksum")
+    void encodesDigitsCompactly() {
+        // A 10-digit document number: Start C, five pairs, checksum 1115 mod 103.
+        assertThat(JRock.code128Values("1234567890"))
+                .containsExactly(105, 12, 34, 56, 78, 90, 85);
+        // An EAN-13 / ISBN-13: six pairs in C, the odd last digit in B.
+        assertThat(JRock.code128Values("5901234123457"))
+                .containsExactly(105, 59, 1, 23, 41, 23, 45, 100, 23, 20);
+        // Hyphens and all, in B - and nothing Code 128 cannot carry.
+        assertThat(JRock.code128("978-0-306-40615-7")).isNotNull();
+        assertThat(JRock.code128("caf\u00e9")).isNull();
+        assertThat(JRock.code128("two\nlines")).isNull();
+    }
+
+    @Test
+    @DisplayName("Ctrl+Shift+B shows the selection as a barcode, full screen, and a key closes it")
+    void showsAndClosesTheBarcode() throws Exception {
+        showAndClose("Document 1234567890 is filed.", "1234567890", KeyEvent.VK_B, "barcode");
+    }
+
+    @Test
     @DisplayName("Ctrl+Shift+Q shows the selected address full screen, and any key closes it")
     void showsAndClosesTheCode() throws Exception {
+        showAndClose("Read it at https://example.com/qr on a phone.", "example", KeyEvent.VK_Q,
+                "qrCode");
+    }
+
+    private void showAndClose(String line, final String select, int key, final String name)
+            throws Exception {
         awaitReadyCount(1);
-        String line = "Read it at https://example.com/qr on a phone.";
         Object ui = field("ui").get(null);
         java.lang.reflect.Field logField = ui.getClass().getDeclaredField("log");
         logField.setAccessible(true);
@@ -88,19 +116,19 @@ class JRockQrCodeTest extends JRockGuiFixture {
             @Override
             protected Void executeInEDT() throws Exception {
                 String text = pane.getDocument().getText(0, pane.getDocument().getLength());
-                int at = text.indexOf("example.com/qr");
-                pane.select(at, at + 7);
+                int at = text.indexOf(select);
+                pane.select(at, at + select.length());
                 return null;
             }
         });
-        pressCtrlShift(KeyEvent.VK_Q);
+        pressCtrlShift(key);
 
         JDialog shown = null;
         for (int i = 0; i < 100 && shown == null; i++) {
-            shown = qrWindow();
+            shown = codeWindow(name);
             if (shown == null) Thread.sleep(100);
         }
-        assertThat(shown).describedAs("the QR code window").isNotNull();
+        assertThat(shown).describedAs("the " + name + " window").isNotNull();
         final JDialog d = shown;
         boolean covers = GuiActionRunner.execute(new GuiQuery<Boolean>() {
             @Override
@@ -122,18 +150,18 @@ class JRockQrCodeTest extends JRockGuiFixture {
         });
         boolean gone = false;
         for (int i = 0; i < 50 && !gone; i++) {
-            gone = qrWindow() == null;
+            gone = codeWindow(name) == null;
             if (!gone) Thread.sleep(100);
         }
         assertThat(gone).describedAs("closed by a key").isTrue();
     }
 
-    private static JDialog qrWindow() {
+    private static JDialog codeWindow(final String name) {
         return GuiActionRunner.execute(new GuiQuery<JDialog>() {
             @Override
             protected JDialog executeInEDT() {
                 for (Window w : Window.getWindows()) {
-                    if (w instanceof JDialog && "qrCode".equals(w.getName()) && w.isShowing()) {
+                    if (w instanceof JDialog && name.equals(w.getName()) && w.isShowing()) {
                         return (JDialog) w;
                     }
                 }

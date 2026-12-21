@@ -6184,6 +6184,16 @@ waiting for.*
   itself — no library, nothing sent anywhere. (In a browser, Ctrl+Shift+Q may be the browser's
   own quit key; the menu item is always there.)
 
+  *Show selection as barcode* (**Ctrl+Shift+B**) does the same for **whatever is selected**, as a
+  **Code 128 barcode**: a 10-digit document number, the 13 digits of an EAN/GTIN product code, an
+  ISBN with or without its hyphens. Code 128 rather than Code 39 because it carries lower case and
+  every sign on the keyboard, and packs a run of digits two to a bar pattern — so a number comes
+  out short, and a short barcode has wide bars that scan easily. On a phone held upright the
+  barcode runs down the screen, along its long side, for the same reason. The text goes in as it
+  was selected, spaces round it trimmed: for a scanner that looks a product number up, select the
+  digits alone. Text that Code 128 cannot carry (letters with accents, more than one line) gets a
+  line in the log instead. Any key, click or tap closes it.
+
   *Open local file* (**Ctrl+Shift+L**) is the same idea for the other kind of address in a log:
   **select a path and
   it opens with whatever this desktop opens it with** — a `.docx` in the word processor, a `.wav`
@@ -6480,6 +6490,7 @@ second variant** of its plain twin. The same list is in the window itself, behin
 | Ctrl+U | Fetch a URL and include what it answers with |
 | Ctrl+Shift+U | **Open** the address the log's selection points at — any part of one will do — in the default browser, or a new tab in JRock Web |
 | Ctrl+Shift+Q | **Show** that address as a **QR code**, full screen on white, for a phone to read; any key, click or tap closes it |
+| Ctrl+Shift+B | **Show** the log's selection as a **barcode** (Code 128), full screen — a document number, an EAN/GTIN, an ISBN; any key, click or tap closes it |
 | Ctrl+Shift+L | **Open** the file or folder the log's selection names, with whatever this desktop opens it with (desktop only; *L* for local) |
 | Ctrl+Space | Start recording from the microphone; again to stop and include it as `@audio` (or type it into the prompt, with Transcribe on) |
 | Ctrl+N | Narrate the selected text, or stop what is playing |
