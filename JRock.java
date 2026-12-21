@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.19.1";
+    private static final String VERSION = "6.19.2";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -27569,10 +27569,37 @@ public class JRock {
         return chatRequestBody(masked);
     }
 
-    // Masks the assistant reply text inside the raw response body, masks every long
+    // Masks the answer text inside the raw response body, masks every long
     // base64-looking value in it, and shortens the response id, which is noise either way.
+    //
+    // THE ANSWER IS MASKED WHERE IT IS, not found again by searching for it: the content
+    // string is located exactly as extractContent reads it, and that span replaced. A
+    // search needs the answer escaped the way the server escaped it, and servers differ -
+    // GPT's escapes & < > as \u0026 \u003c \u003e, which JRock's own escaping
+    // does not, so the search found nothing and the whole answer stood in the gray
+    // lines. The search is kept only for a body the span cannot be found in.
     private static String maskResponse(String rawResponse, String reply) {
-        return shortenId(maskLongBlobs(maskFirst(rawResponse, jsonEscape(reply), "<output masked>")));
+        int[] span = contentSpan(rawResponse);
+        String masked = span != null && span[1] > span[0] + 1
+                ? rawResponse.substring(0, span[0] + 1) + "<output masked>"
+                        + rawResponse.substring(span[1])
+                : maskFirst(rawResponse, jsonEscape(reply), "<output masked>");
+        return shortenId(maskLongBlobs(masked));
+    }
+
+    // The quotes round the message's "content" string - [opening, closing] - found the
+    // way extractContent finds it; null when the content is not a string, or is cut off.
+    static int[] contentSpan(String json) {
+        int msg = json.indexOf("\"message\"");
+        int c = json.indexOf("\"content\"", msg >= 0 ? msg : 0);
+        if (c < 0) return null;
+        int colon = json.indexOf(':', c);
+        if (colon < 0) return null;
+        int at = colon + 1;
+        while (at < json.length() && Character.isWhitespace(json.charAt(at))) at++;
+        if (at >= json.length() || json.charAt(at) != '"') return null;
+        int close = endOfJsonString(json, at);
+        return close < 0 ? null : new int[] { at, close };
     }
 
     // How long a JSON string value has to be before it counts as a blob rather than

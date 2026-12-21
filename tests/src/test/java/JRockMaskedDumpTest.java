@@ -90,6 +90,26 @@ class JRockMaskedDumpTest {
                 + "\"audio\":{\"data\":\"<blob masked 92 chars>\"}}}]}");
     }
 
+    @Test
+    @DisplayName("an answer the server escaped its own way is masked all the same")
+    void masksAnAnswerEscapedDifferently() throws Exception {
+        // As GPT answers: & and > escaped as \u0026 and \u003e - which JRock's own
+        // escaping writes as they are, so searching for the answer found nothing - and a
+        // content filter's fields, with "content" in their names, ahead of the message.
+        String reply = "| Category | Food & Drinks > Pantry |\n| Make | Trend \"MEAL\" GmbH & Co. KG |";
+        String response = "{\"choices\":[{\"content_filter_results\":{\"hate\": "
+                + "{\"filtered\":false,\"severity\":\"safe\"}},\"finish_reason\": \"stop\","
+                + "\"index\":0,\"message\": {\"annotations\":[],\"content\":"
+                + "\"| Category | Food \\u0026 Drinks \\u003e Pantry |\\n"
+                + "| Make | Trend \\\"MEAL\\\" GmbH \\u0026 Co. KG |\","
+                + "\"refusal\":null,\"role\":\"assistant\"}}],\"usage\":{\"prompt_tokens\":9}}";
+
+        String masked = maskResponse(response, reply);
+        assertThat(masked).contains("\"content\":\"<output masked>\",\"refusal\":null")
+                .doesNotContain("Pantry").doesNotContain("GmbH")
+                .contains("\"content_filter_results\"").contains("\"prompt_tokens\":9");
+    }
+
     private static String maskLongBlobs(String json) throws Exception {
         Method m = JRock.class.getDeclaredMethod("maskLongBlobs", String.class);
         m.setAccessible(true);
