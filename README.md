@@ -651,6 +651,15 @@ as WebAssembly), so nothing runs on a server.
   between JRock and your mail or notes, by Ctrl+C/X/V or from the context menus. A browser
   may ask permission the first time a page reads the clipboard, and some refuse reads
   outright — paste then falls back to whatever was last copied inside JRock, and says so.
+  **Copying on an iPhone** needs one more step, and the page takes it: Safari lets a page
+  write the clipboard only *during* the tap, and JRock's Copy arrives later, through Java. So a
+  tap on one of JRock's menus (or Ctrl+C) starts a clipboard write right then, with the text
+  still to come; if the item was Copy, JRock's text fills it in, and if not, it is dropped
+  after two seconds and the clipboard is left as it was.
+  **And the log has a full screen viewer** — *Full screen viewer (select and copy)...* in its
+  menu, after Copy: the whole log in a real, **read-only** text field over the tab, opened with
+  the log's own selection selected, where the phone's own handles select and its own Copy
+  copies, whatever happens to JRock's. **Done** takes the selection made there back to the log.
 - **Image includes work too.** A browser JVM has no native libraries, so nothing here may
   depend on one — JRock reads an image's dimensions from its header rather than decoding it, and
   the downscale a processed copy gets is handed to the page, whose `canvas` decodes and

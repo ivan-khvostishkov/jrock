@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.16.2";
+    private static final String VERSION = "6.17.0";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -1187,6 +1187,55 @@ public class JRock {
     private static javax.swing.JViewport viewportOf(java.awt.Component c) {
         java.awt.Container parent = c.getParent();
         return parent instanceof javax.swing.JViewport ? (javax.swing.JViewport) parent : null;
+    }
+
+    // The log, in the page's full screen box, read-only (see browserViewText): opened on
+    // the log's own selection, and leaving the log with the one made there. Off the event
+    // thread, the bridge call lasting as long as the reading does.
+    static void viewLogInPage(javax.swing.text.JTextComponent output, LogView log) {
+        String text;
+        try {
+            text = output.getDocument().getText(0, output.getDocument().getLength());
+        } catch (javax.swing.text.BadLocationException none) {
+            return;
+        }
+        int start = output.getSelectionStart(), end = output.getSelectionEnd();
+        new SwingWorker<String[], Void>() {
+            @Override protected String[] doInBackground() {
+                try {
+                    return bridgeReply(browserViewText(text, start, end, "Log"));
+                } catch (Throwable noBridge) {
+                    return new String[] { "0", "this page has no full screen viewer - it was "
+                            + "served before the jar had one" };
+                }
+            }
+
+            @Override protected void done() {
+                String[] reply;
+                try {
+                    reply = get();
+                } catch (Exception lost) {
+                    reply = new String[] { "0", String.valueOf(lost.getMessage()) };
+                }
+                if (!"1".equals(reply[0])) {
+                    if (!"cancelled".equals(reply[1].trim())) {
+                        log.gray("Could not open the full screen viewer: " + reply[1]);
+                        log.gray("");
+                    }
+                    return;
+                }
+                java.util.regex.Matcher sel = java.util.regex.Pattern
+                        .compile("^(\\d+) (\\d+)").matcher(reply[1].trim());
+                if (!sel.find()) return;
+                int s0 = Integer.parseInt(sel.group(1)), s1 = Integer.parseInt(sel.group(2));
+                int length = output.getDocument().getLength();
+                if (s0 <= s1 && s1 <= length) {
+                    // The same text selected in the log as there; the caret where it was.
+                    if (s0 < s1) output.select(s0, s1);
+                    else output.setCaretPosition(s0);
+                }
+            }
+        }.execute();
     }
 
     // A SECRET FIELD THAT IS NOT MASKED, MADE UNREADABLE: in a browser tab, where the key
@@ -5196,6 +5245,7 @@ public class JRock {
         // preferred width of both sides, and the hysteresis (one cell of the window grid)
         // is what stops it flickering on and off while a window is being dragged.
         javax.swing.JCheckBox enterTick = enterSends;
+        boolean[] enterBeforeWait = { false };   // Enter was showing when the timer took its place
         Runnable fitEnter = () -> {
             int room = buttonBar.getWidth()
                     - buttonBar.getInsets().left - buttonBar.getInsets().right;
@@ -5227,13 +5277,23 @@ public class JRock {
             javax.swing.JComponent slot = busy ? waiting : enterTick;
             javax.swing.JComponent other = busy ? enterTick : waiting;
             int width = slot.getPreferredSize().width;
-            boolean fits = slot.isVisible()
+            // The hysteresis is against a slot flickering while the window is resized,
+            // not against one coming BACK: Enter, put away for the timer, returns as it
+            // was, without a cell more of room - which a phone never has, so Enter used
+            // to be gone for good after the first answer.
+            boolean wasShown = slot.isVisible() || (slot == enterTick && enterBeforeWait[0]);
+            boolean fits = wasShown
                     ? taken + width <= room
                     : taken + width + CELL_W <= room;
             boolean changed = false;
             if (other.isVisible()) {
+                if (other == enterTick) enterBeforeWait[0] = true;
                 other.setVisible(false);
                 changed = true;
+            } else if (other == enterTick && busy) {
+                // already away
+            } else if (!busy) {
+                enterBeforeWait[0] = false;
             }
             if (fits != slot.isVisible()) {
                 slot.setVisible(fits);
@@ -5701,6 +5761,14 @@ public class JRock {
         logMenu.addSeparator();
         javax.swing.JMenuItem copyLogItem = addEditItem(logMenu, "Copy", output,
                 () -> clipboardCopy(output.getSelectedText(), log));
+        // THE LOG IN A REAL TEXT FIELD, in a browser tab: the page's full screen box, read-only,
+        // with the log's selection selected in it - where the phone's own selection
+        // handles and its own Copy work, whatever the clipboard makes of JRock's Copy.
+        // The selection made there comes back to the log (see viewLogInPage).
+        if (isCheerpJ()) {
+            addMenuItem(logMenu, "Full screen viewer (select and copy)...",
+                    () -> viewLogInPage(output, log));
+        }
         // SCROLL MODE for the log as well: no caret, and a drag moves the transcript
         // instead of selecting a line at a time. Selecting is still a menu item away -
         // Select last answer, Select shown - and Scroll mode is a tick away from off.
@@ -26135,6 +26203,9 @@ public class JRock {
     // The page's cameras, one name a line: "1\n<name>\n<name>...". And a photo from the
     // one named (empty for the default - the back camera on a phone), taken by the
     // operator in a live preview the page shows: "1\n<base64 JPEG>", or "0\ncancelled".
+    // The log in the page's full screen box, read-only, with its selection: "1\n<start>
+    // <end>" - the selection when Done was pressed - or "0\ncancelled" (see viewLogInPage).
+    static native String browserViewText(String text, int start, int end, String title);
     static native String browserCameraList();
     static native String browserCameraPhoto(String name);
     static native String browserMicStart();

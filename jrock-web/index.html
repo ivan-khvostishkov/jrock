@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>JRock 6.16.2 in the browser</title>
+  <title>JRock 6.17.0 in the browser</title>
 
   <!-- The tab's icon, and a phone home screen's: the same rounded teal "JR" tile the
        program's own window wears, drawn by .github/build/Favicon.java from the same
@@ -259,7 +259,7 @@
 
 <body>
   <header>
-    <h1><a class="brand" href="https://github.com/ivan-khvostishkov/jrock" target="_blank" rel="noopener">JRock</a> in the browser<span class="version" id="webVersion">v6.16.2</span></h1>
+    <h1><a class="brand" href="https://github.com/ivan-khvostishkov/jrock" target="_blank" rel="noopener">JRock</a> in the browser<span class="version" id="webVersion">v6.17.0</span></h1>
     <span class="spacer"></span>
     <button id="filesBtn" class="secondary">Files...</button>
     <button id="runBtn" disabled>Run JRock</button>
@@ -819,7 +819,7 @@
       // THE PAGE'S VERSION, the same as jrock.jar's (VERSION in JRock.java) and sw.js's -
       // checked by JRockWebVersionTest, so the three cannot drift apart. It is in the
       // header, and in the browser tab's title.
-      var WEB_VERSION = "6.16.2";
+      var WEB_VERSION = "6.17.0";
       document.title = "JRock " + WEB_VERSION + " in the browser";
 
       if ("serviceWorker" in navigator && window.isSecureContext) {
@@ -1091,6 +1091,9 @@
           if (fired) {
             e.preventDefault();
             if (slid) {
+              // The finger lifted on a menu item: this touchend is the gesture, and the
+              // pointer events below are the page's own, so the copy is promised here.
+              primeClipboardWrite();
               pointer("pointermove", lx, ly, { button: -1, buttons: 0 });
               pointer("pointerdown", lx, ly, { button: 0, buttons: 1 });
               pointer("pointerup",   lx, ly, { button: 0, buttons: 0 });
@@ -1229,8 +1232,71 @@
         }
       }
 
+      // A COPY PROMISED INSIDE THE TAP. Safari (and so every browser on an iPhone) lets a
+      // page write the clipboard only while the user's own gesture is being handled, and
+      // JRock's Copy reaches this page later - the tap goes to Java, Java runs the menu
+      // item, the item calls browserClipboardWrite - by which time writeText is refused,
+      // and so is the old execCommand route. (Paste works: reading the clipboard shows
+      // Safari's own Paste button, which is a gesture of its own.)
+      //
+      // So a tap that lands on one of JRock's MENUS starts a clipboard write there and
+      // then, while it still counts, with the text left as a promise (ClipboardItem takes
+      // one): if the item that tap chose was Copy, the text arrives here and fills it in;
+      // if not, the promise is refused after a moment and the clipboard is left as it was.
+      var pendingCopy = null;
+      function primeClipboardWrite() {
+        if (pendingCopy || !navigator.clipboard || !navigator.clipboard.write
+            || typeof ClipboardItem === "undefined") return;
+        var settle = {};
+        var text = new Promise(function (resolve, reject) {
+          settle.resolve = resolve; settle.reject = reject;
+        });
+        settle.timer = setTimeout(function () {
+          if (pendingCopy === settle) pendingCopy = null;
+          settle.reject(new Error("nothing was copied"));
+        }, 2000);
+        pendingCopy = settle;
+        try {
+          navigator.clipboard.write([new ClipboardItem({
+            "text/plain": text.then(function (t) { return new Blob([t], { type: "text/plain" }); })
+          })]).catch(function () { /* nothing copied, or not allowed: the clipboard is as it was */ });
+        } catch (notHere) {
+          clearTimeout(settle.timer);
+          pendingCopy = null;
+        }
+      }
+      // Whether this point is on a window over JRock's main one - a menu, a dialog.
+      function onPopupAt(x, y) {
+        var under = document.elementFromPoint(x, y);
+        var win = under && under.closest ? under.closest(".cjWindow") : null;
+        if (!win) return false;
+        var biggest = null, area = -1;
+        document.querySelectorAll(".cjWindow").forEach(function (w) {
+          var b = w.getBoundingClientRect();
+          if (b.width * b.height > area) { area = b.width * b.height; biggest = w; }
+        });
+        return win !== biggest;
+      }
+      // Ctrl+C or Cmd+C, which JRock answers the same late way: the key press is the gesture.
+      document.addEventListener("keydown", function (e) {
+        if (e.isTrusted && (e.ctrlKey || e.metaKey) && (e.key === "c" || e.key === "C"
+            || e.key === "x" || e.key === "X")) primeClipboardWrite();
+      }, true);
+      // A mouse or a finger let go on a menu: the gesture a copy can be made in.
+      document.addEventListener("pointerup", function (e) {
+        if (e.isTrusted && onPopupAt(e.clientX, e.clientY)) primeClipboardWrite();
+      }, true);
+
       async function Java_JRock_browserClipboardWrite(lib, text) {
         var s = (text === null || text === undefined) ? "" : String(text);
+        // The write started inside the tap, waiting for exactly this text.
+        if (pendingCopy) {
+          var settle = pendingCopy;
+          pendingCopy = null;
+          clearTimeout(settle.timer);
+          settle.resolve(s);
+          return "1\n";
+        }
         try {
           if (navigator.clipboard && navigator.clipboard.writeText) {
             await navigator.clipboard.writeText(s);
@@ -1475,7 +1541,26 @@
         }
       }
 
-      async function openPromptEditor(text, start, end) {
+      // THE LOG, IN THE SAME BOX, READ-ONLY: what JRock's "Full screen viewer" asks for,
+      // the backup for a copy the clipboard would not take. A real text field again, so
+      // the phone's own selection handles and its own Copy work on it - that copy is the
+      // browser's, made by the user, and nothing stands in its way. The log's selection
+      // opens selected; the one there is when Done is pressed goes back to the log:
+      // "1\n<start> <end>".
+      async function Java_JRock_browserViewText(lib, text, start, end, title) {
+        if (promptEditorBusy) return "0\nthe editor is already open";
+        var reply = await openPromptEditor(text, start, end,
+            { readOnly: true, title: title ? String(title) : "Log" });
+        if (reply.indexOf("1\n") === 0) {
+          // The text goes nowhere - it was the log's - only the selection does.
+          var rest = reply.substring(2);
+          var nl = rest.indexOf("\n");
+          return "1\n" + (nl < 0 ? rest : rest.substring(0, nl));
+        }
+        return reply;
+      }
+
+      async function openPromptEditor(text, start, end, view) {
         var box = document.getElementById("promptEditor");
         var area = document.getElementById("promptEditorText");
         var save = document.getElementById("promptEditorSave");
@@ -1484,6 +1569,20 @@
           return "0\nthis page has no prompt editor in it";
         }
         promptEditorBusy = true;
+        // As a viewer (see Java_JRock_browserViewText): read-only, its own title, and one
+        // button, Done. Put back as the editor when it closes.
+        var title = box.querySelector(".bar strong");
+        var foot = document.getElementById("promptEditorFoot");
+        var was = { title: title ? title.textContent : "", save: save.textContent,
+                    foot: foot ? foot.textContent : "" };
+        area.readOnly = !!(view && view.readOnly);
+        if (view) {
+          if (title) title.textContent = view.title || "Log";
+          save.textContent = "Done";
+          cancel.style.display = "none";
+          if (foot) foot.textContent = "Read-only. Select with the phone's own handles and "
+              + "copy with its own Copy; Done takes the selection back to JRock.";
+        }
         // Opened already when it came from a tap (see primePromptEditorAt): then only
         // the text is new, and the focus below is the one the keyboard came up for.
         primedAt = 0;
@@ -1515,6 +1614,11 @@
               box.setAttribute("data-open", "no");
               box.style.height = "";
               box.style.transform = "";
+              area.readOnly = false;
+              if (title) title.textContent = was.title;
+              save.textContent = was.save;
+              cancel.style.display = "";
+              if (foot) foot.textContent = was.foot;
               save.removeEventListener("click", onSave);
               cancel.removeEventListener("click", onCancel);
               area.removeEventListener("keydown", onKey);
@@ -2233,6 +2337,7 @@
         Java_JRock_browserEditPromptOnTap: Java_JRock_browserEditPromptOnTap,
         Java_JRock_browserPromptZone: Java_JRock_browserPromptZone,
         Java_JRock_browserCameraList: Java_JRock_browserCameraList,
+        Java_JRock_browserViewText: Java_JRock_browserViewText,
         Java_JRock_browserCameraPhoto: Java_JRock_browserCameraPhoto,
         Java_JRock_browserScaleImage: Java_JRock_browserScaleImage,
         Java_JRock_browserPdfOpen: Java_JRock_browserPdfOpen,
