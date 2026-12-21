@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.16.1";
+    private static final String VERSION = "6.16.2";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -1187,6 +1187,23 @@ public class JRock {
     private static javax.swing.JViewport viewportOf(java.awt.Component c) {
         java.awt.Container parent = c.getParent();
         return parent instanceof javax.swing.JViewport ? (javax.swing.JViewport) parent : null;
+    }
+
+    // A SECRET FIELD THAT IS NOT MASKED, MADE UNREADABLE: in a browser tab, where the key
+    // and the backup password are plain fields (a masked one is a field a phone's
+    // keyboard will not come up for - see the key row in showConfigureDialog), the text
+    // is drawn in the field's own background colour, white on white, and selected text
+    // in the selection's own colour. The caret stays, so where typing would go is still
+    // seen. On the desktop the fields are masked already, and this does nothing.
+    static void inkLikePaper(javax.swing.text.JTextComponent field) {
+        if (!isCheerpJ() || field == null) return;
+        java.awt.Color paper = field.getBackground() != null ? field.getBackground()
+                : java.awt.Color.WHITE;
+        field.setForeground(paper);
+        field.setDisabledTextColor(paper);
+        java.awt.Color selection = field.getSelectionColor();
+        if (selection != null) field.setSelectedTextColor(selection);
+        field.setCaretColor(java.awt.Color.DARK_GRAY);
     }
 
     /** The prompt's tint when it is locked: a shade off white, not a grey slab. */
@@ -9303,6 +9320,10 @@ public class JRock {
         javax.swing.text.JTextComponent keyF = isCheerpJ()
                 ? new javax.swing.JTextField(24)
                 : new javax.swing.JPasswordField(24);
+        // NOT MASKED, BUT NOT SHOWN EITHER: in the browser the text is drawn in the
+        // field's own background colour (see inkLikePaper) - the row stays one the
+        // phone's keyboard and Paste work on, and the key is not on the screen.
+        inkLikePaper(keyF);
         // An API key is never typed from memory: it is pasted from wherever it was
         // issued. Paste alone - a key that goes in does not need to come back out, and
         // Select all has nothing to select in a field that opens empty. No log here: a
@@ -10054,6 +10075,7 @@ public class JRock {
                 ? new javax.swing.JTextField(24)
                 : new javax.swing.JPasswordField(24);
         backupPasswordF.setName("backupPassword");
+        inkLikePaper(backupPasswordF);   // as the key's: not on the screen, in the browser
         backupPasswordF.setToolTipText("Encrypts every backup, made by hand or by "
                 + "Autobackup, with AES-256 - kept in __JRock/backup-password.txt, never "
                 + "shown, and never put into a backup itself. Blank keeps the one there is.");

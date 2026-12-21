@@ -5177,7 +5177,10 @@ window's size and place are not a tab at all any more — they are the
   dialog, does come up — and a row you cannot fill in is worse than one whose text can be read
   over your shoulder; the button then works whatever the keyboard does, since a key is pasted
   and never typed from memory. Its menu is **Paste** alone: a key that goes in does not need to
-  come back out.
+  come back out. **And it is not on the screen all the same**: the text is drawn in the field's
+  own colour, white on white, and selected text in the selection's colour, so a pasted key
+  leaves the field looking empty — the session report after OK says whether one arrived. The
+  caret is still drawn. The backup password's field is the same.
 - **Demo mode** — under the key: every request goes to **JRock LLVM** (`jrock-llvm`), a model
   built into JRock, instead of Bedrock. No key is needed and nothing is sent anywhere; it
   answers with the two answers a real model gave in this README's screenshots, in turn, with
