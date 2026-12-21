@@ -718,7 +718,9 @@ The UX is a little clumsy, and worth knowing about before you judge it:
   browser and carries its own **Paste** button — the one row a phone cannot type its way out of.
   Every other row there has a long-tap menu with Copy, Paste and Select all.
 - Scroll bars, text selection and the menus are Swing's own, drawn for a desktop and driven by a
-  fingertip. It takes some learning — but you do get used to it.
+  fingertip. It takes some learning — but you do get used to it. On a phone the scroll bars are
+  **22px wide**, not the desktop's 14, and a thumb is never shorter than 44px, so a finger can
+  find it and hold it.
 - **Several files in one include** need the file dialog's **File Name** box: a tap selects one
   file and there is no Shift to hold, so the names go in by hand, each in quotes —
   `"cat.png" "dog.png"`. That box has its own long-tap menu with Copy, Paste and Select all.
@@ -5568,7 +5570,7 @@ brand teal, dense and keyboard-first, in the style of a terminal or a mainframe 
 - **Flat**: none of Metal's gradients, bevels or bumps. 1px lines everywhere — a dark outline
   round a button (padding 3/10), a ruled line round a text field (padding 1/3), a plain rule
   round scroll panes and combo boxes, a dark one round tooltips. Scroll bars are 14px with a
-  flat thumb. Tables always show their grid, under a bold header, light on a dark teal panel.
+  flat thumb (22px in the browser on a phone, for a finger). Tables always show their grid, under a bold header, light on a dark teal panel.
 - **The title bars are the operating system's**, not Swing's, so **Win+Left / Win+Right** snap
   a JRock window to half the screen, and it moves and resizes like any other window.
 - **960 wide is enough.** The window opens 960 px wide — half of a 1920 screen, so two JRock

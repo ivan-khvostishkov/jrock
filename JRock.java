@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.17.2";
+    private static final String VERSION = "6.17.3";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -11574,7 +11574,17 @@ public class JRock {
                     javax.swing.BorderFactory.createCompoundBorder(
                             javax.swing.BorderFactory.createMatteBorder(0, 0, 1, 1, LINE_RULE),
                             javax.swing.BorderFactory.createEmptyBorder(2, 4, 2, 4))));
-            t.put("ScrollBar.width", 14);
+            // WIDE ENOUGH FOR A FINGER on a phone, in the browser: 14 pixels is a mouse's
+            // scroll bar, and a thumb that thin is one a fingertip covers and misses. The
+            // thumb fills the bar less its margins (see FlatScrollBarUI), so it widens with
+            // it - and is never shorter than two fingertips' worth, which a long log's
+            // would otherwise be.
+            boolean finger = isCheerpJ() && stackedForms();
+            t.put("ScrollBar.width", finger ? 22 : 14);
+            if (finger) {
+                t.put("ScrollBar.minimumThumbSize",
+                        new javax.swing.plaf.DimensionUIResource(22, 44));
+            }
             t.put("ScrollBarUI", FlatScrollBarUI.class.getName());
             t.put("OptionPane.buttonFont", boldF);
             t.put("OptionPane.messageFont", plainF);
