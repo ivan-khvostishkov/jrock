@@ -116,14 +116,14 @@ class JRockXpdfIncludeTest extends JRockGuiFixture {
         Path pdf = A4Pdf.writeTwoPages(workingDirectory().resolve("two-page-a4.pdf"));
         field("pdfIncludeMode").set(null, "text");
         // The conversion writes under __JRock/includes/, which is exactly what "Include
-        // from processed copies in __JRock/includes/" off rules out.
+        // from copies" off rules out.
         chooseInTheIncludeDialog(PDF_TEXT_FILTER, false, pdf);
         press(JOptionPaneFinder.findOptionPane().withTimeout(DIALOG_TIMEOUT_MS).using(robot)
                 .okButton());
         awaitLogLine("Not included: _'" + pdf + "'_", CONVERSION_TIMEOUT_SECONDS);
 
         assertThat(logPane().text()).describedAs("the log pane's text")
-                .contains("\"Include from processed copies in __JRock/includes/\" is off. Turn it on "
+                .contains("\"Include from copies in __JRock/includes/\" is off. Turn it on "
                         + "in Configure to include it.");
         assertThat(promptArea().text()).describedAs("the prompt").doesNotContain("@txt ");
         assertThat(includes().resolve("two-page-a4.pdf.txt")).doesNotExist();

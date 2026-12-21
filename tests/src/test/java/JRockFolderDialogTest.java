@@ -114,7 +114,7 @@ class JRockFolderDialogTest extends JRockGuiFixture {
         javax.swing.JLabel github = labels.stream()
                 .filter(l -> l.getText().contains("github.com")).findFirst().orElse(null);
         assertThat(title).describedAs("the title line").isNotNull();
-        assertThat(title.getText()).contains("(c) 2026 NoSocial.Net");
+        assertThat(title.getText()).contains("\u00a9 2026 NoSocial.Net");
         assertThat(github).describedAs("the GitHub link").isNotNull();
         javax.swing.JTextArea notes = robot.finder().find((java.awt.Container) helpWindow,
                 new GenericTypeMatcher<javax.swing.JTextArea>(javax.swing.JTextArea.class) {

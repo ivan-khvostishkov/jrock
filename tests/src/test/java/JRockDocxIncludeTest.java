@@ -129,14 +129,14 @@ class JRockDocxIncludeTest extends JRockGuiFixture {
         Path docx = FormattedDocx.write(workingDirectory().resolve("quarterly.docx"));
 
         // Converting means writing the Markdown under __JRock/includes/, which is exactly
-        // what "Include from processed copies in __JRock/includes/" off rules out.
+        // what "Include from copies in __JRock/includes/" off rules out.
         chooseInTheIncludeDialog(DOCX_FILTER, false, docx);
         press(JOptionPaneFinder.findOptionPane().withTimeout(DIALOG_TIMEOUT_MS).using(robot)
                 .okButton());
         awaitLogLine("Not included: _'" + docx + "'_", CONVERSION_TIMEOUT_SECONDS);
 
         assertThat(logPane().text()).describedAs("the log pane's text")
-                .contains("\"Include from processed copies in __JRock/includes/\" is off. Turn it on "
+                .contains("\"Include from copies in __JRock/includes/\" is off. Turn it on "
                         + "in Configure to include it.");
         assertThat(promptArea().text()).describedAs("the prompt").doesNotContain("@txt ");
         assertThat(workingDirectory().resolve("__JRock").resolve("includes")

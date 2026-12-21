@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.17.0";
+    private static final String VERSION = "6.17.1";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -1100,6 +1100,12 @@ public class JRock {
                 return t;
             });
 
+    // Whether one of JRock's menus is up, or closed less than MENU_SETTLE_MS ago: the
+    // prompt is no tap target for its editor then (see reportPromptZone).
+    private static volatile boolean menuShowing = false;
+    private static volatile long menuClosedAt = 0;
+    private static final int MENU_SETTLE_MS = 700;
+
     static void reportPromptZone(javax.swing.JTextArea input) {
         if (!isCheerpJ() || input == null) return;
         java.awt.Component shown = input.getParent() instanceof javax.swing.JViewport
@@ -1112,7 +1118,11 @@ public class JRock {
             return;
         }
         int x = at.x, y = at.y, w = shown.getWidth(), h = shown.getHeight();
-        int locked = promptLocked ? 1 : 0;
+        // Not while a menu is up, nor for a moment after it closes (see menuShowing): a
+        // menu that fits in the window is drawn INSIDE it, over the prompt as often as
+        // not, and a tap on one of its items was a tap on the prompt as far as the page
+        // could tell - so choosing the log's Scroll mode opened the prompt's editor too.
+        int locked = promptLocked && !menuShowing ? 1 : 0;
         PROMPT_ZONE_SENDER.execute(() -> {
             try {
                 browserPromptZone(x, y, w, h, locked);
@@ -5982,7 +5992,12 @@ public class JRock {
                 @Override public void mouseClicked(java.awt.event.MouseEvent e) {
                     // A single tap, undragged. A long press is the menu's (see
                     // attachPopup), and a press that moved was a scroll.
-                    if (promptLocked && e.getClickCount() == 1 && !e.isConsumed()) {
+                    // Not the tail of a menu choice: an item over the prompt, chosen, closes
+                    // the menu and then lands here as a click on the prompt.
+                    boolean afterMenu = menuShowing
+                            || System.currentTimeMillis() - menuClosedAt < MENU_SETTLE_MS;
+                    if (promptLocked && e.getClickCount() == 1 && !e.isConsumed()
+                            && !afterMenu) {
                         editPromptInPage(frame, input, log, true);
                     }
                 }
@@ -6000,6 +6015,28 @@ public class JRock {
             input.addHierarchyListener(e -> {
                 if ((e.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0) {
                     reportPromptZone(input);
+                }
+            });
+            // ANY MENU UP is a menu over the prompt as far as a tap is concerned: told to
+            // the page at once, and taken back MENU_SETTLE_MS after it closes, by which
+            // time the tap that chose an item is long over.
+            javax.swing.Timer settled = new javax.swing.Timer(MENU_SETTLE_MS, ev -> {
+                menuShowing = false;
+                reportPromptZone(input);
+            });
+            settled.setRepeats(false);
+            javax.swing.MenuSelectionManager.defaultManager().addChangeListener(ev -> {
+                boolean open = javax.swing.MenuSelectionManager.defaultManager()
+                        .getSelectedPath().length > 0;
+                if (open) {
+                    settled.stop();
+                    if (!menuShowing) {
+                        menuShowing = true;
+                        reportPromptZone(input);
+                    }
+                } else if (menuShowing) {
+                    menuClosedAt = System.currentTimeMillis();
+                    settled.restart();
                 }
             });
         }
@@ -7673,7 +7710,7 @@ public class JRock {
         int before = promptTokenCount(live);
         // The include dialog's own path, and nothing beside it: what a PDF, an RTF, a
         // picture or a spreadsheet becomes is read off the extension and this folder's
-        // settings, and what cannot be done - a conversion with "Include from processed
+        // settings, and what cannot be done - a conversion with "Include from
         // copies" off, say - is refused there with a line saying why. Which is why the
         // one check here is whether anything arrived at all.
         IncludeAction act = new IncludeAction(live.frame, live.input, live.log, false,
@@ -9457,9 +9494,32 @@ public class JRock {
         // above shows each model's price as the list gives it.
         // One line, a phone's width: the file's name is the whole hint, and the rest is
         // the tooltip.
-        javax.swing.JLabel priceBox = hint("Edit __JRock/model-prices.txt");
+        // The file's name and nothing else. On the desktop it is a LINK: a click opens the
+        // file in whatever opens a .txt here, as Ctrl+Shift+L opens a file named in the
+        // log - which is how it gets edited. In the browser there is no editor to hand it
+        // to, so it is the name, greyed, and the Files... browser shows where it is.
+        String pricesName = BACKUP_ROOT + "/model-prices.txt";
+        javax.swing.JLabel priceBox = isCheerpJ() ? hint(pricesName)
+                : new javax.swing.JLabel("<html><a href=''>" + pricesName + "</a></html>");
         priceBox.setToolTipText("Prices per model, in a text file: its lines win over the "
-                + "list in the jar (jrock-model-prices.txt). Edit it in any text editor.");
+                + "list in the jar (jrock-model-prices.txt)."
+                + (isCheerpJ() ? "" : " Click to open it in your text editor."));
+        if (!isCheerpJ()) {
+            priceBox.setFont(plainLabelFont());
+            priceBox.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+            priceBox.addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override public void mouseClicked(java.awt.event.MouseEvent e) {
+                    if (!priceBox.isEnabled()) return;
+                    ensureFolderPrices();
+                    String failure = openWithDesktop(folderPricesFile());
+                    if (failure != null) {
+                        javax.swing.JOptionPane.showMessageDialog(priceBox,
+                                "Could not open " + folderPricesFile() + ":\n" + failure,
+                                "Prices", javax.swing.JOptionPane.WARNING_MESSAGE);
+                    }
+                }
+            });
+        }
 
         // Narrate's output device: free text like the model, over a list that is filled
         // the first time somebody opens it (see listOnOpen). Empty by default, and
@@ -9862,7 +9922,7 @@ public class JRock {
                 + "- as images, HTML or text alike. 0 includes every page.");
         javax.swing.JPanel pdfPageLimitRow = new javax.swing.JPanel(new BorderLayout(12, 0));
         pdfPageLimitRow.add(pdfPageLimitF, BorderLayout.WEST);
-        pdfPageLimitRow.add(new javax.swing.JLabel("page limit (0 = all pages)"),
+        pdfPageLimitRow.add(new javax.swing.JLabel("pages max (0 = all)"),
                 BorderLayout.CENTER);
         javax.swing.JComboBox<String> rtfModeF = new javax.swing.JComboBox<>(
                 new String[] { "Markdown (converted)", "Text as is (RTF markup)" });
@@ -9938,7 +9998,7 @@ public class JRock {
                 + "Off: the send goes, with a warning, and that file's token is sent as "
                 + "text.");
         javax.swing.JCheckBox copiesF = new javax.swing.JCheckBox(
-                "Include from processed copies in __JRock/includes/", includeProcessedCopies);
+                "Include from copies in __JRock/includes/", includeProcessedCopies);
         copiesF.setName("includeProcessedCopies");
         copiesF.setFont(copiesF.getFont().deriveFont(java.awt.Font.PLAIN));
         copiesF.setToolTipText("Each picked file is copied into __JRock/includes/ and "
@@ -10182,23 +10242,29 @@ public class JRock {
         // front of four dropdowns.
         //
         // Each folder is one short line that stays one line, so changing a dropdown
-        // swaps the path and moves nothing. An asterisk marks a type that cannot be
-        // included without that folder, explained once at the foot of the tab rather
-        // than on every row it applies to.
-        // As wide as the General tab's rows leave the dialog anyway (it sizes to its
-        // widest tab), so the notes do not wrap into a narrow column beside an empty
-        // half of the tab; narrower on a smaller screen.
-        int noteW = Math.max(150, Math.min(560,
-                java.awt.Toolkit.getDefaultToolkit().getScreenSize().width - 200));
+        // swaps the path and moves nothing. Which types cannot be included without that
+        // folder is said once, in the Help window (see configNotes).
 
         javax.swing.JPanel fileTypes = new javax.swing.JPanel(new java.awt.GridBagLayout());
         row = 0;
         // The three that are about includes in general, first and together under one
         // heading, before the file types: an include is a file attached to a request,
         // whatever its type.
+        // The three include switches CLOSE TOGETHER, as one group of ticks reads: the
+        // grid's usual gap between rows is for a row with a field, and three checkboxes
+        // spaced like fields made a group look like three settings that had come apart.
+        java.awt.Insets rowGap = c.insets;
+        c.insets = new java.awt.Insets(1, rowGap.left, 1, rowGap.right);
+        for (javax.swing.AbstractButton tick : new javax.swing.AbstractButton[] {
+                refsF, copiesF, missingF }) {
+            java.awt.Insets m = tick.getMargin();
+            tick.setMargin(new java.awt.Insets(0, m == null ? 2 : m.left, 0,
+                    m == null ? 2 : m.right));
+        }
         addSection(fileTypes, c, row++, "Includes", refsF);
         addRow(fileTypes, c, row++, "", copiesF);
         addRow(fileTypes, c, row++, "", missingF);
+        c.insets = rowGap;
         addSection(fileTypes, c, row++, "Images", dpiRow);
         // THE CAMERA "Take photo from camera..." uses, under Images because a photo is one:
         // listed when the list is opened, as the microphone is (see listOnOpen), and kept
@@ -10216,27 +10282,15 @@ public class JRock {
                 + "empty the field for the default one.");
         listOnOpen(cameraF, () -> cameraNames());
         addSection(fileTypes, c, row++, "Camera", cameraF);
-        addSection(fileTypes, c, row++, "PDF *",  pdfModeRow);
+        addSection(fileTypes, c, row++, "PDF",  pdfModeRow);
         addRow(fileTypes, c, row++, "", pdfPageLimitRow);
-        addSection(fileTypes, c, row++, "RTF *",  rtfModeRow);
-        addSection(fileTypes, c, row++, "MP4 *",  mp4FramesRow);
+        addSection(fileTypes, c, row++, "RTF",  rtfModeRow);
+        addSection(fileTypes, c, row++, "MP4",  mp4FramesRow);
         addRow(fileTypes, c, row++, "", mp4AudioF);
-        // Where any of it is written, said ONCE: there is one folder now, so a line per
-        // file type saying the same path was the repetition and not the information.
-        // DOCX, XLSX, text, images and audio have nothing to choose and nowhere of their
-        // own to go, so they have stopped being rows at all.
-        addRow(fileTypes, c, row++, "", narrow(fileNote("Every include - the copy of the "
-                + "file picked, and whatever a conversion made of it - is written to "
-                + "__JRock/includes/, named after the file it came from. A fetched URL is "
-                + "saved in __JRock/urls/ and included from there.", noteW)));
-        // In a wrapper, so the layout's horizontal fill cannot stretch the note past the
-        // width it was wrapped to and off the edge of the dialog.
-        addRow(fileTypes, c, row++, "", narrow(
-                fileNote("* A PDF, RTF, DOCX, XLSX or MP4 has to be converted, and needs "
-                + "\"Include from processed copies in __JRock/includes/\" above, at the top of this tab, "
-                + "to have somewhere to write the result. With it off those five are "
-                + "refused, and everything else is included where it already is.",
-                noteW)));
+        // NO NOTES UNDER THE ROWS: where an include is written, and which types need
+        // processed copies, are the Help window's (see configNotes) - two paragraphs at
+        // the foot of this tab made it the one that scrolled on a phone, and the rows are
+        // what is changed here, not read.
 
         // AND THE OTHER DIRECTION, on the same tab: everything above is a file coming in
         // and being converted to something a model can read, and this is a file going out
@@ -10349,7 +10403,7 @@ public class JRock {
         // handler (below) opens the default browser.
         javax.swing.JLabel about = new javax.swing.JLabel(
                 "<html><a href=\"" + GITHUB_URL + "\">JRock</a> version "
-                + VERSION + " (c) 2026 NoSocial.Net</html>");
+                + VERSION + " \u00a9 2026 NoSocial.Net</html>");
         about.setToolTipText(GITHUB_URL);
         about.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
         about.addMouseListener(new java.awt.event.MouseAdapter() {
@@ -10375,11 +10429,14 @@ public class JRock {
         String creditsText = "By Ivan Khvostishkov, with assistance of Kiro, Claude and "
                 + "JetBrains IntelliJ IDEA.";
         int creditsW = new javax.swing.JLabel().getFontMetrics(plainFont).stringWidth(creditsText);
-        int creditsRoom = java.awt.Toolkit.getDefaultToolkit().getScreenSize().width - 80;
+        // THE WHOLE WIDTH OF THE DIALOG, under the Help button too: the line is below the
+        // title line, and wrapped short of the edge it left a column of nothing beside
+        // two lines that could have been one. The dialog's own edges and the scroll bar
+        // are what is taken off the screen's width, and nothing else.
+        int creditsRoom = java.awt.Toolkit.getDefaultToolkit().getScreenSize().width - 70;
         javax.swing.JLabel credits = new javax.swing.JLabel(creditsW <= creditsRoom
                 ? creditsText
-                : "<html><body style='width:" + cssPx(Math.max(160, creditsRoom)
-                      - browserTextSlack(creditsRoom)) + "px'>"
+                : "<html><body style='width:" + cssPx(Math.max(160, creditsRoom)) + "px'>"
                   + creditsText + "</body></html>");
         credits.setFont(plainFont);
         addTextSlack(credits, creditsRoom);
@@ -10413,8 +10470,18 @@ public class JRock {
             fields.addChangeListener(e -> {
                 fields.revalidate();
                 panelScroll.revalidate();
-                javax.swing.SwingUtilities.invokeLater(() ->
-                        panelScroll.getVerticalScrollBar().setValue(0));
+                javax.swing.SwingUtilities.invokeLater(() -> {
+                    // AND THE DIALOG REFITTED TO IT: opened on General, the window was as
+                    // tall as General, and a longer tab scrolled inside it with the
+                    // screen's room below left unused. Packed to the tab in front, then
+                    // fitted back onto the screen as any dialog is (see fitInsideParent).
+                    java.awt.Window w = javax.swing.SwingUtilities.getWindowAncestor(fields);
+                    if (w instanceof java.awt.Dialog) {
+                        w.pack();
+                        fitInsideParent((java.awt.Dialog) w);
+                    }
+                    panelScroll.getVerticalScrollBar().setValue(0);
+                });
             });
         }
         int result = javax.swing.JOptionPane.showConfirmDialog(
@@ -10925,7 +10992,7 @@ public class JRock {
         int contentH = Math.max(240, Math.min(540, screen.height - 220));
 
         // Which JRock this is, repeated from Configure so the window says it itself.
-        javax.swing.JLabel title = new javax.swing.JLabel("JRock version " + VERSION + " (c) 2026 NoSocial.Net");
+        javax.swing.JLabel title = new javax.swing.JLabel("JRock version " + VERSION + " \u00a9 2026 NoSocial.Net");
         title.setFont(plainFont.deriveFont(java.awt.Font.BOLD, plainFont.getSize2D() + 2f));
         title.setAlignmentX(0f);
 
@@ -12202,6 +12269,13 @@ public class JRock {
                : "");
 
         return keyNote
+            + "Files: every include - the copy of the file picked, and whatever a "
+            + "conversion made of it - is written to __JRock/includes/, named after the "
+            + "file it came from; a fetched URL is saved in __JRock/urls/ and included "
+            + "from there. A PDF, RTF, DOCX, XLSX or MP4 has to be converted, and needs "
+            + "\"Include from copies in __JRock/includes/\", at the top of the "
+            + "Files tab, to have somewhere to write the result: with it off those five "
+            + "are refused, and everything else is included where it already is.\n\n"
             + "New log renames jrock-log.txt aside and starts a fresh one (and clears the "
             + "window); the per-message files in __JRock/messages/ are never deleted, so "
             + "your requests and answers are preserved.\n\n"
@@ -17078,7 +17152,7 @@ public class JRock {
     // A PDF is copied into __JRock/includes/ before it is converted, and converted from
     // the copy, so Ghostscript and xpdf read a local file (see the "pdf" case below).
     //
-    // With "Include from processed copies in __JRock/includes/" on, a file included as itself is
+    // With "Include from copies in __JRock/includes/" on, a file included as itself is
     // copied into __JRock/includes/ first - an image downscaled to Images DPI on the way -
     // and included from the copy (see includeCopyOf). Off, it is included where it lies,
     // and a type whose conversion keeps its result under __JRock/includes/ is refused, with a line
@@ -17096,13 +17170,13 @@ public class JRock {
         if (toJRock && !includeProcessedCopies) {
             String what = kind.toUpperCase(java.util.Locale.ROOT);
             act.log.gray("Not included: " + shown(file) + " - a " + what + " is converted into a "
-                    + "file under __JRock/includes/, and \"Include from processed copies in __JRock/includes/\" "
+                    + "file under __JRock/includes/, and \"Include from copies in __JRock/includes/\" "
                     + "is off. Turn it on in Configure to include it.");
             if (!act.copiesWarned[0]) {
                 act.copiesWarned[0] = true;
                 onEdt(() -> javax.swing.JOptionPane.showMessageDialog(act.frame,
                         "A " + what + " is included by converting it into a file under "
-                                + "__JRock/includes/, and \"Include from processed copies in __JRock/includes/\" "
+                                + "__JRock/includes/, and \"Include from copies in __JRock/includes/\" "
                                 + "is off.\n\nTurn it on in Configure to include it.",
                         "Processed copies are off", javax.swing.JOptionPane.WARNING_MESSAGE));
             }
@@ -17423,7 +17497,7 @@ public class JRock {
     // that was already as fine as it was going to get, and the extra pixels are paid for
     // twice, once in tokens and once in the time spent sending them.
     //
-    // Only for a processed copy ("Include from processed copies in __JRock/includes/"), deliberately. A plain include is a pointer at a
+    // Only for a processed copy ("Include from copies in __JRock/includes/"), deliberately. A plain include is a pointer at a
     // file JRock does not own, and rewriting somebody's photograph is not what "include
     // this file" asks for; a copy under __JRock/includes/ is JRock's own file, made for
     // this purpose - and it says in its name what it is: "IMG_4002-1004x753.png".

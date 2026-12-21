@@ -461,7 +461,7 @@ abstract class JRockGuiFixture {
     }
 
     /**
-     * The same, with Configure's <em>Include from processed copies in __JRock/includes/</em> set to
+     * The same, with Configure's <em>Include from copies in __JRock/includes/</em> set to
      * {@code copies} first: on, each chosen file is copied into {@code __JRock/includes/}
      * and included from there; off, it is included where it lies.
      */

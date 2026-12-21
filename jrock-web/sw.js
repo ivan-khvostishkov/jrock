@@ -6,7 +6,7 @@
 // release reach an installed app: the browser compares this file byte for byte on every
 // visit, so a new number is a new worker, which takes over and has the page reload
 // itself once (see "controllerchange" in index.html).
-const VERSION = "6.17.0";
+const VERSION = "6.17.1";
 
 // NOTHING IS CACHED. There is no cache key, because there is no cache: caching a 100+ MB
 // runtime and a jar whose SHA-256 the page shows for checking is not this file's

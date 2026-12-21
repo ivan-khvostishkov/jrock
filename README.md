@@ -1345,7 +1345,7 @@ The folder holds:
 - `__JRock/bedrock-key.txt` and `__JRock/jrock-config.txt` — the API key, and the endpoint, model and
   images DPI (see [**Settings files**](#settings-files) §12).
 - `__JRock/includes/` — **one flat folder** holding everything an include is made from: a copy of
-  each file picked with Ctrl+I (when **Include from processed copies** is on — see [**includes
+  each file picked with Ctrl+I (when **Include from copies in __JRock/includes/** is on — see [**includes
   that outlive the session**](#includes-that-outlive-the-session)), and whatever a conversion made
   of it, beside the file it came from. Each converted file is named for **the whole of its
   source**, extension and all, so they sort together under the file they belong to and no two can
@@ -1777,7 +1777,7 @@ JPEGs):
      as a PDF is. ImageMagick reads HEIC through libheif and its HEVC decoder; on Linux that is
      the `libheif-plugin-libde265` package if `convert -list format` shows no `HEIC`.
 
-   **Include from processed copies in __JRock/includes/** (Configure, **on** by default): each picked file
+   **Include from copies in __JRock/includes/** (Configure, **on** by default): each picked file
    is copied under `__JRock/includes/` first and included from the copy
    ([why](#includes-that-outlive-the-session)) — and an image bigger than the page it will be
    read on is **downscaled as it is copied**, to the **Images DPI** Configure is set to, so the
@@ -2084,7 +2084,7 @@ the whole transcript *are* restored from disk. So the tokens come back, and two 
 they still stand for their files: the files are kept where JRock can find them again, and the log
 that says where they are is read back at every start.
 
-**Include from processed copies in __JRock/includes/** — a checkbox in
+**Include from copies in __JRock/includes/** — a checkbox in
 [Configure](#configure-dialog-top-left-button) §29, **on** by default. A chosen file is **copied
 into `__JRock/includes/` first and included from the copy**, so the log's line points inside the
 folder you own:
@@ -5224,9 +5224,11 @@ window's size and place are not a tab at all any more — they are the
   the list it already has and says it is unchanged. Re-asking regardless would make changing the
   narration voice cost an HTTP round trip to a models endpoint that was going to answer the same
   thing. A restart always asks.
-- **Prices** — under the Model, a line saying where they are set: `__JRock/model-prices.txt`,
-  edited in any text editor, over [the price list](#the-price-list-jrock-model-pricestxt) §08 in
-  the jar. Not a form: a price list is lines per model, region and request size.
+- **Prices** — under the Model, the file they are set in, `__JRock/model-prices.txt`, over
+  [the price list](#the-price-list-jrock-model-pricestxt) §08 in the jar. **On the desktop it is
+  a link**: a click opens the file in your text editor, as Ctrl+Shift+L opens a file named in
+  the log. In the browser, which has no editor to hand it to, it is the name, greyed. Not a
+  form: a price list is lines per model, region and request size.
 - **Model timeout** — under the Model: how long a send waits for the answer before giving up, from
   10 seconds to 360, and **60** by default. A reasoning model on a long prompt can need minutes,
   and a quick one that has not answered in ten seconds is not going to. Kept per folder as
@@ -5308,7 +5310,7 @@ then the file types one by one.
 - **Markdown reference above each include** — on by default: every include gets a line above
   its token naming the file, with what the log says of it as its text (see
   [Multimodal includes](#multimodal-includes-ctrli) §14).
-- **Include from processed copies in __JRock/includes/** — on by default: each picked file is included
+- **Include from copies in __JRock/includes/** — on by default: each picked file is included
   from a copy under `__JRock/includes/`, an image downscaled to **Images DPI** on the way; off, a
   conversion that has to write under `__JRock/includes/` is refused (see
   [Includes that outlive the session](#includes-that-outlive-the-session) §14).
@@ -5331,7 +5333,7 @@ then the file types one by one.
   browser), *HTML folder (xpdf)* or *Text (xpdf)*: how
   the include dialog, **Include directory...** and `"auto"` automation includes read a PDF (see
   [Multimodal includes](#multimodal-includes-ctrli) §14). The browser offers page images only.
-- **Page limit** — under it, a number of pages, `0` by default, which is every page. Set it to
+- **Pages max** — under it (*pages max (0 = all)*), a number of pages, `0` by default, which is every page. Set it to
   include only the first that many pages of a PDF, in any of the three readings: the first few
   pages of a long manual are often all a question needs, and you pay for none of the rest.
 - **Include RTF as** — *Markdown (converted)*, the default, or *Text as is (RTF markup)*.
@@ -5352,14 +5354,13 @@ as `include-pdf-as$`, `include-pdf-page-limit$`, `include-rtf-as$`, `include-mar
 `open-export$`.
 
 The tab is laid out **by file type**, not by setting: the type in bold down the left, how it is
-read on the right. Only the three types with something to choose are rows — Images, PDF and RTF —
-and where any of it is written is said **once**, at the foot: everything goes to
-`__JRock/includes/`, named after the file it came from, and a fetched URL to `__JRock/urls/`. A line
-per file type repeating the same path was the repetition, not the information.
-
-An asterisk marks a type that **cannot be included without that folder** — PDF, RTF, DOCX and
-XLSX, whose conversions have nowhere else to write — explained once at the foot of the tab
-rather than repeated on every row.
+read on the right, the three include switches **close together** at the top as the one group of
+ticks they are. Only the types with something to choose are rows — Images, Camera, PDF, RTF and
+MP4 — and **nothing else is written on the tab**, so it is seen whole on a phone. Where any of it
+is written, and which types **cannot be included without processed copies** — PDF, RTF, DOCX,
+XLSX and MP4, whose conversions have nowhere else to write — are said once, in the **Help**
+window's notes: everything goes to `__JRock/includes/`, named after the file it came from, and a
+fetched URL to `__JRock/urls/`.
 
 **Audio**
 
@@ -5530,7 +5531,7 @@ IntelliJ IDEA. That line wraps on a screen too narrow for it, such as a phone's.
 ### Help (the button on the first line)
 
 JRock's mark at the top — the blade of the logo heading this README — then which JRock this is
-(*JRock version … (c) 2026 NoSocial.Net*) and what it is. Then the whole **Shortcuts** list,
+(*JRock version … © 2026 NoSocial.Net*) and what it is. Then the whole **Shortcuts** list,
 **The JRock folder** — every file and subfolder JRock can keep in the working folder, each with
 the line that says what it holds (see
 [**Persistence**](#persistence-crash-recovery--full-local-history) §11) — and the **Notes** on what
