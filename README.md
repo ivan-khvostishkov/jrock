@@ -4755,8 +4755,20 @@ it may. The agent says so to Clark Nova's own site and to pages served from this
 to nobody else. The protocol is [`samples/agents/CLARK-NOVA-PROTOCOL.md`](samples/agents/CLARK-NOVA-PROTOCOL.md):
 
 - `GET status` says the agent is there, and whether it is free;
-- `POST answer` carries the **keyboard layouts** (the ones with Unicode characters, the one
-  in the machine first) and the **pile of pages**;
+- `POST answer` is a form upload, the body of a browser `FormData`: the **keyboard**, then the
+  **pile of pages** as PNG files. The keyboard comes as **XKB symbols files**, the format of
+  `/usr/share/X11/xkb/symbols/` on Linux, documented by libxkbcommon
+  ([Custom configuration](https://github.com/xkbcommon/libxkbcommon/blob/master/doc/custom-configuration.md)),
+  in the terms of **ISO/IEC 9995**:
+  - one file per *group*, that is per layout: the ones with Unicode characters, the one in
+    the machine as group 1;
+  - each key named by its grid position, `key <AE01> { [ 1, exclam ] };`, with its *levels*
+    in order (plain, Shift, AltGr);
+  - characters beyond Latin-1 in XKB's Unicode form, `U0439`. The standard layouts to compare
+    with are the [xkeyboard-config](https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config)
+    project's symbols files, installed on Ubuntu by `xkb-data`: for example
+    [`us`](https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config/-/blob/master/symbols/us), [`ru`](https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config/-/blob/master/symbols/ru), [`gr`](https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config/-/blob/master/symbols/gr) and [`de`](https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config/-/blob/master/symbols/de). The protocol lists the one for
+    each of Clark Nova's layouts;
 - the answer comes back as a stream of keystrokes: UTF-8 text with **`0x08` for Backspace**
   and **a lone `0x0D` for the carriage return**, never a line feed, as on the old Macs.
 
@@ -4823,8 +4835,8 @@ the left. A miss strikes a key next to the right one, chosen at random among its
 on the layout being typed:
 
 - the keys either side in the same row;
-- the keys above and below within a key's width;
-- at the same shift.
+- the keys above and below within a key's width, the rows staggered as on a real board;
+- at the same level: a slip of the finger, not of Shift.
 
 Every miss is corrected as it is on paper, by striking over it: Backspace, the right key,
 and then Backspace and the right key **again**, once per miss, so the right letter wins over
@@ -4842,6 +4854,7 @@ missed once, and the rest is the chance it is missed twice. The default is 3%.
 
 | File | Holds |
 |---|---|
+| `group-N-<id>.xkb` | the keyboard as it came, one file per group |
 | `page-NN.png` | the pages as they came |
 | `answer.txt` | the answer as written |
 | `typed.txt` | the answer fitted to the keys |

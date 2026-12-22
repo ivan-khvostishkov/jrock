@@ -18,7 +18,7 @@ Nova. Clark Nova sees the pages go out and the keystrokes come back, and nothing
 |---|---|
 | Scheme, host, port | `http://127.0.0.1:47477` — the loopback interface only |
 | Base path | `/clarknova/v1/` |
-| Request body | JSON, UTF-8, `Content-Type: application/json` |
+| Request body | `multipart/form-data`: the keyboard as XKB files, then the pages as PNG files |
 | Answer body | `text/plain; charset=utf-8`, **chunked**, one keystroke per write |
 
 A web page cannot open a plain TCP socket, so the agent is a small HTTP server. It is not
@@ -40,7 +40,7 @@ this machine's model.
 
 ### 1.2 Preflight (CORS and Private Network Access)
 
-`POST` with JSON is not a "simple" request, so the browser first sends `OPTIONS`. The agent
+A `POST` to another origin on a private address is preflighted, so the browser first sends `OPTIONS`. The agent
 answers **204** with:
 
 ```
@@ -52,7 +52,7 @@ Access-Control-Allow-Private-Network: true     (when the request asked for it)
 Vary: Origin
 ```
 
-Every answer also sets `Access-Control-Expose-Headers: X-Clark-Nova-Layout,
+Every answer also sets `Access-Control-Expose-Headers: X-Clark-Nova-Group,
 X-Clark-Nova-Exchange, X-Clark-Nova-Keystrokes`, so the page can read those headers.
 
 Chrome and Edge (*Private Network Access*, now *Local Network Access*) show the person a
@@ -79,40 +79,101 @@ Lets Clark Nova find out whether an agent is there, before the operator presses 
 
 ### 3.1 Request
 
-```json
-{
-  "layouts": [
-    {"id": "us", "name": "US English", "rows": [
-      {"offset": 0,    "keys": [["`","~"], ["1","!"], ["2","@"], ...]},
-      {"offset": 1.5,  "keys": [["q","Q"], ["w","W"], ...]},
-      {"offset": 1.75, "keys": [["a","A"], ...]},
-      {"offset": 2.25, "keys": [["z","Z"], ...]}
-    ]},
-    {"id": "ru", "name": "Russian (ЙЦУКЕН)", "rows": [ ... ]}
-  ],
-  "pages": ["data:image/png;base64,iVBORw0KG...", "data:image/png;base64,..."]
-}
+`multipart/form-data`, the body of a browser `FormData`, with the parts **in this order**:
+
+1. One part named **`keyboard`** per group: an XKB symbols file, group 1 first.
+2. One part named **`page`** per sheet, as a PNG file, the pile first.
+
+```js
+const form = new FormData();
+form.append('keyboard', new Blob([xkbUs], {type: 'text/plain'}), 'us.xkb');   // group 1
+form.append('keyboard', new Blob([xkbRu], {type: 'text/plain'}), 'ru.xkb');   // group 2
+for (const sheet of pile) form.append('page', await pngBlob(sheet), 'page.png');
+fetch('http://127.0.0.1:47477/clarknova/v1/answer', {method: 'POST', body: form});
 ```
 
-**`layouts`** — the keyboards a typist could type the answer on.
+#### The keyboard: XKB symbols files
 
-- The layout in the machine MUST come first. The agent prefers it, and it breaks ties.
-- Leave out layouts whose characters are not Unicode: Clark Nova's `group: 'drawn'` ones
-  (Quenya, Voynich, Codex Seraphinianus). Every character sent MUST be the character the key
-  stands for **in plain text**. An Arabic key sends its base letter (`ب`), not the
-  presentation form it strikes. A combining mark sends the mark itself.
-- `rows` go top to bottom. `keys` go left to right, one key each, as `[plain, shifted]`. A
-  key with nothing on a level has `""` there.
-- `offset` is where the row's first key starts, in key widths from the left of the top row.
-  It MAY be left out; the defaults are 0, 1.5, 1.75, 2.25 and 2.75. With the offsets the
-  agent knows which keys stand next to which, as a typist's fingers do.
-- `rtl: true` MAY be given; the agent does not need it.
+The keyboard is described the way Linux describes every keyboard layout: as **XKB** symbols
+files, the format of `/usr/share/X11/xkb/symbols/`. Its terms are those of **ISO/IEC 9995**,
+the international standard for keyboard layouts. The format is documented by libxkbcommon:
+[Custom configuration](https://github.com/xkbcommon/libxkbcommon/blob/master/doc/custom-configuration.md).
 
-**`pages`** — the conversation so far, as the sheets themselves:
+```
+xkb_symbols "us" {
+    name[Group1] = "US English";
+    key <TLDE> { [ grave,      asciitilde ] };
+    key <AE01> { [ 1,          exclam     ] };
+    key <AD01> { [ q,          Q          ] };
+    key <AC01> { [ a,          A          ] };
+    key <AB01> { [ z,          Z          ] };
+    key <AE12> { [ U00BD,      U00BC      ] };
+};
+```
+
+- **A group is one whole layout:** US English, Russian, Greek. A typist switches between
+  groups. Each of Clark Nova's *layouts* is a group, and each group is **one file**, a
+  single `xkb_symbols` block. The part's file name without `.xkb` is the group's id (`us`),
+  and `name[Group1]` is its name. **Group 1, the layout in the machine, MUST come first.**
+  The agent prefers it, and it breaks ties.
+- **A level is what one key gives within a group,** listed in order in the brackets: level 1
+  plain, level 2 with Shift, level 3 with AltGr (Level 3 select), level 4 with both.
+  `NoSymbol` stands where a level has nothing.
+- **A key is named by its position** on the ISO/IEC 9995-1 grid, as XKB names it:
+  - `A` for the alphanumeric section;
+  - the row, from `A` (the space bar row) up to `E` (the digit row);
+  - the column, two digits from `00` at the left.
+
+  So `AE01` is the key of 1, `AD01` the key of Q, `AC01` of A and `AB01` of Z. XKB's own names
+  for three of them are also accepted: `TLDE` (`AE00`, left of 1), `LSGT` (`AB00`, the ISO
+  key left of Z) and `BKSL` (`AC12`). Positions name places, not characters: `AD01` is `q`
+  in one group and `й` in another.
+- **Characters:** ASCII keysym names (`exclam`, `bracketleft`) and Latin-1 ones (`onehalf`,
+  `adiaeresis`) are accepted. **Every other character MUST be written in XKB's Unicode form,
+  `U` and the code point**: `U0439` for `й`, `U05D0` for `א`. Then the agent needs no table
+  of thousands of keysym names, and nor does Clark Nova. A keysym the agent does not know is
+  refused with its name.
+- **Every key MUST be in the file.** `include` is refused, since the agent has no other files
+  to include. Lines other than `name[...]` and `key <…> { … };` are ignored: `key.type`,
+  actions and modifier maps say nothing about what a key types.
+- Every character MUST be the one the key stands for **in plain text**. An Arabic key gives
+  its base letter (`U0628` for `ب`), not the presentation form it strikes. A combining mark
+  gives the mark itself.
+- Leave out Clark Nova's `group: 'drawn'` layouts (Quenya, Voynich, Codex Seraphinianus): their
+  characters are not Unicode.
+- The space bar need not be listed: the space is always on the keyboard.
+
+**Reference layouts.** Every standard layout is published as an XKB symbols file by the
+[xkeyboard-config](https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config) project,
+the source of the files in `/usr/share/X11/xkb/symbols/`. On Ubuntu and Debian they come with
+the `xkb-data` package, and are on every desktop install already. The ones closest to Clark
+Nova's layouts:
+
+| Clark Nova layout | XKB file | Where |
+|---|---|---|
+| US English, Dvorak | `us` (variants `basic`, `dvorak`) | [symbols/us](https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config/-/blob/master/symbols/us) |
+| German | `de` | [symbols/de](https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config/-/blob/master/symbols/de) |
+| Russian | `ru` | [symbols/ru](https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config/-/blob/master/symbols/ru) |
+| Greek | `gr` | [symbols/gr](https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config/-/blob/master/symbols/gr) |
+| Hebrew | `il` | [symbols/il](https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config/-/blob/master/symbols/il) |
+| Arabic | `ara` | [symbols/ara](https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config/-/blob/master/symbols/ara) |
+| Georgian | `ge` | [symbols/ge](https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config/-/blob/master/symbols/ge) |
+
+They are references, not files to send. They use `include` and keysym names
+(`Cyrillic_shorti`), and one file holds many variants. Clark Nova writes each of its own layouts
+out in full instead, one `xkb_symbols` block, characters beyond Latin-1 as `U0439`. To see a
+reference layout with its includes resolved, `xkbcli compile-keymap --layout ru` (from
+libxkbcommon) prints the whole keymap.
+
+The grid names positions, not where they are: column 01 of row D is not straight above
+column 01 of row E. The agent places the rows as on a standard board, with rows D, C and B
+starting 0.5, 0.75 and 1.25 key widths right of row E, and from that knows which keys stand
+next to which.
+
+#### The pages
 
 - The pile in the order it was laid, then the sheet in the machine, last.
-- Each one a `data:image/png;base64,…` URL (`canvas.toDataURL('image/png')`). JPEG is
-  accepted too.
+- Each one a PNG file (`canvas.toBlob(..., 'image/png')`). JPEG is accepted too.
 - **2480 × 3508 pixels, portrait**, ±1 px: A4 at 300 dpi, every sheet Clark Nova pulls out.
   This is also the agent's quick check that the caller is Clark Nova.
 - At most 64 pages and 192 MB in all.
@@ -123,10 +184,10 @@ How the answer is written is the agent's own. What Clark Nova can rely on is its
 the answer is **fitted to the keys** before a key is struck:
 
 
-- Every character that is on some key of the layouts is kept.
+- Every character on some key, in some group, at some level, is kept.
 - Others are spelled the way a typist would: `—` as `--`, curly quotes straight, `…` as
   `...`, an accented letter as its bare one, a letter missing in one case as the other case.
-- Whatever still has no key is dropped. **No character outside the layouts is ever sent.**
+- Whatever still has no key is dropped. **No character the keyboard does not have is ever sent.**
 - Lines are broken at spaces, at 69 characters at most.
 - Markdown marks are taken out.
 - Empty lines at the ends are dropped, and runs of empty lines inside become one.
@@ -138,7 +199,7 @@ write, each at its moment**: the delay between writes is the typing. Headers:
 
 | Header | Meaning |
 |---|---|
-| `X-Clark-Nova-Layout` | the `id` of the layout that carries most of the answer. Put it in the machine for the run, as the typist does with a file, and put the operator's own back afterwards |
+| `X-Clark-Nova-Group` | the `id` of the group that carries most of the answer. Put it in the machine for the run, as the typist does with a file, and put the operator's own back afterwards |
 | `X-Clark-Nova-Exchange` | the agent's id for this exchange (`yyyyMMdd-HHmmss-SSS`), to quote it by |
 | `X-Clark-Nova-Keystrokes` | how many keystrokes the stream holds, for a progress display |
 
@@ -168,7 +229,7 @@ Errors come before the stream, as JSON: `{"error": "<code>", "message": "<one se
 
 | Status | `error` | When |
 |---|---|---|
-| 400 | `bad-request` | not JSON, no `layouts`, no `pages`, a page that is not a base64 image data URL |
+| 400 | `bad-request` | not `multipart/form-data`, no `keyboard` part, a `keyboard` after a `page`, a file that is not an `xkb_symbols` block, an `include`, an unknown keysym, no `page` part |
 | 403 | `forbidden-origin` | the `Origin` is not Clark Nova's |
 | 404 | `not-found` | another path or method |
 | 409 | `busy` | an answer is being prepared or typed already — one at a time |
@@ -200,13 +261,26 @@ it is sent to Clark Nova.
    - With no agent, A.I. mode keeps today's text.
 2. **Type now in A.I. mode:**
    1. Types `[OPERATOR'S ASSISTANT] * <time>` and the empty line, as today.
-   2. Takes the pile and the sheet in the machine as PNG data URLs, in pile order with the
+   2. Takes the pile and the sheet in the machine as PNG blobs, in pile order with the
       machine's sheet last, so the answer is written under that header.
    3. A sideways sheet cannot be sent. Clark Nova says so and does not send.
-   4. Builds `layouts` from `LAYOUTS`:
+   4. Writes one XKB symbols file per layout in `LAYOUTS`:
       - every layout whose `group` is not `drawn`, the one in the machine first;
-      - each row's keys as `[k.l, k.u]`;
-      - each row's `offset` from the pad's own geometry;
+      - `name[Group1]` its `name`;
+      - each key under its position, with `[k.l, k.u]` as levels 1 and 2, written `U` and
+        the code point unless ASCII. Clark Nova matches keys by `KeyboardEvent.code`, which
+        maps one to one:
+
+        | `KeyboardEvent.code` | Position |
+        |---|---|
+        | `Backquote` | `TLDE` (`AE00`) |
+        | `Digit1` … `Digit9`, `Digit0`, `Minus`, `Equal` | `AE01` … `AE12` |
+        | `KeyQ` … `KeyP`, `BracketLeft`, `BracketRight` | `AD01` … `AD12` |
+        | `Backslash` | `BKSL` |
+        | `KeyA` … `KeyL`, `Semicolon`, `Quote` | `AC01` … `AC11` |
+        | `IntlBackslash` | `LSGT` (`AB00`) |
+        | `KeyZ` … `KeyM`, `Comma`, `Period`, `Slash` | `AB01` … `AB10` |
+
       - for Arabic, the base letter each key stands for.
    5. Sends `POST /clarknova/v1/answer`.
 3. **Strikes the stream:**
@@ -214,7 +288,7 @@ it is sent to Clark Nova.
    2. Strikes each code point as it arrives through the typist's own path: `\b` the
       Backspace key, `\r` the carriage return key, anything else `typeCharacter`. It adds no
       delay of its own.
-   3. Puts in the layout named by `X-Clark-Nova-Layout` for the run, as the typist does.
+   3. Puts in the layout named by `X-Clark-Nova-Group` for the run, as the typist does.
    4. The keyboard is locked and the pad grey, as for the typist.
    5. Any key press aborts the fetch.
    6. At the bottom margin it piles and feeds a new sheet, exactly as the typist does.

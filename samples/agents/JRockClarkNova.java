@@ -24,8 +24,8 @@
 //      when the server says it may (CORS, and Private Network Access). The protocol is
 //      CLARK-NOVA-PROTOCOL.md, beside this file.
 //
-// WHAT IS ASKED. Clark Nova sends the keyboard layouts it has (the ones with Unicode
-// characters - not the three drawn by hand) and the pile of pages, each a portrait A4
+// WHAT IS ASKED. Clark Nova sends its keyboard - one XKB symbols file per layout, the ones
+// with Unicode characters, not the three drawn by hand - and the pile of pages, each a portrait A4
 // sheet at 300 dpi, 2480 x 3508 pixels - which is also the check that it is Clark Nova
 // sending them. In A.I. mode the pages go to the model as images, one include each, with
 // jrock-prompt-clarknova-request.txt in front of them, and the system message is
@@ -230,7 +230,7 @@ public final class JRockClarkNova {
                 ex.getResponseHeaders().set("Access-Control-Allow-Origin", origin);
                 ex.getResponseHeaders().set("Vary", "Origin");
                 ex.getResponseHeaders().set("Access-Control-Expose-Headers",
-                        "X-Clark-Nova-Layout, X-Clark-Nova-Exchange, X-Clark-Nova-Keystrokes");
+                        "X-Clark-Nova-Group, X-Clark-Nova-Exchange, X-Clark-Nova-Keystrokes");
             }
             String path = ex.getRequestURI().getPath();
             String method = ex.getRequestMethod();
@@ -315,10 +315,29 @@ public final class JRockClarkNova {
         }
         Exchange x = null;
         try {
-            Map<String, Object> request = Json.object(Json.parse(readBody(ex.getRequestBody())));
-            List<Keyboard> keyboards = Keyboard.all(request.get("layouts"));
-            List<byte[]> pages = pages(request.get("pages"));
-            x = new Exchange(keyboards, pages, mode, wpm, errorPercent);
+            List<Multipart.Part> parts = Multipart.parse(readBody(ex.getRequestBody()),
+                    ex.getRequestHeaders().getFirst("Content-Type"));
+            List<Keyboard> keyboards = new ArrayList<>();
+            List<String> xkb = new ArrayList<>();
+            List<byte[]> images = new ArrayList<>();
+            for (Multipart.Part part : parts) {
+                if ("keyboard".equals(part.name)) {
+                    if (!images.isEmpty()) throw new Stop(400, "the keyboard comes before the pages.");
+                    String text = new String(part.body, StandardCharsets.UTF_8);
+                    String id = part.filename == null || part.filename.isEmpty()
+                            ? "group" + (keyboards.size() + 1)
+                            : part.filename.replaceFirst("\\.[^.]*$", "");
+                    keyboards.add(Keyboard.fromXkb(id, text));
+                    xkb.add(text);
+                } else if ("page".equals(part.name)) {
+                    images.add(part.body);
+                } else {
+                    throw new Stop(400, "a part named \"" + part.name + "\": the parts are \"keyboard\" and \"page\".");
+                }
+            }
+            if (keyboards.isEmpty()) throw new Stop(400, "no keyboard: one \"keyboard\" part per group, an XKB xkb_symbols file, group 1 first.");
+            List<byte[]> pages = pages(images);
+            x = new Exchange(keyboards, xkb, pages, mode, wpm, errorPercent);
             Exchange running = x;
             later(() -> Window.started(running));
             String answer = x.mode == Mode.AI ? askModel(x) : askOperator(x);
@@ -337,36 +356,19 @@ public final class JRockClarkNova {
     // The pages, decoded and checked: PNG or JPEG, portrait, 2480 x 3508 give or take a
     // pixel - the size of every sheet Clark Nova pulls out, and so the quick check that
     // it is Clark Nova sending them.
-    static List<byte[]> pages(Object value) {
-        if (!(value instanceof List) || ((List<?>) value).isEmpty()) {
-            throw new Stop(400, "no pages: \"pages\" is a list of images, the pile first.");
-        }
-        List<?> list = (List<?>) value;
-        if (list.size() > PAGES_MAX) throw new Stop(413, list.size() + " pages; at most " + PAGES_MAX + ".");
-        List<byte[]> out = new ArrayList<>();
-        for (int i = 0; i < list.size(); i++) {
+    static List<byte[]> pages(List<byte[]> images) {
+        if (images.isEmpty()) throw new Stop(400, "no pages: one \"page\" part per sheet, the pile first.");
+        if (images.size() > PAGES_MAX) throw new Stop(413, images.size() + " pages; at most " + PAGES_MAX + ".");
+        for (int i = 0; i < images.size(); i++) {
             String n = "page " + (i + 1);
-            if (!(list.get(i) instanceof String)) throw new Stop(400, n + " is not a data URL.");
-            String url = (String) list.get(i);
-            int comma = url.indexOf(',');
-            if (!url.startsWith("data:image/") || comma < 0 || !url.substring(0, comma).endsWith(";base64")) {
-                throw new Stop(400, n + " is not a base64 data:image/ URL.");
-            }
-            byte[] bytes;
-            try {
-                bytes = java.util.Base64.getMimeDecoder().decode(url.substring(comma + 1));
-            } catch (IllegalArgumentException bad) {
-                throw new Stop(400, n + " is not valid base64.");
-            }
-            java.awt.Dimension size = imageSize(bytes);
+            java.awt.Dimension size = imageSize(images.get(i));
             if (size == null) throw new Stop(422, n + " is not an image this agent can read.");
             if (Math.abs(size.width - PAGE_W) > PAGE_SLACK || Math.abs(size.height - PAGE_H) > PAGE_SLACK) {
                 throw new Stop(422, n + " is " + size.width + " x " + size.height + "; a Clark "
                         + "Nova page is " + PAGE_W + " x " + PAGE_H + ", portrait.");
             }
-            out.add(bytes);
         }
-        return out;
+        return images;
     }
 
     // Width and height, read from the header without decoding the pixels.
@@ -455,7 +457,7 @@ public final class JRockClarkNova {
         ex.getResponseHeaders().set("Content-Type", "text/plain; charset=utf-8");
         ex.getResponseHeaders().set("Cache-Control", "no-store");
         ex.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
-        ex.getResponseHeaders().set("X-Clark-Nova-Layout", x.layout.id);
+        ex.getResponseHeaders().set("X-Clark-Nova-Group", x.layout.id);
         ex.getResponseHeaders().set("X-Clark-Nova-Exchange", x.stamp);
         ex.getResponseHeaders().set("X-Clark-Nova-Keystrokes", String.valueOf(x.strokes.size()));
         ex.sendResponseHeaders(200, 0);                // chunked: as long as it takes
@@ -502,7 +504,7 @@ public final class JRockClarkNova {
         volatile int sent;
         final long startedAt = System.currentTimeMillis();
 
-        Exchange(List<Keyboard> keyboards, List<byte[]> pages, Mode mode, int wpm, int errorPercent) {
+        Exchange(List<Keyboard> keyboards, List<String> xkb, List<byte[]> pages, Mode mode, int wpm, int errorPercent) {
             this.keyboards = keyboards;
             this.pages = pages;
             this.mode = mode;
@@ -511,6 +513,11 @@ public final class JRockClarkNova {
             this.dir = own.resolve(EXCHANGES).resolve(stamp);
             try {
                 Files.createDirectories(dir);
+                for (int i = 0; i < xkb.size(); i++) {
+                    String safe = keyboards.get(i).id.replaceAll("[^A-Za-z0-9_-]", "_");
+                    Files.write(dir.resolve(String.format("group-%d-%s.xkb", i + 1, safe)),
+                            xkb.get(i).getBytes(StandardCharsets.UTF_8));
+                }
                 for (int i = 0; i < pages.size(); i++) {
                     Path f = dir.resolve(String.format("page-%02d.%s", i + 1, extension(pages.get(i))));
                     Files.write(f, pages.get(i));
@@ -563,10 +570,10 @@ public final class JRockClarkNova {
             for (int i = 0; i < pages.size(); i++) {
                 out.append("page.").append(i + 1).append(".sha256=").append(sha256(pages.get(i))).append('\n');
             }
-            out.append("layouts=");
+            out.append("groups=");
             for (int i = 0; i < keyboards.size(); i++) out.append(i == 0 ? "" : ",").append(keyboards.get(i).id);
             out.append('\n')
-               .append("layout.typed=").append(layout == null ? "" : layout.id).append('\n')
+               .append("group.typed=").append(layout == null ? "" : layout.id).append('\n')
                .append("wpm=").append(wpm).append('\n')
                .append("error.percent=").append(errorPercent).append('\n')
                .append("seed=").append(seed).append('\n')
@@ -703,72 +710,122 @@ public final class JRockClarkNova {
     }
 
     // =====================================================================================
-    // The keyboards Clark Nova sent
+    // The keyboard Clark Nova sent, in the terms of ISO/IEC 9995
     // =====================================================================================
+    //
+    // A GROUP is one whole layout - US English, Russian, Greek - and a typist switches
+    // between them; group 1 is the one in the machine. A LEVEL is what one key gives in a
+    // group: 1 plain, 2 with Shift, 3 with AltGr (Level 3 select), 4 with both. A key is
+    // named by its POSITION on the ISO/IEC 9995-1 grid, the names XKB uses too: section A
+    // (alphanumeric), row A (the space bar) up to E (the digits), column from 00 at the
+    // left - AE01 is "1", AD01 "Q", AC01 "A", AB01 "Z", AE00 the key left of 1 and AB00 the
+    // ISO key left of Z.
+    //
+    // THE GRID IS NOT GEOMETRY: column 01 is not straight above column 01, since the rows
+    // are staggered. Where each row starts, in key widths to the right of row E, is the
+    // stagger - the standard board's (see STAGGER) - and with it a
+    // key's centre, which is what "next to" is measured on.
 
     static final class Keyboard {
-        // A key's place: its row, and the middle of it across, in key widths.
         static final class Key {
-            final String[] levels;      // [plain, shifted]; "" where the key has none
-            final int row;
-            final double x;
-            Key(String[] levels, int row, double x) { this.levels = levels; this.row = row; this.x = x; }
+            final String position;
+            final String[] levels;      // level 1..4 at 0..3; "" where the key has none
+            final int row;              // A=0 .. E=4
+            final double x;             // the centre, in key widths
+            Key(String position, String[] levels, int row, double x) {
+                this.position = position; this.levels = levels; this.row = row; this.x = x;
+            }
         }
 
-        // Where a row starts on a standard board, in key widths, when Clark Nova does not say.
-        static final double[] OFFSETS = { 0, 1.5, 1.75, 2.25, 2.75 };
+        static final java.util.regex.Pattern POSITION = java.util.regex.Pattern.compile("A([A-E])(\\d\\d)");
+        static final int LEVELS = 4;
 
-        final String id, name;
+        // Where rows D, C and B start against row E on a standard board, in key widths:
+        // Tab is 1.5 keys wide against the 1 key's place, Caps Lock 1.75, Shift 2.25. An
+        // XKB symbols file names positions, not where they are; this is where they are.
+        static final Map<String, Double> STAGGER = new LinkedHashMap<>();
+        static {
+            STAGGER.put("AE", 0.0); STAGGER.put("AD", 0.5); STAGGER.put("AC", 0.75);
+            STAGGER.put("AB", 1.25); STAGGER.put("AA", 1.25);
+        }
+
+        // XKB's names for the keys off the plain grid (see keycodes/evdev): the key left of
+        // 1, the backslash, and the ISO key left of Z.
+        static final Map<String, String> ALIASES = new LinkedHashMap<>();
+        static {
+            ALIASES.put("TLDE", "AE00"); ALIASES.put("BKSL", "AC12"); ALIASES.put("LSGT", "AB00");
+        }
+
+        final String id;
+        String name;
         final List<Key> keys = new ArrayList<>();
         final Map<String, Key> byChar = new LinkedHashMap<>();
         final Map<String, Integer> levelOf = new LinkedHashMap<>();
 
         Keyboard(String id, String name) { this.id = id; this.name = name; }
 
-        static List<Keyboard> all(Object value) {
-            if (!(value instanceof List) || ((List<?>) value).isEmpty()) {
-                throw new Stop(400, "no layouts: \"layouts\" lists the keyboards, the one in the machine first.");
+        // ONE GROUP FROM ONE XKB SYMBOLS FILE - the format of /usr/share/X11/xkb/symbols/,
+        // as libxkbcommon documents it in
+        // https://github.com/xkbcommon/libxkbcommon/blob/master/doc/custom-configuration.md
+        // - a single xkb_symbols block, its name in name[Group1], and a line per key:
+        //
+        //     xkb_symbols "us" {
+        //         name[Group1] = "US English";
+        //         key <AE01> { [ 1, exclam ] };
+        //         key <AD01> { [ q, Q ] };
+        //         key <AC01> { symbols[Group1] = [ U0444, U0424 ] };
+        //     };
+        //
+        // The levels in order, up to four. A character is a keysym: XKB's Unicode form
+        // (U0444, or 0x1000444), an ASCII keysym name, a Latin-1 one, or NoSymbol for none.
+        // Not read: include, which would pull in files this agent does not have - the
+        // file has to say every key itself - and actions, types and modifier maps, which
+        // say nothing about what a key types.
+        static Keyboard fromXkb(String id, String text) {
+            String src = text.replaceAll("(?s)/\\*.*?\\*/", " ").replaceAll("//[^\\n]*", " ")
+                    .replaceAll("(?m)^\\s*#[^\\n]*", " ");
+            if (!src.contains("xkb_symbols")) {
+                throw new Stop(400, "keyboard " + id + " is not an XKB xkb_symbols file.");
             }
-            List<Keyboard> out = new ArrayList<>();
-            for (Object one : (List<?>) value) out.add(of(Json.object(one)));
-            return out;
-        }
-
-        static Keyboard of(Map<String, Object> json) {
-            Object id = json.get("id");
-            if (!(id instanceof String) || ((String) id).isEmpty()) throw new Stop(400, "a layout has no \"id\".");
-            Object name = json.get("name");
-            Keyboard k = new Keyboard((String) id, name instanceof String ? (String) name : (String) id);
-            Object rows = json.get("rows");
-            if (!(rows instanceof List)) throw new Stop(400, "layout " + id + " has no \"rows\".");
-            int r = 0;
-            for (Object rowValue : (List<?>) rows) {
-                Map<String, Object> row = Json.object(rowValue);
-                double offset = row.get("offset") instanceof Number ? ((Number) row.get("offset")).doubleValue()
-                        : OFFSETS[Math.min(r, OFFSETS.length - 1)];
-                Object keys = row.get("keys");
-                if (!(keys instanceof List)) throw new Stop(400, "a row of layout " + id + " has no \"keys\".");
-                int i = 0;
-                for (Object keyValue : (List<?>) keys) {
-                    String[] levels = { "", "" };
-                    if (keyValue instanceof List) {
-                        List<?> pair = (List<?>) keyValue;
-                        for (int l = 0; l < 2 && l < pair.size(); l++) {
-                            if (pair.get(l) instanceof String) levels[l] = (String) pair.get(l);
-                        }
-                    }
-                    Key key = new Key(levels, r, offset + i + 0.5);
-                    k.keys.add(key);
-                    for (int l = 0; l < 2; l++) {
-                        String c = levels[l];
-                        if (c.codePointCount(0, c.length()) == 1 && !k.byChar.containsKey(c)) {
-                            k.byChar.put(c, key);
-                            k.levelOf.put(c, l);
-                        }
-                    }
-                    i++;
+            if (src.matches("(?s).*\\binclude\\s*\".*")) {
+                throw new Stop(400, "keyboard " + id + " includes another file: every key has to be in it.");
+            }
+            Keyboard k = new Keyboard(id, id);
+            java.util.regex.Matcher name = java.util.regex.Pattern
+                    .compile("name\\s*\\[\\s*[Gg]roup1\\s*\\]\\s*=\\s*\"([^\"]*)\"").matcher(src);
+            if (name.find()) k.name = name.group(1);
+            java.util.regex.Matcher key = java.util.regex.Pattern
+                    .compile("\\bkey\\s*<\\s*([A-Za-z0-9]+)\\s*>\\s*\\{(.*?)\\}\\s*;", java.util.regex.Pattern.DOTALL)
+                    .matcher(src);
+            while (key.find()) {
+                String position = ALIASES.getOrDefault(key.group(1).toUpperCase(java.util.Locale.ROOT),
+                        key.group(1).toUpperCase(java.util.Locale.ROOT));
+                java.util.regex.Matcher m = POSITION.matcher(position);
+                if (!m.matches()) continue;             // not a typing key: Return, Space, F1...
+                java.util.regex.Matcher list = java.util.regex.Pattern.compile("\\[([^\\]]*)\\]")
+                        .matcher(key.group(2).replaceAll("symbols\\s*\\[[^\\]]*\\]\\s*=", ""));
+                if (!list.find()) continue;
+                String[] levels = new String[LEVELS];
+                java.util.Arrays.fill(levels, "");
+                String[] syms = list.group(1).split(",");
+                for (int l = 0; l < LEVELS && l < syms.length; l++) {
+                    levels[l] = Keysym.character(syms[l].trim(), id, position);
                 }
-                r++;
+                int row = "ABCDE".indexOf(m.group(1).charAt(0));
+                int column = Integer.parseInt(m.group(2));
+                k.keys.add(new Key(position, levels, row, column + STAGGER.getOrDefault("A" + m.group(1), 0.0)));
+            }
+            if (k.keys.isEmpty()) throw new Stop(400, "keyboard " + id + " has no keys in it.");
+            // Level by level, so a character on two keys is taken where it is easiest to
+            // reach: level 1 before Shift, Shift before AltGr.
+            for (int l = 0; l < LEVELS; l++) {
+                for (Key one : k.keys) {
+                    String c = one.levels[l];
+                    if (c.codePointCount(0, c.length()) == 1 && !k.byChar.containsKey(c)) {
+                        k.byChar.put(c, one);
+                        k.levelOf.put(c, l);
+                    }
+                }
             }
             return k;
         }
@@ -914,34 +971,10 @@ public final class JRockClarkNova {
     }
 
     // =====================================================================================
-    // JSON: the little this protocol needs
+    // JSON out, for the error answers and the status
     // =====================================================================================
 
     static final class Json {
-        private final String s;
-        private int i;
-
-        private Json(String s) { this.s = s; }
-
-        static Object parse(byte[] bytes) {
-            Json j = new Json(new String(bytes, StandardCharsets.UTF_8));
-            try {
-                j.space();
-                Object v = j.value();
-                j.space();
-                if (j.i != j.s.length()) throw j.bad("text after the value");
-                return v;
-            } catch (IndexOutOfBoundsException end) {
-                throw new Stop(400, "the request is not JSON: it ends too soon.");
-            }
-        }
-
-        @SuppressWarnings("unchecked")
-        static Map<String, Object> object(Object v) {
-            if (!(v instanceof Map)) throw new Stop(400, "a JSON object was expected.");
-            return (Map<String, Object>) v;
-        }
-
         static String quote(String text) {
             StringBuilder out = new StringBuilder("\"");
             for (char c : text.toCharArray()) {
@@ -951,89 +984,155 @@ public final class JRockClarkNova {
             }
             return out.append('"').toString();
         }
+    }
 
-        private Stop bad(String what) {
-            return new Stop(400, "the request is not JSON: " + what + " at character " + i + ".");
+    // =====================================================================================
+    // multipart/form-data in: what a browser's FormData sends
+    // =====================================================================================
+
+    static final class Multipart {
+        static final class Part {
+            final String name, filename;
+            final byte[] body;
+            Part(String name, String filename, byte[] body) { this.name = name; this.filename = filename; this.body = body; }
         }
 
-        private void space() {
-            while (i < s.length() && Character.isWhitespace(s.charAt(i))) i++;
-        }
-
-        private Object value() {
-            char c = s.charAt(i);
-            if (c == '{') return obj();
-            if (c == '[') return arr();
-            if (c == '"') return str();
-            if (s.startsWith("true", i)) { i += 4; return Boolean.TRUE; }
-            if (s.startsWith("false", i)) { i += 5; return Boolean.FALSE; }
-            if (s.startsWith("null", i)) { i += 4; return null; }
-            int start = i;
-            while (i < s.length() && "+-0123456789.eE".indexOf(s.charAt(i)) >= 0) i++;
-            if (start == i) throw bad("an unexpected '" + c + "'");
-            try {
-                return Double.valueOf(s.substring(start, i));
-            } catch (NumberFormatException ex) {
-                throw bad("a bad number");
-            }
-        }
-
-        private Map<String, Object> obj() {
-            Map<String, Object> out = new LinkedHashMap<>();
-            i++;
-            space();
-            if (s.charAt(i) == '}') { i++; return out; }
+        static List<Part> parse(byte[] body, String contentType) {
+            String type = contentType == null ? "" : contentType;
+            java.util.regex.Matcher b = java.util.regex.Pattern
+                    .compile("(?i)^multipart/form-data\\s*;.*?boundary=\"?([^\";]+)\"?").matcher(type.trim());
+            if (!b.find()) throw new Stop(400, "the request is not multipart/form-data: the keyboard and the pages come as parts.");
+            byte[] delimiter = ("--" + b.group(1)).getBytes(StandardCharsets.ISO_8859_1);
+            List<Part> out = new ArrayList<>();
+            int at = indexOf(body, delimiter, 0);
+            if (at < 0) throw new Stop(400, "the request has no parts.");
             while (true) {
-                space();
-                if (s.charAt(i) != '"') throw bad("a name was expected");
-                String key = str();
-                space();
-                if (s.charAt(i++) != ':') throw bad("':' was expected");
-                space();
-                out.put(key, value());
-                space();
-                char c = s.charAt(i++);
-                if (c == '}') return out;
-                if (c != ',') throw bad("',' or '}' was expected");
+                int start = at + delimiter.length;
+                if (start + 1 < body.length && body[start] == '-' && body[start + 1] == '-') break;  // the last
+                start = skipLine(body, start);
+                int headersEnd = indexOf(body, "\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1), start);
+                if (headersEnd < 0) throw new Stop(400, "a part has no end to its headers.");
+                String headers = new String(body, start, headersEnd - start, StandardCharsets.UTF_8);
+                int next = indexOf(body, delimiter, headersEnd + 4);
+                if (next < 0) throw new Stop(400, "the request ends inside a part.");
+                int end = next - 2;                         // the CRLF before the delimiter
+                byte[] content = java.util.Arrays.copyOfRange(body, headersEnd + 4, Math.max(headersEnd + 4, end));
+                out.add(new Part(param(headers, "name"), param(headers, "filename"), content));
+                at = next;
             }
+            return out;
         }
 
-        private List<Object> arr() {
-            List<Object> out = new ArrayList<>();
-            i++;
-            space();
-            if (s.charAt(i) == ']') { i++; return out; }
-            while (true) {
-                space();
-                out.add(value());
-                space();
-                char c = s.charAt(i++);
-                if (c == ']') return out;
-                if (c != ',') throw bad("',' or ']' was expected");
-            }
+        private static String param(String headers, String key) {
+            java.util.regex.Matcher m = java.util.regex.Pattern
+                    .compile("(?i)content-disposition:[^\\r\\n]*?[;\\s]" + key + "=\"([^\"]*)\"").matcher(headers);
+            return m.find() ? m.group(1) : null;
         }
 
-        private String str() {
-            StringBuilder out = new StringBuilder();
-            i++;
-            while (true) {
-                char c = s.charAt(i++);
-                if (c == '"') return out.toString();
-                if (c != '\\') { out.append(c); continue; }
-                char e = s.charAt(i++);
-                switch (e) {
-                    case 'n': out.append('\n'); break;
-                    case 't': out.append('\t'); break;
-                    case 'r': out.append('\r'); break;
-                    case 'b': out.append('\b'); break;
-                    case 'f': out.append('\f'); break;
-                    case 'u':
-                        out.append((char) Integer.parseInt(s.substring(i, i + 4), 16));
-                        i += 4;
-                        break;
-                    default: out.append(e);
+        private static int skipLine(byte[] b, int from) {
+            int i = from;
+            while (i < b.length && b[i] != '\n') i++;
+            return Math.min(b.length, i + 1);
+        }
+
+        static int indexOf(byte[] hay, byte[] needle, int from) {
+            outer:
+            for (int i = Math.max(0, from); i <= hay.length - needle.length; i++) {
+                for (int k = 0; k < needle.length; k++) if (hay[i + k] != needle[k]) continue outer;
+                return i;
+            }
+            return -1;
+        }
+    }
+
+    // =====================================================================================
+    // XKB keysyms, as characters
+    // =====================================================================================
+
+    static final class Keysym {
+        // The ASCII and Latin-1 keysyms by name; every other character in XKB's Unicode
+        // form, U0444 - which the protocol asks for, so that no table of thousands of names
+        // is needed on either side.
+        private static final Map<String, String> NAMES = new java.util.HashMap<>();
+        static {
+            String[][] ascii = {
+                {"space", " "}, {"exclam", "!"}, {"quotedbl", "\""}, {"numbersign", "#"},
+                {"dollar", "$"}, {"percent", "%"}, {"ampersand", "&"}, {"apostrophe", "'"},
+                {"quoteright", "'"}, {"parenleft", "("}, {"parenright", ")"}, {"asterisk", "*"},
+                {"plus", "+"}, {"comma", ","}, {"minus", "-"}, {"period", "."}, {"slash", "/"},
+                {"colon", ":"}, {"semicolon", ";"}, {"less", "<"}, {"equal", "="},
+                {"greater", ">"}, {"question", "?"}, {"at", "@"}, {"bracketleft", "["},
+                {"backslash", "\\"}, {"bracketright", "]"}, {"asciicircum", "^"},
+                {"underscore", "_"}, {"grave", "`"}, {"quoteleft", "`"}, {"braceleft", "{"},
+                {"bar", "|"}, {"braceright", "}"}, {"asciitilde", "~"},
+                {"nobreakspace", "\u00A0"}, {"exclamdown", "\u00A1"}, {"cent", "\u00A2"},
+                {"sterling", "\u00A3"}, {"currency", "\u00A4"}, {"yen", "\u00A5"},
+                {"brokenbar", "\u00A6"}, {"section", "\u00A7"}, {"diaeresis", "\u00A8"},
+                {"copyright", "\u00A9"}, {"ordfeminine", "\u00AA"}, {"guillemotleft", "\u00AB"},
+                {"guillemetleft", "\u00AB"}, {"notsign", "\u00AC"}, {"registered", "\u00AE"},
+                {"macron", "\u00AF"}, {"degree", "\u00B0"}, {"plusminus", "\u00B1"},
+                {"twosuperior", "\u00B2"}, {"threesuperior", "\u00B3"}, {"acute", "\u00B4"},
+                {"mu", "\u00B5"}, {"paragraph", "\u00B6"}, {"periodcentered", "\u00B7"},
+                {"cedilla", "\u00B8"}, {"onesuperior", "\u00B9"}, {"masculine", "\u00BA"},
+                {"guillemotright", "\u00BB"}, {"guillemetright", "\u00BB"},
+                {"onequarter", "\u00BC"}, {"onehalf", "\u00BD"}, {"threequarters", "\u00BE"},
+                {"questiondown", "\u00BF"}, {"multiply", "\u00D7"}, {"division", "\u00F7"},
+                {"ssharp", "\u00DF"},
+            };
+            for (String[] pair : ascii) NAMES.put(pair[0], pair[1]);
+            for (char c = '0'; c <= '9'; c++) NAMES.put(String.valueOf(c), String.valueOf(c));
+            for (char c = 'a'; c <= 'z'; c++) {
+                NAMES.put(String.valueOf(c), String.valueOf(c));
+                NAMES.put(String.valueOf(Character.toUpperCase(c)), String.valueOf(Character.toUpperCase(c)));
+            }
+            // The Latin-1 letters whose keysym names are their Unicode names, shortened:
+            // adiaeresis, Eacute, ...
+            String[] marks = { "grave", "acute", "circumflex", "tilde", "diaeresis", "ring", "cedilla", "slash" };
+            for (int cp = 0xC0; cp <= 0xFF; cp++) {
+                String c = new String(Character.toChars(cp));
+                String bare = java.text.Normalizer.normalize(c, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
+                if (bare.length() != 1 || bare.equals(c)) continue;
+                for (String mark : marks) {
+                    String decomposed = java.text.Normalizer.normalize(c, java.text.Normalizer.Form.NFD);
+                    if (decomposed.length() == 2 && markName(decomposed.charAt(1)).equals(mark)) {
+                        NAMES.put(bare + mark, c);
+                    }
                 }
             }
+        }
+
+        private static String markName(char mark) {
+            switch (mark) {
+                case '\u0300': return "grave";
+                case '\u0301': return "acute";
+                case '\u0302': return "circumflex";
+                case '\u0303': return "tilde";
+                case '\u0308': return "diaeresis";
+                case '\u030A': return "ring";
+                case '\u0327': return "cedilla";
+                default: return "";
+            }
+        }
+
+        // The character a keysym stands for; "" for none (NoSymbol, VoidSymbol).
+        static String character(String keysym, String group, String position) {
+            String k = keysym.trim();
+            if (k.isEmpty() || k.equals("NoSymbol") || k.equals("VoidSymbol")) return "";
+            java.util.regex.Matcher u = java.util.regex.Pattern.compile("U([0-9A-Fa-f]{4,6})").matcher(k);
+            if (u.matches()) return codePoint(Integer.parseInt(u.group(1), 16), group, position, k);
+            java.util.regex.Matcher hex = java.util.regex.Pattern.compile("0x0*1([0-9A-Fa-f]{6})").matcher(k);
+            if (hex.matches()) return codePoint(Integer.parseInt(hex.group(1), 16), group, position, k);
+            String named = NAMES.get(k);
+            if (named != null) return named;
+            throw new Stop(400, "keyboard " + group + ", key <" + position + ">: the keysym " + k
+                    + " is not one this agent knows - write it in XKB's Unicode form, U plus the code point (U0439).");
+        }
+
+        private static String codePoint(int cp, String group, String position, String k) {
+            if (!Character.isValidCodePoint(cp) || cp < 0x20 || (cp >= 0x7F && cp < 0xA0)) {
+                throw new Stop(400, "keyboard " + group + ", key <" + position + ">: " + k + " is not a printable character.");
+            }
+            return new String(Character.toChars(cp));
         }
     }
 
