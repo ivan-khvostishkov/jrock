@@ -248,8 +248,9 @@ no answer is never said to Clark Nova; it is on the agent's own window and in it
 Clark Nova aborts the fetch (`AbortController`). The agent notices at its next write and
 stops. Nothing is resumed.
 
-**Waiting.** An answer may take minutes to begin. Clark Nova SHOULD NOT time out on its own
-while the request is open.
+**Waiting.** An answer may take minutes to begin, and begins **within an hour or not at
+all**: past 3600 seconds the agent gives up and answers `503 no-answer`. Clark Nova SHOULD
+NOT time out on its own before that.
 
 ## 4. Record
 

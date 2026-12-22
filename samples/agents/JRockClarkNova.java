@@ -439,9 +439,12 @@ public final class JRockClarkNova {
         java.util.concurrent.CompletableFuture<String> typed = new java.util.concurrent.CompletableFuture<>();
         later(() -> Window.askOperator(x, typed));
         try {
-            String text = typed.get();
+            // An hour, as long as JRock waits for anything (JRock.REQUEST_MAX_SECONDS).
+            String text = typed.get(JRock.REQUEST_MAX_SECONDS, java.util.concurrent.TimeUnit.SECONDS);
             if (text == null) throw new Stop(503, "declined at the agent's window, or the window was closed.");
             return text;
+        } catch (java.util.concurrent.TimeoutException late) {
+            throw new Stop(503, "no answer at the agent's window within an hour.");
         } catch (java.util.concurrent.ExecutionException | InterruptedException ex) {
             throw new Stop(503, "the operator's answer was lost: " + ex);
         }
@@ -1428,6 +1431,7 @@ public final class JRockClarkNova {
                     : "Ended: " + x.failure);
             if (waiting == x) {
                 waiting = null;
+                waitingAnswer = null;
                 waitingForOperator(false);
             }
         }

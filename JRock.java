@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.25.2";
+    private static final String VERSION = "6.25.3";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -185,7 +185,13 @@ public class JRock {
     // model - so its timeout is a setting (Configure's "Model timeout", kept per folder
     // as model-timeout$), one of CHAT_TIMEOUT_OPTIONS, and absent is 60.
     private static final int MODELS_TIMEOUT_SECONDS  = 30;
-    private static final int[] CHAT_TIMEOUT_OPTIONS  = { 10, 20, 30, 60, 90, 120, 180, 300, 360 };
+    // THE HARD MAXIMUM for any one request, however long it is asked to wait: an hour.
+    // An answer that has not begun in an hour is not coming, and a wait past it is a
+    // window nobody is watching. The Model timeout's longest choice, the longest an
+    // automation's send waits, and the waiting clock's last reading (60:00) are all this.
+    static final int REQUEST_MAX_SECONDS = 3600;
+    private static final int[] CHAT_TIMEOUT_OPTIONS  =
+            { 10, 20, 30, 60, 90, 120, 180, 300, 600, 900, 1800, REQUEST_MAX_SECONDS };
     private static final int CHAT_TIMEOUT_DEFAULT    = 60;
     private static volatile int chatTimeoutSeconds   = CHAT_TIMEOUT_DEFAULT;
     private static final int CONNECT_TIMEOUT_SECONDS = 30;
@@ -1963,6 +1969,11 @@ public class JRock {
             for (int option : CHAT_TIMEOUT_OPTIONS) {
                 if (option == n) return n;
             }
+            // A number the dropdown does not offer - set by hand, or a choice no longer
+            // there: the nearest one below it, and so never more than the hour.
+            int below = CHAT_TIMEOUT_OPTIONS[0];
+            for (int option : CHAT_TIMEOUT_OPTIONS) if (option <= n) below = option;
+            if (n > 0) return below;
         } catch (NumberFormatException ignore) { /* absent or not a number */ }
         return CHAT_TIMEOUT_DEFAULT;
     }
@@ -8097,11 +8108,12 @@ public class JRock {
 
         String failure = refused[0];
         if (failure == null) {
+            // Never past the hour, whatever the caller asked for (see REQUEST_MAX_SECONDS).
+            long wait = Math.min(Math.max(0, timeoutMillis), REQUEST_MAX_SECONDS * 1000L);
             try {
-                failure = latch.await(Math.max(0, timeoutMillis),
-                        java.util.concurrent.TimeUnit.MILLISECONDS)
+                failure = latch.await(wait, java.util.concurrent.TimeUnit.MILLISECONDS)
                         ? sendFailure
-                        : "no answer within " + timeoutMillis + " ms.";
+                        : "no answer within " + wait + " ms.";
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
                 failure = "interrupted while waiting for the answer.";
@@ -15894,10 +15906,10 @@ public class JRock {
         g2.fill(new java.awt.geom.Ellipse2D.Double(x, centre - d / 2, d, d));
     }
 
-    // The Waiting indicator's text, as a clock: "00:07", "01:05" - minutes and seconds,
-    // and the minutes go past 59 rather than an hour appearing ("75:00").
+    // The Waiting indicator's text, as a clock: "00:07", "01:05" - minutes and seconds, and
+    // never past "60:00", since no request waits longer than REQUEST_MAX_SECONDS.
     static String waitedFor(long millis) {
-        long s = Math.max(0, millis / 1000);
+        long s = Math.max(0, Math.min(millis / 1000, REQUEST_MAX_SECONDS));
         return String.format(java.util.Locale.ROOT, "%02d:%02d", s / 60, s % 60);
     }
 

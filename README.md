@@ -5375,7 +5375,9 @@ window's size and place are not a tab at all any more — they are the
   the log. In the browser, which has no editor to hand it to, it is the name, greyed. Not a
   form: a price list is lines per model, region and request size.
 - **Model timeout** — under the Model: how long a send waits for the answer before giving up, from
-  10 seconds to 360, and **60** by default. A reasoning model on a long prompt can need minutes,
+  10 seconds to **an hour** (3600), and **60** by default. An hour is the hard maximum for any
+  request in JRock: an automation's send waits no longer either, whatever it asks for, and the
+  waiting clock stops at `60:00`. A reasoning model on a long prompt can need minutes,
   and a quick one that has not answered in ten seconds is not going to. Kept per folder as
   `model-timeout$`. **Clock** is not here: it is on the History tab, beside *Your name*, the two
   being sent together (see [**Clock**](#clock) §10).
@@ -5639,7 +5641,8 @@ fetched URL to `__JRock/urls/`.
   left of the red **Mic** one in the bottom bar, so the Mic does not move. On the other side,
   **in *Enter*'s place** — Enter has nothing to do while nothing can be sent — a dot in JRock's
   teal blinks while a request is out — while *Stop* is the button — with the **time since it
-  was sent** counting up beside it as a clock, minutes and seconds (`00:07`, then `01:05`): how
+  was sent** counting up beside it as a clock, minutes and seconds (`00:07`, then `01:05`, at most
+  `60:00`): how
   long the model has been thinking,
   and Enter is back when the answer is; in half duplex the Mic
   is not shown while JRock speaks — it hears nothing then — and the Speaker stands in its place.
