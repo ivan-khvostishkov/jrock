@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.24.2";
+    private static final String VERSION = "6.24.3";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -3201,7 +3201,9 @@ public class JRock {
                 // Write the message body to its own append-only file in logs/.
                 writeMessageFile(role, stamp, text);
                 rememberMessageFile(role, stamp);
-                measured(() -> renderDialog(e));        // dialog is always visible
+                int at = entries.size() - 1;
+                boolean gap = pane.getDocument().getLength() > 0 && gapBefore(at, 0);
+                measured(() -> renderDialog(e, gap));   // dialog is always visible
                 persistMainLog();
             });
         }
@@ -3703,12 +3705,14 @@ public class JRock {
                 Entry e = entries.get(i);
                 if (!isVisible(e)) continue;
                 if (e.dialog) {
-                    lengths.add(("[" + e.role + "]" + e.headerSuffix + "\n").length() + 1
+                    boolean gap = gapBefore(i, restoreFloor);
+                    lengths.add((gap ? 1 : 0) + ("[" + e.role + "]" + e.headerSuffix + "\n").length() + 1
                             + (e.text + "\n").length() + (view != VIEW_ALL ? 1 : 0));
                     if (gray.length() > 0) {
                         runs.add(new Object[] { gray.toString(), java.awt.Color.GRAY });
                         gray.setLength(0);
                     }
+                    if (gap) runs.add(new Object[] { "\n", java.awt.Color.BLACK });
                     runs.add(new Object[] { "[" + e.role + "]" + e.headerSuffix + "\n", BRAND });
                     runs.add(new Object[] { "\n", java.awt.Color.BLACK });
                     runs.add(new Object[] { e.text + "\n", java.awt.Color.BLACK });
@@ -3823,10 +3827,12 @@ public class JRock {
         private void rebuild() {
             pane.setText("");
             onScreen.clear();
-            for (int i = firstShown(); i < entries.size(); i++) {
+            int top = firstShown();
+            for (int i = top; i < entries.size(); i++) {
                 Entry e = entries.get(i);
                 if (!isVisible(e)) continue;
-                measured(() -> { if (e.dialog) renderDialog(e); else renderGray(e.text); });
+                int at = i;
+                measured(() -> { if (e.dialog) renderDialog(e, gapBefore(at, top)); else renderGray(e.text); });
             }
         }
 
@@ -3896,11 +3902,27 @@ public class JRock {
         // together in one sentence, in body type, with the heading gone. One empty line
         // makes the header a paragraph of its own, which is what it looks like on screen
         // and now what it is in the document too.
-        private void renderDialog(Entry e) {
+        //
+        // AND AN EMPTY LINE ABOVE IT, when what is above is not one already: a header
+        // stuck under a gray line ("Saved the prompt ... [HUMAN OPERATOR]") reads as part
+        // of the gray block. On screen only, like the line under it; nothing is stored.
+        private void renderDialog(Entry e, boolean gap) {
+            if (gap) appendStyled("", java.awt.Color.BLACK);
             appendStyled("[" + e.role + "]" + e.headerSuffix, BRAND);
             appendStyled("", java.awt.Color.BLACK);
             appendStyled(e.text, java.awt.Color.BLACK);
             if (view != VIEW_ALL) appendStyled("", java.awt.Color.BLACK);
+        }
+
+        // Whether the message at index i needs an empty line drawn above its header: in
+        // the whole log, when the entry before it is not an empty gray line - a gray line
+        // with text, or a message, which ends on its last line. Not for the first entry
+        // drawn (top), and not in the Dialog-only views, where every message already
+        // ends with an empty line of its own.
+        private boolean gapBefore(int i, int top) {
+            if (view != VIEW_ALL || i <= top || i <= 0) return false;
+            Entry prev = entries.get(i - 1);
+            return prev.dialog || !prev.text.trim().isEmpty();
         }
 
         private void renderGray(String text) { renderGray(text, true); }
