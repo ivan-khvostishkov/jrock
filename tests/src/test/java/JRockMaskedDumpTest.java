@@ -84,7 +84,7 @@ class JRockMaskedDumpTest {
                 + "{\"role\":\"assistant\",\"content\":\"" + reply + "\","
                 + "\"audio\":{\"data\":\"" + BLOB + "\"}}}]}";
 
-        assertThat(maskResponse(response, reply)).isEqualTo(
+        assertThat(maskResponse(response)).isEqualTo(
                 "{\"id\":\"chatcmpl-abcd<...>\",\"choices\":[{\"message\":"
                 + "{\"role\":\"assistant\",\"content\":\"<output masked>\","
                 + "\"audio\":{\"data\":\"<blob masked 92 chars>\"}}}]}");
@@ -96,7 +96,6 @@ class JRockMaskedDumpTest {
         // As GPT answers: & and > escaped as \u0026 and \u003e - which JRock's own
         // escaping writes as they are, so searching for the answer found nothing - and a
         // content filter's fields, with "content" in their names, ahead of the message.
-        String reply = "| Category | Food & Drinks > Pantry |\n| Make | Trend \"MEAL\" GmbH & Co. KG |";
         String response = "{\"choices\":[{\"content_filter_results\":{\"hate\": "
                 + "{\"filtered\":false,\"severity\":\"safe\"}},\"finish_reason\": \"stop\","
                 + "\"index\":0,\"message\": {\"annotations\":[],\"content\":"
@@ -104,7 +103,7 @@ class JRockMaskedDumpTest {
                 + "| Make | Trend \\\"MEAL\\\" GmbH \\u0026 Co. KG |\","
                 + "\"refusal\":null,\"role\":\"assistant\"}}],\"usage\":{\"prompt_tokens\":9}}";
 
-        String masked = maskResponse(response, reply);
+        String masked = maskResponse(response);
         assertThat(masked).contains("\"content\":\"<output masked>\",\"refusal\":null")
                 .doesNotContain("Pantry").doesNotContain("GmbH")
                 .contains("\"content_filter_results\"").contains("\"prompt_tokens\":9");
@@ -116,9 +115,9 @@ class JRockMaskedDumpTest {
         return (String) m.invoke(null, json);
     }
 
-    private static String maskResponse(String json, String reply) throws Exception {
-        Method m = JRock.class.getDeclaredMethod("maskResponse", String.class, String.class);
+    private static String maskResponse(String json) throws Exception {
+        Method m = JRock.class.getDeclaredMethod("maskResponse", String.class);
         m.setAccessible(true);
-        return (String) m.invoke(null, json, reply);
+        return (String) m.invoke(null, json);
     }
 }

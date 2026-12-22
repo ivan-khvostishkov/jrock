@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.19.2";
+    private static final String VERSION = "6.19.3";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -27230,11 +27230,7 @@ public class JRock {
             };
         }
 
-        // The reply as it arrived, kept only to mask it out of the raw response
-        // below: that works by finding it as a substring of the raw body, which a
-        // normalized copy would no longer match.
-        String rawReply = extractContent(resp.body);
-        String reply = stripMessage(rawReply);
+        String reply = stripMessage(extractContent(resp.body));
 
         // Text-symbol counts are computed locally. Input counts the prompt text
         // plus all prior turns (extend mode). Images don't contribute text symbols.
@@ -27264,7 +27260,7 @@ public class JRock {
 
         // Mask the reply text inside the raw response so it isn't duplicated
         // (it's already shown above). The request was masked during assembly.
-        String maskedResponse = maskResponse(resp.body, rawReply);
+        String maskedResponse = maskResponse(resp.body);
 
         String details = rawResponse(maskedResponse)
                 + "\n\n--- stats ---"
@@ -27577,13 +27573,14 @@ public class JRock {
     // search needs the answer escaped the way the server escaped it, and servers differ -
     // GPT's escapes & < > as \u0026 \u003c \u003e, which JRock's own escaping
     // does not, so the search found nothing and the whole answer stood in the gray
-    // lines. The search is kept only for a body the span cannot be found in.
-    private static String maskResponse(String rawResponse, String reply) {
+    // lines. A content that is not a string (a picture's null) or is empty has
+    // nothing to mask.
+    private static String maskResponse(String rawResponse) {
         int[] span = contentSpan(rawResponse);
         String masked = span != null && span[1] > span[0] + 1
                 ? rawResponse.substring(0, span[0] + 1) + "<output masked>"
                         + rawResponse.substring(span[1])
-                : maskFirst(rawResponse, jsonEscape(reply), "<output masked>");
+                : rawResponse;
         return shortenId(maskLongBlobs(masked));
     }
 
@@ -27715,15 +27712,6 @@ public class JRock {
         // Don't "shorten" something that is already short: the elision costs 5 of its own.
         if (end - start <= ID_KEPT_CHARS + 5) return json;
         return json.substring(0, start + ID_KEPT_CHARS) + "<...>" + json.substring(end);
-    }
-
-    // Low-level primitive: replaces the first occurrence of `needle` in `haystack`
-    // with `placeholder`. Returns the haystack unchanged if needle is empty/absent.
-    private static String maskFirst(String haystack, String needle, String placeholder) {
-        if (needle == null || needle.isEmpty()) return haystack;
-        int at = haystack.indexOf(needle);
-        if (at < 0) return haystack;
-        return haystack.substring(0, at) + placeholder + haystack.substring(at + needle.length());
     }
 
     // Best-effort read of a numeric JSON field like "prompt_tokens": 12.
