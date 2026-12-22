@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.23.2";
+    private static final String VERSION = "6.24.0";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -7031,6 +7031,7 @@ public class JRock {
 
         /** Ticks or unticks Append, saved for the folder and not put back. Null, or why not. */
         String automationSetAppend(boolean on);
+        String automationSetInstructions(String instructions);
 
         /** Starts recording from the microphone in Configure. Null, or why not. */
         String automationStartRecording();
@@ -7139,6 +7140,9 @@ public class JRock {
         @Override public String automationClearPrompt() { return JRock.automationClearPrompt(); }
         @Override public String automationSetAppend(boolean on) {
             return JRock.automationSetAppend(on);
+        }
+        @Override public String automationSetInstructions(String instructions) {
+            return JRock.automationSetInstructions(instructions);
         }
         @Override public String automationStartRecording() {
             return JRock.automationStartRecording();
@@ -8407,6 +8411,24 @@ public class JRock {
     // document at a time wants each to stand alone - the earlier ones appended would be
     // paid for on every send and blur one answer into the next - and if the operator
     // wants the conversation afterwards, the box is there for them to tick.
+    /**
+     * The Instructions of Configure's History tab, set by an agent: the operator's own
+     * words that end the system message, after the clock and the name (see
+     * contextMessage). Kept in this folder's settings, as typed there would be - an
+     * agent's folder is the agent's - and shown in Configure. Null or empty clears them.
+     * Returns null, or why not.
+     */
+    public static String automationSetInstructions(String instructions) {
+        String problem = requireAutomation();
+        if (problem != null) return problem;
+        String text = instructions == null ? "" : instructions.replaceAll("\\s+", " ").trim();
+        onEdt(() -> {
+            systemInstructions = text;
+            saveConfigQuietly();
+        });
+        return null;
+    }
+
     public static String automationSetAppend(boolean on) {
         String problem = requireAutomation();
         if (problem != null) return problem;

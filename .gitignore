@@ -77,3 +77,7 @@ jrock-browser-profile/
 # itself is the source, and CI uploads both as artifacts.
 JRock-README.docx
 book/
+
+# What the Clark Nova agent keeps of every exchange, beside itself: the pages people typed
+# and the answers typed back. Theirs, not the repository's.
+clarknova/
