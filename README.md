@@ -5308,6 +5308,14 @@ request or an answer, and one exchange is two messages.*
   whole log, Append may send messages the window no longer shows, and Reload, the exports and
   the backups read everything. **Unlimited** (the default) shows it all. Kept per folder as
   `display-limit$`.
+- **Autoscroll log** — on by default: the log goes with a request to its answer. **On Send the
+  log's cursor goes to the end**, so the next **Ctrl+Shift+A** selects the request just sent; then
+  **every line that arrives moves it on**, a selection made meanwhile included, until the answer
+  is in and Stop is Send again — where it ends **on the log's last line**, as if Ctrl+Down had
+  been pressed in the log until it would go no further, so **Shift+Tab** from the prompt shows
+  that line. Off, the log keeps still while a request is on its way: what you are reading, and
+  what you have selected in it, stay where they are. Between requests a new line follows the
+  end either way, unless something is selected. Kept per folder as `autoscroll-log$`.
 - **Local prompt cache** — on by default: a prompt identical to one answered before is
   answered from that answer, and Bedrock is not called (see
   [**Local prompt cache**](#local-prompt-cache) §09).

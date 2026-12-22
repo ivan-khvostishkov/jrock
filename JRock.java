@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.21.0";
+    private static final String VERSION = "6.22.0";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -1533,6 +1533,10 @@ public class JRock {
     // Whether the Clock checkbox is ticked: true or false, and absent is true - the
     // checkbox's default.
     private static final String CONFIG_CLOCK = "clock";
+    // Whether the log follows a request to its answer (see LogView.beginRequest): true or
+    // false, and absent is true - the checkbox's default.
+    private static final String CONFIG_AUTOSCROLL = "autoscroll-log";
+    static volatile boolean autoscrollLog = true;
     // THE OPERATOR'S OWN NAME, when they give one: written at the end of their own
     // header lines, and sent to the model beside the clock (see clockMessage).
     //
@@ -1761,6 +1765,7 @@ public class JRock {
             speakerToIdle();
             windowBounds = trimmed(settings.get(CONFIG_WINDOW));
             clockOn = !"false".equalsIgnoreCase(settings.get(CONFIG_CLOCK));
+            autoscrollLog = !"false".equalsIgnoreCase(settings.get(CONFIG_AUTOSCROLL));
             operatorName = trimmed(settings.get(CONFIG_OPERATOR));
             historyLimit = parseAppendLimit(settings.get(CONFIG_HISTORY_LIMIT));
             historyExtra = parseHistoryLimit(settings.get(CONFIG_HISTORY_EXTRA), 0);
@@ -1894,6 +1899,7 @@ public class JRock {
         }
         appendSetting(text, CONFIG_WINDOW, windowBounds);             // blank: left out
         appendSetting(text, CONFIG_CLOCK, String.valueOf(clockOn));
+        appendSetting(text, CONFIG_AUTOSCROLL, String.valueOf(autoscrollLog));
         appendSetting(text, CONFIG_OPERATOR, operatorName);          // blank: left out
         appendSetting(text, CONFIG_HISTORY, String.valueOf(historyOn));
         appendSetting(text, CONFIG_PROMPT_SCROLL, String.valueOf(promptLocked));
@@ -3966,14 +3972,49 @@ public class JRock {
                     // Position is always valid (document end); ignore defensively.
                 }
             }
-            if (selecting) {
+            if (requestFollow > 0) {
+                // AUTOSCROLL, while a request is on its way: the cursor goes with every
+                // line, over a selection too - the operator asked for the log to follow
+                // this request to its answer, and its last line is where it ends.
+                pane.setCaretPosition(pane.getStyledDocument().getLength());
+            } else if (selecting) {
                 // The insert went in at the very end, past the selection, so its offsets
                 // still mean what they meant; put it back in case the caret moved with
                 // the document, and scroll nowhere.
                 pane.select(from, to);
-            } else if (follow && following) {
+            } else if (follow && following && requestFollow == 0) {
                 pane.setCaretPosition(pane.getStyledDocument().getLength());
             }
+        }
+
+        /**
+         * How arriving lines move the cursor while a request is on its way: 1 with
+         * Autoscroll log on (to the end, every line), -1 with it off (not at all - the
+         * reader keeps their place), 0 between requests (the end, unless something is
+         * selected). Event thread only.
+         */
+        private int requestFollow = 0;
+
+        // ON SEND: the cursor to the end of the log, so the next Ctrl+Shift+A selects
+        // the request just sent, and the log following every line until endRequest.
+        // Queued, like the lines themselves, so it lands after the request's own lines.
+        void beginRequest(boolean autoscroll) {
+            SwingUtilities.invokeLater(() -> {
+                requestFollow = autoscroll ? 1 : -1;
+                if (autoscroll) pane.setCaretPosition(pane.getStyledDocument().getLength());
+            });
+        }
+
+        // THE ANSWER IS IN: the cursor on the last line - as if Ctrl+Down had been
+        // pressed in the log - so Shift+Tab into it shows that line. Queued after the
+        // answer's lines, which are queued before this is called.
+        void endRequest() {
+            SwingUtilities.invokeLater(() -> {
+                if (requestFollow > 0) {
+                    pane.setCaretPosition(pane.getStyledDocument().getLength());
+                }
+                requestFollow = 0;
+            });
         }
 
         /**
@@ -4843,6 +4884,9 @@ public class JRock {
                     : java.util.Collections.emptyList();
             log.human(prompt, extend);
             log.gray("");                        // closes the input message block
+            // From here to the answer the log follows the request, or keeps still,
+            // whichever the History tab says (see LogView.beginRequest).
+            log.beginRequest(autoscrollLog);
 
             // Verify all @img/@txt includes - in the new prompt AND in prior human
             // turns (extend mode re-sends those, expanding their tokens too). A file
@@ -5017,6 +5061,8 @@ public class JRock {
                         log.gray("ERROR: " + ex.getMessage());
                         log.gray("");
                     }
+                    // After every line of the answer above, which are all queued by now.
+                    log.endRequest();
                     inFlight[0] = null;
                     sendGate.accept(true);
                     showSendState.run();
@@ -10050,6 +10096,16 @@ public class JRock {
                 + "and saying what it is: ![Image: ...](photo.png) for a picture, "
                 + "[Text: ...](notes.txt) for anything else. A model reads it as the "
                 + "file's place in the text, and the DOCX export places a picture there.");
+        // AUTOSCROLL: the log goes with a request to its answer - the cursor to the end
+        // on Send, and after every line until the answer is in (see LogView.beginRequest).
+        javax.swing.JCheckBox autoscrollF = new javax.swing.JCheckBox("Autoscroll log",
+                autoscrollLog);
+        autoscrollF.setName("autoscrollLog");
+        autoscrollF.setFont(autoscrollF.getFont().deriveFont(java.awt.Font.PLAIN));
+        autoscrollF.setToolTipText("On Send the log's cursor goes to the end, so the next "
+                + "Ctrl+Shift+A selects the request just sent, and it follows every line "
+                + "until the answer is in - ending on the last line, as if Ctrl+Down had "
+                + "been pressed. Off: the log stays where you are reading.");
         javax.swing.JCheckBox cacheF = new javax.swing.JCheckBox(
                 "Local prompt cache from __JRock/messages/",
                 promptCacheOn);
@@ -10110,7 +10166,7 @@ public class JRock {
         // there is one wording of it and a phone, which has nothing to hover with, is
         // told exactly what a mouse is told.
         for (javax.swing.JCheckBox box : new javax.swing.JCheckBox[] {
-                autoBackupF, refsF, copiesF, missingF, cacheF, openExportF,
+                autoBackupF, refsF, copiesF, missingF, cacheF, autoscrollF, openExportF,
                 transcribeF, alwaysOnF }) {
             if (box != null && box.getToolTipText() != null) {
                 explains(box, box.getText(), box.getToolTipText());
@@ -10350,6 +10406,7 @@ public class JRock {
         addRow(history, c, row++, "", hint("A message is a request or an answer: one "
                 + "exchange is two messages. An answer is only ever the assistant's."));
         addRow(history, c, row++, "Log display limit:", displayRow);
+        addRow(history, c, row++, "", autoscrollF);
         addRow(history, c, row++, "", cacheF);
         // The Files tab, by file type: the type in bold down the left, how it is read on
         // the right, and under each one the folder its copy or its conversion is written
@@ -10741,6 +10798,7 @@ public class JRock {
         // Off empties the table, and on again builds it afresh from the folder - both
         // in the session report that applying this dialog runs (see syncPromptCache).
         promptCacheOn = cacheF.isSelected();
+        autoscrollLog = autoscrollF.isSelected();
         // Left as it was in a browser tab, where the box is not offered at all.
         if (openExportF != null) openExportOn = openExportF.isSelected();
 
