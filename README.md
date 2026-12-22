@@ -5638,8 +5638,9 @@ fetched URL to `__JRock/urls/`.
   left as it is, said once in the log. While JRock speaks, a yellow **Speaker** dot blinks to the
   left of the red **Mic** one in the bottom bar, so the Mic does not move. On the other side,
   **in *Enter*'s place** — Enter has nothing to do while nothing can be sent — a dot in JRock's
-  teal blinks while a request is out — while *Stop* is the button — with the **seconds since it
-  was sent** counting up beside it (`7 s`, then `1:05`): how long the model has been thinking,
+  teal blinks while a request is out — while *Stop* is the button — with the **time since it
+  was sent** counting up beside it as a clock, minutes and seconds (`00:07`, then `01:05`): how
+  long the model has been thinking,
   and Enter is back when the answer is; in half duplex the Mic
   is not shown while JRock speaks — it hears nothing then — and the Speaker stands in its place.
   - **Speaker volume** — a slider and the same number typed, 0–100 %. Default 80. **The speaker's

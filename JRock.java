@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.25.1";
+    private static final String VERSION = "6.25.2";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -5243,7 +5243,7 @@ public class JRock {
         // Append count ("9 sessages"), and while a request is out Enter does nothing -
         // nothing can be sent until the answer is in. So the slot after Send is Enter's
         // when idle and the timer's while waiting (see fitEnter, which decides both).
-        javax.swing.JLabel waiting = new javax.swing.JLabel("0 s");
+        javax.swing.JLabel waiting = new javax.swing.JLabel(waitedFor(0));
         waiting.setName("waitingIndicator");
         waiting.setFont(waiting.getFont().deriveFont(java.awt.Font.PLAIN));
         waiting.setToolTipText("The model is thinking: seconds since the request was sent");
@@ -15877,7 +15877,7 @@ public class JRock {
     // A status dot - the timer's, the Mic's, the Speaker's - CENTRED ON ITS LABEL'S TEXT:
     // halfway up a digit standing on the label's baseline, wherever the font puts that.
     // The icon's own box is centred on the whole line, descenders and all, which is
-    // lower than the middle of "31 s" or "Mic", and by a font-dependent amount; drawn
+    // lower than the middle of "00:31" or "Mic", and by a font-dependent amount; drawn
     // at the top of that box it sat a pixel or two below the text beside it.
     static void fillDotOnText(java.awt.Graphics2D g2, java.awt.Component c, int x, int y) {
         double d = 9;
@@ -15894,10 +15894,11 @@ public class JRock {
         g2.fill(new java.awt.geom.Ellipse2D.Double(x, centre - d / 2, d, d));
     }
 
-    // The Waiting indicator's text: "7 s", and past a minute "1:05".
+    // The Waiting indicator's text, as a clock: "00:07", "01:05" - minutes and seconds,
+    // and the minutes go past 59 rather than an hour appearing ("75:00").
     static String waitedFor(long millis) {
         long s = Math.max(0, millis / 1000);
-        return s < 60 ? s + " s" : (s / 60) + ":" + String.format(java.util.Locale.ROOT, "%02d", s % 60);
+        return String.format(java.util.Locale.ROOT, "%02d:%02d", s / 60, s % 60);
     }
 
     // ---- Mic always on ------------------------------------------------------
