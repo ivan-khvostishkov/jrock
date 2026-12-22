@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.23.0";
+    private static final String VERSION = "6.23.1";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -5191,6 +5191,10 @@ public class JRock {
         // message. Beside the button it also sits where the eye already is.
         javax.swing.JPanel sendSide = new javax.swing.JPanel(
                 new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 0, 0));
+        // ON ONE BASELINE: the timer's seconds and Enter's label on the line of Send's
+        // own text, not each centred in its own box - boxes of different heights centre
+        // their text at different heights.
+        ((java.awt.FlowLayout) sendSide.getLayout()).setAlignOnBaseline(true);
         sendSide.add(send);
         // SHOWN WHILE THERE IS ROOM FOR IT, which on a phone is usually never - and that
         // is the right answer there for the same reason it is the right answer in a
@@ -5222,7 +5226,7 @@ public class JRock {
                 g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING,
                         java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
                 g2.setColor(BRAND);
-                g2.fillOval(x, y + 1, 9, 9);
+                fillDotOnText(g2, c, x, y);
                 g2.dispose();
             }
             @Override public int getIconWidth() { return 9; }
@@ -5260,7 +5264,7 @@ public class JRock {
                     g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING,
                             java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
                     g2.setColor(SPEAKER_LIT);
-                    g2.fillOval(x, y + 1, 9, 9);
+                    fillDotOnText(g2, c, x, y);
                     g2.dispose();
                 }
                 @Override public int getIconWidth() { return 9; }
@@ -5302,7 +5306,7 @@ public class JRock {
                     g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING,
                             java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
                     g2.setColor(new java.awt.Color(0xE53935));
-                    g2.fillOval(x, y + 1, 9, 9);
+                    fillDotOnText(g2, c, x, y);
                     g2.dispose();
                 }
                 @Override public int getIconWidth() { return 9; }
@@ -15777,6 +15781,26 @@ public class JRock {
             out.write((byte) (sample >> 8));
         }
         return out.toByteArray();
+    }
+
+    // A status dot - the timer's, the Mic's, the Speaker's - CENTRED ON ITS LABEL'S TEXT:
+    // halfway up a digit standing on the label's baseline, wherever the font puts that.
+    // The icon's own box is centred on the whole line, descenders and all, which is
+    // lower than the middle of "31 s" or "Mic", and by a font-dependent amount; drawn
+    // at the top of that box it sat a pixel or two below the text beside it.
+    static void fillDotOnText(java.awt.Graphics2D g2, java.awt.Component c, int x, int y) {
+        double d = 9;
+        double centre = y + 5.5;                                  // the box's middle
+        if (c instanceof javax.swing.JComponent && c.getWidth() > 0) {
+            int base = ((javax.swing.JComponent) c).getBaseline(c.getWidth(), c.getHeight());
+            if (base > 0) {
+                java.awt.Font font = c.getFont();
+                java.awt.font.FontRenderContext frc = g2.getFontRenderContext();
+                double digit = font.createGlyphVector(frc, "0").getVisualBounds().getHeight();
+                centre = base - digit / 2;
+            }
+        }
+        g2.fill(new java.awt.geom.Ellipse2D.Double(x, centre - d / 2, d, d));
     }
 
     // The Waiting indicator's text: "7 s", and past a minute "1:05".
