@@ -219,6 +219,10 @@ Backspace: the ink of every blow stays, as on paper.
 
 **Timing.** Clark Nova MUST strike each key as soon as it arrives, adding no delay of its own.
 
+**The stream may be empty**: `200` and no keystrokes at all. Then the answer is to be typed
+at the machine: Clark Nova leaves the carriage where the answer starts, under the header and
+its empty line, adds nothing after it, and gives the keyboard back.
+
 **The stream ends** when the body ends. The answer holds no header and no closing empty
 line: Clark Nova types `[OPERATOR'S ASSISTANT] * <time>` and the empty line before the
 stream, and the turn's closing empty line after it, as it does in A.I. mode today.
@@ -292,7 +296,9 @@ it is sent to Clark Nova.
    4. The keyboard is locked and the pad grey, as for the typist.
    5. Any key press aborts the fetch.
    6. At the bottom margin it piles and feeds a new sheet, exactly as the typist does.
-4. **Ends the turn:** when the stream ends, the turn's closing empty line, as today.
+4. **Ends the turn:** when the stream ends, the turn's closing empty line, as today. After
+   an **empty** stream, nothing: the carriage stays where the answer starts, and the person
+   at the machine types it.
 5. **Errors:** a non-200 answer's `message` is shown in the typist's dialog, and nothing is
    typed.
 6. **Service worker:** `sw.js` MUST let requests to `127.0.0.1` through untouched. At the top

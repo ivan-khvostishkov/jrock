@@ -541,7 +541,12 @@ public final class JRockClarkNova {
             answer = text;
             java.util.Set<String> keys = Keyboard.union(keyboards);
             typed = fitToKeys(text, keys, LINE_WIDTH);
-            if (typed.isEmpty()) throw new Stop(502, "nothing in the answer can be typed on these keys.");
+            // Nothing to type is an answer only when nothing was written - the operator's
+            // empty box, left for the person at the machine to type under the header. An
+            // answer whose every character fell off the keys is a failure.
+            if (typed.isEmpty() && (mode == Mode.AI || !text.trim().isEmpty())) {
+                throw new Stop(502, "nothing in the answer can be typed on these keys.");
+            }
             layout = Keyboard.mostOf(keyboards, typed);
             strokes = Typist.plan(typed, layout, keyboards, wpm, errorPercent / 100.0, seed);
             write("answer.txt", text);
@@ -1249,7 +1254,8 @@ public final class JRockClarkNova {
             operatorAnswer = new javax.swing.JTextArea(8, 30);
             operatorAnswer.setLineWrap(true);
             operatorAnswer.setWrapStyleWord(true);
-            operatorAnswer.setToolTipText("Type or paste the answer; it is typed into Clark Nova at the speed set, with the misses set");
+            operatorAnswer.setToolTipText("Type or paste the answer; it is typed into Clark Nova at the speed set, with the misses set. "
+                    + "Left empty, Type it sends nothing: the answer is then typed by hand at the machine, under the header");
             typeIt = new javax.swing.JButton("Type it");
             typeIt.setToolTipText("Type what is in the box into Clark Nova, at the speed and with the misses set");
             // FALL BACK TO A.I.: the operator hands this turn to the model - the same pages,
@@ -1438,10 +1444,8 @@ public final class JRockClarkNova {
         private static void answerOperator(String text) {
             java.util.concurrent.CompletableFuture<String> answer = waitingAnswer;
             if (answer == null) return;
-            if (text != null && text.trim().isEmpty()) {
-                status.setText("Nothing to type: write the answer first, Fall back to A.I., or Decline.");
-                return;
-            }
+            // An EMPTY BOX IS AN ANSWER: an empty stream, so Clark Nova has only the header
+            // typed, and the person at the machine types the answer under it by hand.
             waitingAnswer = null;
             waitingForOperator(false);
             answer.complete(text);

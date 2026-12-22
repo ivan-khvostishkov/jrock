@@ -4798,7 +4798,9 @@ A4 at 300 dpi, every sheet Clark Nova pulls out. Anything else is refused with w
   and a click opens one full size. The person there types or pastes the answer, or presses
   **Fall back to A.I.** to hand the turn to the model: the same pages go to it exactly as above,
   and its answer lands in the box to review, edit or write over. Nothing reaches Clark Nova until *Type it*,
-  which sends what is in the box through the same typing as the model's. **Decline** gives no
+  which sends what is in the box through the same typing as the model's. *Type it* with the
+  box empty, or only spaces and empty lines, sends nothing: Clark Nova has only the
+  `[OPERATOR'S ASSISTANT]` header typed, and the answer is typed by hand at the machine. **Decline** gives no
   answer at all: Clark Nova hears what it hears when a model gives none, and no reason.
 
 **The answer is fitted to the keys before it is typed.** No character outside the layouts is
