@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.24.4";
+    private static final String VERSION = "6.25.0";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -1270,6 +1270,11 @@ public class JRock {
             new java.awt.Color(0xF0, 0xF0, 0xEC);
 
     private static Path promptFile()       { return jrockDir().resolve("jrock-prompt.txt"); }
+    // THE OPERATOR'S OWN INSTRUCTIONS for the model, which end the system message after
+    // the clock and the name (see contextMessage): a file, because they can run to pages,
+    // and read again at every request, so an edit in any editor - or by an agent, through
+    // automationSetInstructions - counts from the next one. Absent or empty adds nothing.
+    static Path instructionsFile()         { return jrockDir().resolve("jrock-instructions.txt"); }
     private static Path logFile()          { return jrockDir().resolve("jrock-log.txt"); }
     private static Path logsDir()          { return jrockDir().resolve("messages"); }
     // Everything an include is made from, in ONE folder: the copy of each picked file,
@@ -1334,7 +1339,7 @@ public class JRock {
         java.util.Set<String> own = new java.util.LinkedHashSet<>();
         for (Path path : java.util.Arrays.asList(promptFile(), logFile(), logsDir(),
                 includesDir(), urlsDir(), wavDir(), cameraDir(), keyFile(), backupPasswordFile(),
-                folderPricesFile(), configFile())) {
+                folderPricesFile(), instructionsFile(), configFile())) {
             own.add(path.getFileName().toString());
         }
         return own;
@@ -1546,11 +1551,6 @@ public class JRock {
     // "Ivan" and the one a flow files letters in is nobody.
     private static final String CONFIG_OPERATOR = "operator";
     private static volatile String operatorName = "";
-    // THE OPERATOR'S OWN INSTRUCTIONS for the model, added to the system message after
-    // the clock and the name, as typed - "Answer only with lines strictly less than 70
-    // symbols wide." Empty by default, and then nothing is added. Per folder, like the name.
-    private static final String CONFIG_INSTRUCTIONS = "instructions";
-    static volatile String systemInstructions = "";
     // How many earlier messages Append sends (see historyLimit below). Per folder, like
     // the model it is usually a matter of - one model's context holds a long
     // conversation, another's does not.
@@ -1772,7 +1772,6 @@ public class JRock {
             clockOn = !"false".equalsIgnoreCase(settings.get(CONFIG_CLOCK));
             autoscrollLog = !"false".equalsIgnoreCase(settings.get(CONFIG_AUTOSCROLL));
             operatorName = trimmed(settings.get(CONFIG_OPERATOR));
-            systemInstructions = trimmed(settings.get(CONFIG_INSTRUCTIONS));
             historyLimit = parseAppendLimit(settings.get(CONFIG_HISTORY_LIMIT));
             historyExtra = parseHistoryLimit(settings.get(CONFIG_HISTORY_EXTRA), 0);
             displayLimit = parseHistoryLimit(settings.get(CONFIG_DISPLAY_LIMIT), 0);
@@ -1907,7 +1906,6 @@ public class JRock {
         appendSetting(text, CONFIG_CLOCK, String.valueOf(clockOn));
         appendSetting(text, CONFIG_AUTOSCROLL, String.valueOf(autoscrollLog));
         appendSetting(text, CONFIG_OPERATOR, operatorName);          // blank: left out
-        appendSetting(text, CONFIG_INSTRUCTIONS, systemInstructions); // blank: left out
         appendSetting(text, CONFIG_HISTORY, String.valueOf(historyOn));
         appendSetting(text, CONFIG_PROMPT_SCROLL, String.valueOf(promptLocked));
         appendSetting(text, CONFIG_LOG_SCROLL, String.valueOf(logScrollMode));
@@ -2884,8 +2882,14 @@ public class JRock {
     // because the model reads them, and a model asked in Russian answers in Russian
     // whatever language it was told the time in. humanNow is the operator's copy.
     private static String contextMessage(boolean clock) {
-        return contextMessage(clock, operatorName, systemInstructions,
+        return contextMessage(clock, operatorName, readInstructions(),
                 java.time.ZonedDateTime.now());
+    }
+
+    // The instructions as the file holds them now, trimmed; "" when there is none.
+    static String readInstructions() {
+        String text = readFileQuietly(instructionsFile());
+        return text == null ? "" : text.trim();
     }
 
     // The same, for a name, instructions and a moment given: what Configure shows under
@@ -2896,7 +2900,7 @@ public class JRock {
     static String contextMessage(boolean clock, String name, String instructions,
                                  java.time.ZonedDateTime now) {
         String who = name == null ? "" : name.replaceAll("\\s+", " ").trim();
-        String extra = instructions == null ? "" : instructions.replaceAll("\\s+", " ").trim();
+        String extra = instructions == null ? "" : instructions.trim();
         if (!clock && who.isEmpty() && extra.isEmpty()) return null;
         StringBuilder said = new StringBuilder();
         if (clock) {
@@ -8434,20 +8438,21 @@ public class JRock {
     // paid for on every send and blur one answer into the next - and if the operator
     // wants the conversation afterwards, the box is there for them to tick.
     /**
-     * The Instructions of Configure's History tab, set by an agent: the operator's own
-     * words that end the system message, after the clock and the name (see
-     * contextMessage). Kept in this folder's settings, as typed there would be - an
-     * agent's folder is the agent's - and shown in Configure. Null or empty clears them.
-     * Returns null, or why not.
+     * The Instructions of Configure's History tab, set by an agent: written to this
+     * folder's __JRock/jrock-instructions.txt, which every request reads again, so they
+     * end the system message from the next request on (see contextMessage). Null or empty
+     * empties the file. An agent's folder is the agent's own. Returns null, or why not.
      */
     public static String automationSetInstructions(String instructions) {
         String problem = requireAutomation();
         if (problem != null) return problem;
-        String text = instructions == null ? "" : instructions.replaceAll("\\s+", " ").trim();
-        onEdt(() -> {
-            systemInstructions = text;
-            saveConfigQuietly();
-        });
+        String text = instructions == null ? "" : instructions.trim();
+        try {
+            Files.createDirectories(instructionsFile().getParent());
+            Files.write(instructionsFile(), (text.isEmpty() ? "" : text + "\n").getBytes(StandardCharsets.UTF_8));
+        } catch (IOException ex) {
+            return "could not write " + shown(instructionsFile()) + ": " + ex.getMessage();
+        }
         return null;
     }
 
@@ -10295,22 +10300,55 @@ public class JRock {
         // follows the name as it is typed and the box as it is ticked, and wraps to the
         // row's width over as many lines as it takes.
         java.time.ZonedDateTime openedAt = java.time.ZonedDateTime.now();
-        // The operator's own instructions, which the system message ends with.
-        javax.swing.JTextField instructionsF = new javax.swing.JTextField(systemInstructions, 30);
+        // THE OPERATOR'S OWN INSTRUCTIONS, which the system message ends with: a file, not
+        // a field - they can run to pages - so the row is its name, a link on the desktop
+        // that opens it in the text editor (made empty first if there is none), as the
+        // Prices row's is. The preview names it and its length; its words are the file's.
+        String instructionsName = BACKUP_ROOT + "/" + instructionsFile().getFileName();
+        String instructionsNow = readInstructions();
+        javax.swing.JLabel instructionsF = isCheerpJ() ? hint(instructionsName)
+                : new javax.swing.JLabel("<html><a href=''>" + instructionsName + "</a></html>");
         instructionsF.setName("instructions");
         instructionsF.setToolTipText("Added to the system message after the clock and your "
-                + "name, as typed - \"Answer only with lines strictly less than 70 symbols "
-                + "wide.\" Empty adds nothing.");
-        addCopyPasteMenu(instructionsF, null);
+                + "name, as the file has them - \"Answer only with lines strictly less than 70 "
+                + "symbols wide.\" Read again at every request; empty adds nothing."
+                + (isCheerpJ() ? "" : " Click to open it in your text editor."));
+        if (!isCheerpJ()) {
+            instructionsF.setFont(plainLabelFont());
+            instructionsF.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+            instructionsF.addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override public void mouseClicked(java.awt.event.MouseEvent e) {
+                    String failure = null;
+                    try {
+                        if (!Files.exists(instructionsFile())) {
+                            Files.createDirectories(instructionsFile().getParent());
+                            Files.write(instructionsFile(), new byte[0]);
+                        }
+                        failure = openWithDesktop(instructionsFile());
+                    } catch (IOException ex) {
+                        failure = ex.getMessage();
+                    }
+                    if (failure != null) {
+                        javax.swing.JOptionPane.showMessageDialog(instructionsF,
+                                "Could not open " + instructionsFile() + ":\n" + failure,
+                                "Instructions", javax.swing.JOptionPane.WARNING_MESSAGE);
+                    }
+                }
+            });
+        }
         javax.swing.JLabel systemPreview = where("");
         systemPreview.setName("systemPreview");
         systemPreview.setVerticalAlignment(javax.swing.SwingConstants.TOP);
         int previewW = Math.max(200, nameAndClock.getPreferredSize().width);
         Runnable showSystem = () -> {
-            String said = contextMessage(clockF.isSelected(), operatorF.getText(),
-                    instructionsF.getText(), openedAt);
-            String text = said == null
-                    ? "Nothing is sent: no clock, no name and no instructions." : said;
+            String said = contextMessage(clockF.isSelected(), operatorF.getText(), "", openedAt);
+            // The file by name and length, not its words: they can run to pages.
+            String extra = instructionsNow.isEmpty() ? null : "+ " + instructionsName + " ("
+                    + String.format(java.util.Locale.ROOT, "%,d", instructionsNow.length())
+                    + " characters)";
+            String text = said == null && extra == null
+                    ? "Nothing is sent: no clock, no name and no instructions."
+                    : (said == null ? "" : said + (extra == null ? "" : " ")) + (extra == null ? "" : extra);
             systemPreview.setText("<html><body style='width:"
                     + (previewW - browserTextSlack(previewW)) + "px'>"
                     + text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
@@ -10326,7 +10364,6 @@ public class JRock {
             @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { showSystem.run(); }
         };
         operatorF.getDocument().addDocumentListener(retell);
-        instructionsF.getDocument().addDocumentListener(retell);
         javax.swing.JPanel historyRow = new javax.swing.JPanel(new BorderLayout(12, 0));
         historyRow.add(historyF, BorderLayout.WEST);
         // Extra answers on the same line (see historyExtra), greyed out while the limit
@@ -10832,7 +10869,6 @@ public class JRock {
         // One line, trimmed, and whatever is typed: a name is a name. Emptied, it is
         // unset again - and the next request carries no name and no header does either.
         operatorName = operatorF.getText().replaceAll("\\s+", " ").trim();
-        systemInstructions = instructionsF.getText().replaceAll("\\s+", " ").trim();
         if (demoModeF != null) {
             if (demoModeF.isSelected() != demoMode) modelsStale = true;   // another list
             demoMode = demoModeF.isSelected();
@@ -12401,6 +12437,9 @@ public class JRock {
             + "for stays yours.\n\n"
             + "bedrock-key.txt - the API key, on a line of its own, so it can be locked "
             + "down or deleted without touching anything else.\n\n"
+            + "jrock-instructions.txt - your own instructions for the model (Configure > "
+            + "History), which end the system message after the clock and your name; read "
+            + "again at every request, edited in any text editor.\n\n"
             + "model-prices.txt - this folder's own model prices, edited by hand, per 1M "
             + "tokens, in the same lines as jrock-model-prices.txt in the jar - and these "
             + "win over those.\n\n"
@@ -13769,11 +13808,13 @@ public class JRock {
     // different direction from here (EVERYTHING: the log, the messages, the includes,
     // the prompt and the settings, so the history goes with it), or to begin a new piece
     // of work with the same model and key (SETTINGS AND KEY ONLY: jrock-config.txt,
-    // bedrock-key.txt, model-prices.txt and backup-password.txt, and no history at all).
+    // bedrock-key.txt, model-prices.txt, backup-password.txt and jrock-instructions.txt, and no
+    // history at all).
 
     // The files a clean fork takes: what configures a folder, and none of what it did.
     static final String[] FORK_SETTINGS_FILES = {
-            "jrock-config.txt", "bedrock-key.txt", "model-prices.txt", "backup-password.txt" };
+            "jrock-config.txt", "bedrock-key.txt", "model-prices.txt", "backup-password.txt",
+            "jrock-instructions.txt" };
 
     private static void showForkDialog(JFrame frame, JTextArea input, LogView log,
                                        java.util.function.Consumer<Boolean> sendGate) {

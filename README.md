@@ -1606,7 +1606,8 @@ beside *Configure*):
   two things. **What to take**: *Everything* — the log, the messages, the includes, the prompt
   and the settings, so the conversation carries on in the new folder from where it is now (to
   try another direction without losing this one) — or *Settings and key only* —
-  `jrock-config.txt`, `bedrock-key.txt`, `model-prices.txt` and `backup-password.txt`, and no
+  `jrock-config.txt`, `bedrock-key.txt`, `model-prices.txt`, `backup-password.txt` and
+  `jrock-instructions.txt`, and no
   history at all: a clean start with the same model and key, nothing to configure again.
   And **the folder** to fork into, with a *Browse...* button, `<this folder>-fork` beside this
   one to begin with. A folder that already has a `__JRock` is refused rather than replaced —
@@ -5228,7 +5229,7 @@ nothing more subtle than that. What each one does, in full:
 | `automationRestore(String zip, String dir)` | [Load from backup](#keeping-the-folder-backup-restore-cleaning-up) §13, without its dialogs: the archive unpacked into `dir`, its `__JRock` folder replaced, and JRock switched into `dir` with the restored key, settings and log. A folder that is not empty is **not asked about**. Blocks until it is done; returns what went wrong, as the dialog would have said it. |
 | `automationFork(String dir, boolean everything)` | [Fork](#keeping-the-folder-backup-restore-cleaning-up) §13, without its dialog: a new `__JRock` in `dir` — everything, or the settings and key only — and JRock switched into `dir`. Refused, not asked, where the dialog would refuse; blocks until it is done. |
 | `automationClearPrompt()` | Empties the prompt. A send leaves it as sent, so a new request every turn clears it first. |
-| `automationSetInstructions(String instructions)` | Sets the **Instructions** of Configure's History tab: the words that end the `system` message, after the clock and the name. Saved in the folder's settings and shown in Configure, as if typed there; `null` or empty clears them. For an agent whose folder is its own, which writes its own system message: the [Clark Nova agent](#an-eighth-agent-the-other-side-of-the-clark-nova-typewriter-jrockclarknovajava) §27 sets its own before each request. |
+| `automationSetInstructions(String instructions)` | Writes the **Instructions** of Configure's History tab, `__JRock/jrock-instructions.txt`: the words that end the `system` message, after the clock and the name. Every request reads the file again, so they count from the next one; `null` or empty empties it. For an agent whose folder is its own, which writes its own system message: the [Clark Nova agent](#an-eighth-agent-the-other-side-of-the-clark-nova-typewriter-jrockclarknovajava) §27 sets its own before each request. |
 | `automationSetAppend(boolean on)` | Ticks or unticks [**Append**](#the-conversation-log-and-the-prompt-cache) as clicking it does, saved in the folder's settings. **Not put back** by `automationEnd`: a flow that reads one document per send turns it off so each stands alone, and the operator ticks it again if they want to talk the results over. |
 | `automationStartRecording()` | Start recording (Ctrl+Space): records from Configure's **Record from** microphone, and returns once it is listening. No microphone set is a refusal, not a dialog. |
 | `automationStopRecording(long millis)` | Stop recording (Ctrl+Space again), and waits until the recording is in the prompt — an `@audio` token, or the transcribed text with **Transcribe** on. Fails when nothing reached the prompt. |
@@ -5408,15 +5409,20 @@ request or an answer, and one exchange is two messages.*
   conversation Append sends. Kept per folder as `operator$`, because a folder is often an agent's rather than a
   person's. Empty is the whole of "not set": nothing is sent, and nothing is shown.
 - **Instructions** — optional: your own words for the model, **added to the end of the
-  `system` message**, after the clock and the name, exactly as typed — JRock puts one space
-  before them and nothing after, so the full stop is yours to type. *Answer only with lines
-  strictly less than 70 symbols wide.* Empty adds nothing. Kept per folder as `instructions$`.
-  **Under them, in grey, is the whole `system` message**, word for word, at the time the dialog
-  was opened — *"The current date and time is 2026-12-21 22:57:05 +01:00 (Europe/Berlin). The
-  operator you are talking to is called Ivan. Answer only with lines strictly less than 70
-  symbols wide."* — wrapped over as many lines as it takes. It follows the name and the
-  instructions as you type them and the Clock box as you tick it, and says *Nothing is sent*
-  when none of the three is set.
+  `system` message** after the clock and the name, kept in a file of their own,
+  **`__JRock/jrock-instructions.txt`**, because they can run to pages. The row is the file's
+  name: on the desktop a link that opens it in your text editor (made empty first if there is
+  none), in the browser the name, greyed. JRock **reads it again at every request**, so an
+  edit counts from the next one, with no need to reopen Configure. It goes in as the file has
+  it, lines and all, after one space; the full stop is yours to type. *Answer only with lines
+  strictly less than 70 symbols wide.* An empty file, or none, adds nothing. A clean
+  [fork](#backup-and-restore) takes it with the other settings.
+  **Under them, in grey, is the `system` message**, word for word, at the time the dialog was
+  opened, wrapped over as many lines as it takes. The instructions show only by name and
+  length, not by their words: *"The current date and time is 2026-12-21 22:57:05 +01:00
+  (Europe/Berlin). The operator you are talking to is called Ivan. +
+  __JRock/jrock-instructions.txt (58 characters)"*. It follows the name as you type it and the
+  Clock box as you tick it, and says *Nothing is sent* when none of the three is set.
 - **Messages and answers — the two words, and the difference.** A **message** is either side of
   the conversation: **yours** (the operator's message, a request) or **the assistant's** (its
   message, an answer). An **answer** is only ever the assistant's. So *4 messages* is two

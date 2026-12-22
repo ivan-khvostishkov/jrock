@@ -43,57 +43,63 @@ class JRockSystemPreviewTest extends JRockGuiFixture {
     }
 
     @Test
-    @DisplayName("Configure shows it under Your name, following the name and the Clock box")
+    @DisplayName("the instructions come from __JRock/jrock-instructions.txt, read at every request")
+    void readsTheInstructionsFileEveryTime() throws Exception {
+        awaitReadyCount(1);
+        java.nio.file.Path file = workingDirectory().resolve("__JRock/jrock-instructions.txt");
+        java.lang.reflect.Method now = JRock.class.getDeclaredMethod("contextMessage", boolean.class);
+        now.setAccessible(true);
+        try {
+            java.nio.file.Files.write(file, "Answer briefly.\nIn English.\n".getBytes("UTF-8"));
+            assertThat((String) now.invoke(null, false)).endsWith("Answer briefly.\nIn English.");
+            java.nio.file.Files.write(file, "Answer at length.".getBytes("UTF-8"));
+            assertThat((String) now.invoke(null, false)).endsWith("Answer at length.");
+        } finally {
+            java.nio.file.Files.deleteIfExists(file);
+        }
+    }
+
+    @Test
+    @DisplayName("Configure shows it under Your name, the instructions by file name and length")
     void showsItUnderYourName() throws Exception {
         awaitReadyCount(1);
-        JOptionPaneFixture configure = openConfigure();
-        configure.tabbedPane().selectTab("History");
-        final JTextField name = robot.finder().find(configure.target(),
-                new GenericTypeMatcher<JTextField>(JTextField.class) {
-                    @Override protected boolean isMatching(JTextField f) {
-                        return "operator".equals(f.getName());
-                    }
-                });
-        final JCheckBox clock = robot.finder().find(configure.target(),
-                new GenericTypeMatcher<JCheckBox>(JCheckBox.class) {
-                    @Override protected boolean isMatching(JCheckBox box) {
-                        return "clock".equals(box.getName());
-                    }
-                });
-        final JTextField instructions = robot.finder().find(configure.target(),
-                new GenericTypeMatcher<JTextField>(JTextField.class) {
-                    @Override protected boolean isMatching(JTextField f) {
-                        return "instructions".equals(f.getName());
-                    }
-                });
-        final JLabel preview = robot.finder().find(configure.target(),
-                new GenericTypeMatcher<JLabel>(JLabel.class) {
-                    @Override protected boolean isMatching(JLabel l) {
-                        return "systemPreview".equals(l.getName());
-                    }
-                });
-
-        String withName = GuiActionRunner.execute(new GuiQuery<String>() {
-            @Override protected String executeInEDT() {
-                if (!clock.isSelected()) clock.doClick();
-                name.setText("Ada <Lovelace>");
-                instructions.setText("Be brief.");
-                return preview.getText();
-            }
-        });
-        assertThat(withName).contains("The current date and time is ")
-                .contains("The operator you are talking to is called Ada &lt;Lovelace&gt;. "
-                        + "Be brief.");
-
-        String neither = GuiActionRunner.execute(new GuiQuery<String>() {
-            @Override protected String executeInEDT() {
-                clock.doClick();
-                name.setText("");
-                instructions.setText("");
-                return preview.getText();
-            }
-        });
-        assertThat(neither).contains("Nothing is sent").doesNotContain("date and time");
-        press(configure.cancelButton());
+        java.nio.file.Path file = workingDirectory().resolve("__JRock/jrock-instructions.txt");
+        java.nio.file.Files.write(file, "Be brief.".getBytes("UTF-8"));
+        try {
+            JOptionPaneFixture configure = openConfigure();
+            configure.tabbedPane().selectTab("History");
+            final JTextField name = robot.finder().find(configure.target(),
+                    new GenericTypeMatcher<JTextField>(JTextField.class) {
+                        @Override protected boolean isMatching(JTextField f) {
+                            return "operator".equals(f.getName());
+                        }
+                    });
+            final JCheckBox clock = robot.finder().find(configure.target(),
+                    new GenericTypeMatcher<JCheckBox>(JCheckBox.class) {
+                        @Override protected boolean isMatching(JCheckBox box) {
+                            return "clock".equals(box.getName());
+                        }
+                    });
+            final JLabel preview = robot.finder().find(configure.target(),
+                    new GenericTypeMatcher<JLabel>(JLabel.class) {
+                        @Override protected boolean isMatching(JLabel l) {
+                            return "systemPreview".equals(l.getName());
+                        }
+                    });
+            String withName = GuiActionRunner.execute(new GuiQuery<String>() {
+                @Override protected String executeInEDT() {
+                    if (!clock.isSelected()) clock.doClick();
+                    name.setText("Ada <Lovelace>");
+                    return preview.getText();
+                }
+            });
+            assertThat(withName).contains("The current date and time is ")
+                    .contains("The operator you are talking to is called Ada &lt;Lovelace&gt;. "
+                            + "+ __JRock/jrock-instructions.txt (9 characters)")
+                    .doesNotContain("Be brief");
+            press(configure.cancelButton());
+        } finally {
+            java.nio.file.Files.deleteIfExists(file);
+        }
     }
 }
