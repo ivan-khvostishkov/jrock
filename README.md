@@ -6790,7 +6790,7 @@ java JRock.java --include report.pdf        # attach that file and exit
 
 | | In the window | Under `--cli` / `--include` |
 |---|---|---|
-| The session report | the log pane | printed, indented, to stdout |
+| The session report | the log pane | the log only: the shell says nothing until it is ready |
 | The log and the transcript | `__JRock/jrock-log.txt`, `messages/` | the same files, the same folder |
 | Includes from earlier runs | reloaded | **reloaded** — the point of going through startup |
 | The model list at startup | fetched | skipped, and the report says so |
@@ -6800,12 +6800,37 @@ java JRock.java --include report.pdf        # attach that file and exit
 | Exit code | — | `0` answered, `2` bad arguments, `3` the folder needs renaming |
 
 **It goes through the whole startup**, deliberately: the log is restored, the folder's settings
-are adopted, the session report is printed, and — the reason it is worth doing — **the includes
-are reloaded**, so a file attached in an earlier run can still be referred to. The components it
+are adopted, the session report is written to the log, and — the reason it is worth doing — **the
+includes are reloaded**, so a file attached in an earlier run can still be referred to. The components it
 needs are a text area and a text pane, and neither is a window: Swing only refuses to make
 *windows* without a display, so the whole of the existing startup runs unchanged rather than
 being written a second time. There is no narration, no recording and no file dialogs — those are
 desktop features that happen to live in the same file.
+
+**It is silent until it is ready, and then it talks the way the log does.** The window reads the
+log in the background so it can take typing while the transcript arrives; the shell waits for all
+of it instead — the log restored, the includes reloaded, *Ready.* — and prints nothing at all
+until then (the report is in `__JRock/jrock-log.txt` for anybody who wants it). Then it uses the
+log's own headers:
+
+```
+[HUMAN OPERATOR]
+
+Где живут кенгуру?
+
+[OPERATOR'S ASSISTANT]
+
+Кенгуру живут преимущественно в **Австралии**. …
+
+[HUMAN OPERATOR]
+
+```
+
+The operator's header, an empty line, and the cursor under it; once the request is typed, an
+empty line, the assistant's header and an empty line, which stand there while the answer is on
+its way; then the answer, an empty line, and the operator's header again. **An empty line at the
+cursor, or Ctrl+C, ends it.** `--cli "a request"` prints the answer alone, with no headers, for a
+script to read.
 
 **`--include` attaches and exits**, printing the token to refer to it by:
 
@@ -6822,9 +6847,8 @@ $ java JRock.java --cli "@txt b26e46c5cfd7 what was the revenue? Answer with the
 its file if something *refers* to it, so the prompt has to be in front of the reload — and
 dropped, because a shell sends a fresh request every time and carrying yesterday's prompt into
 today's request would send it. It is not written over either: the prompt file keeps what it
-held until something is actually asked, and then holds the request. What is attached is listed
-at startup with the token to mention it by, since a hash nobody has been shown is a file they
-cannot refer to.
+held until something is actually asked, and then holds the request. The token to mention an
+include by is the one `--include` printed when it was attached, and the log has it too.
 
 ## Finally: reproducible builds
 

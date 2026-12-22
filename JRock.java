@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.19.3";
+    private static final String VERSION = "6.20.0";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -2261,7 +2261,7 @@ public class JRock {
     //   java JRock.java --include <file>      attach that file and exit, for the next run
     //
     // IT GOES THROUGH THE WHOLE STARTUP, deliberately. initSession is what restores the
-    // log from disk, adopts the folder's settings, prints the session report and - the
+    // log from disk, adopts the folder's settings, writes the session report and - the
     // reason the operator asked for it this way - RELOADS THE INCLUDES, so a picture
     // attached in a previous run is still attached and can still be referred to. A
     // shortcut that skipped it would be a different program wearing the same name.
@@ -2272,7 +2272,12 @@ public class JRock {
     // whole of the startup run unchanged instead of being written a second time.
     private static int cli(String mode, String modeArg, String sourceArg) {
         System.setProperty("java.awt.headless", "true");
-        cliEcho = true;
+        // QUIET UNTIL READY: the startup runs, report and all, into the log and not onto
+        // the screen - the shell's first words are the operator's header, and the report
+        // is in the log for anybody who wants it. cliEcho goes on once it is ready, for
+        // what a request itself has to say.
+        cliMode = true;
+        cliEcho = false;
         // Headless and first, for the same reason the window does it first: the folder has
         // to answer to one name before a single file in it is read. Headless means the
         // rename is done rather than offered (see offerRename), and a failure is 3 and a
@@ -2304,6 +2309,12 @@ public class JRock {
                                      : "recovered persistent file: __JRock/jrock-prompt.txt";
         }
         initSession(log, input, note);
+        // SEQUENTIAL, as a shell is: the window reads the log off the event thread so it
+        // can take typing while the transcript arrives, and writes the report when the
+        // reading is done (see initSession). Here nobody is typing yet, so this waits for
+        // all of it - the log restored, the includes reloaded, "Ready." - before the
+        // first word is printed or the first file attached.
+        cliAwaitSession();
         input.setText("");
 
         if (INCLUDE_FLAG.equals(mode)) {
@@ -2337,13 +2348,12 @@ public class JRock {
         }
 
         cliAwaitReady();
-        cliShowIncludes();
+        cliEcho = true;
+        // ONE REQUEST from the command line: the answer and nothing else, for a script
+        // to read - no headers to strip off it.
         if (modeArg != null && !modeArg.isBlank()) {
-            return cliAsk(log, input, modeArg) ? 0 : 1;
+            return cliAsk(log, input, modeArg, false) ? 0 : 1;
         }
-        System.out.println("");
-        System.out.println("Ask, and press Enter. Ctrl+C ends it, and so does an empty "
-                + "line.");
         // THE CONSOLE ITSELF READS THE TYPING, where there is one - not an
         // InputStreamReader over System.in, which is what this did and what made a
         // Russian question arrive as blanks.
@@ -2377,8 +2387,14 @@ public class JRock {
         }
         java.io.BufferedReader in = console != null ? null : new java.io.BufferedReader(
                 new java.io.InputStreamReader(System.in, typing));
+        // THE SAME HEADERS AS THE WINDOW'S LOG, one conversation in either: the operator's
+        // header, an empty line and the cursor under it; then, once the request is
+        // typed, an empty line, the assistant's header and an empty line while the answer
+        // is on its way; then the answer, an empty line, and the operator's header again.
+        // An empty line typed at the cursor, or Ctrl+C, ends it.
         while (true) {
-            System.out.print("\n> ");
+            System.out.println("[" + ROLE_HUMAN + "]");
+            System.out.println();
             System.out.flush();
             String line;
             try {
@@ -2391,12 +2407,16 @@ public class JRock {
             // and the question would go out with holes in it. Said, and not sent: a
             // request paid for to ask half a question is worse than a line of advice.
             if (line.indexOf('�') >= 0) {
+                System.out.println();
                 System.out.println("That line holds characters this console did not pass "
                         + "on as " + typing.name() + ", so nothing was sent. Run  chcp "
                         + "65001  and start JRock again, or ask in ASCII.");
+                System.out.println();
                 continue;
             }
-            cliAsk(log, input, line);
+            System.out.println();
+            cliAsk(log, input, line, true);
+            System.out.println();
         }
     }
 
@@ -2455,6 +2475,18 @@ public class JRock {
     // a restored log already ends with the previous session's, and reading the entry list
     // from this thread while the event thread appends to it is a
     // ConcurrentModificationException.
+    private static void cliAwaitSession() {
+        while (!sessionReady) {
+            try {
+                Thread.sleep(AUTOMATION_POLL_MS);
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
+        cliAwaitReady();
+    }
+
     private static void cliAwaitReady() {
         try {
             SwingUtilities.invokeAndWait(() -> { });
@@ -2463,26 +2495,17 @@ public class JRock {
         }
     }
 
-    // What is attached and can be mentioned, with the token to mention it by. Nothing at
-    // all when nothing is: a line saying "no attachments" is a line in the way.
-    //
-    // It matters because the prompt is not carried into the question any more: a hash
-    // nobody has been shown is a file they cannot refer to.
-    private static void cliShowIncludes() {
-        if (INCLUDES.isEmpty()) return;
-        System.out.println();
-        System.out.println("Attached, and referable by token:");
-        for (java.util.Map.Entry<String, Path> one : INCLUDES.entrySet()) {
-            String kind = includeKindOf(one.getValue());
-            System.out.println("  @" + (kind == null ? "txt" : kind) + " " + one.getKey()
-                    + "   " + one.getValue().getFileName());
+    // One request and its answer, through the same send the window uses - the prompt is
+    // set, the appendix of history applies, the answer is logged and autosaved. True when
+    // an answer came back. headers: the assistant's header and an empty line first, and
+    // printed before the request goes, so it stands there while the answer is on its way.
+    private static boolean cliAsk(LogView log, JTextArea input, String question,
+                                  boolean headers) {
+        if (headers) {
+            System.out.println("[" + ROLE_ASSISTANT + "]");
+            System.out.println();
+            System.out.flush();
         }
-    }
-
-    // One question and its answer, through the same send the window uses - the prompt is
-    // set, the appendix of history applies, the reply is logged and autosaved. True when
-    // an answer came back.
-    private static boolean cliAsk(LogView log, JTextArea input, String question) {
         input.setText(question);
         savePromptQuietly(input.getText());
         java.util.List<String[]> history = historyOn ? log.dialogHistory()
@@ -2494,6 +2517,8 @@ public class JRock {
                 System.out.println("Nothing came back: " + result[1]);
                 return false;
             }
+            System.out.println(result[1]);
+            System.out.flush();
             log.assistant(result[1], clockOn);
             return true;
         } catch (Throwable ex) {
@@ -2503,9 +2528,14 @@ public class JRock {
         }
     }
 
-    // Whether the log should also go to standard output: true under --cli, where the
-    // pane nobody can see is not where anybody is reading.
+    // Whether the log's gray lines also go to standard output: under --cli once JRock
+    // is ready, where the pane nobody can see is not where anybody is reading. Off while
+    // it starts, which is silent (see cli).
     private static volatile boolean cliEcho;
+
+    // Whether this is --cli or --include at all: no window, nothing asked of anybody,
+    // no model list fetched. Unlike cliEcho, true from the first line of the startup.
+    private static volatile boolean cliMode;
 
 
     private static final String PROMPTS_DIR_FLAG = "--prompts-dir";
@@ -3119,13 +3149,6 @@ public class JRock {
         void assistant(String text, boolean withTimestamp) { dialog(ROLE_ASSISTANT, text, withTimestamp); }
 
         private void dialog(String role, String text, boolean withTimestamp) {
-            // Only the answer: the question was typed by the person reading this, a
-            // second ago, and a shell that repeats what you just said is a shell nobody
-            // wants. The log still keeps both, which is what the log is for.
-            if (cliEcho && ROLE_ASSISTANT.equals(role)) {
-                System.out.println();
-                System.out.println(text);
-            }
             SwingUtilities.invokeLater(() -> {
                 String stamp = LocalDateTime.now().format(STAMP_FMT);
                 // AND WHO SAID IT, after the time: "JRock" for an answer, and the
@@ -4286,8 +4309,8 @@ public class JRock {
                 names.append(names.length() == 0 ? "" : ", ").append(folder.getFileName());
             }
             log.gray("Leftover folder(s) in __JRock/: " + names + " - nothing reads them"
-                    + (cliEcho ? " (left as they are: --cli asks nothing)" : ""));
-            if (!cliEcho) {
+                    + (cliMode ? " (left as they are: --cli asks nothing)" : ""));
+            if (!cliMode) {
                 SwingUtilities.invokeLater(() -> askAboutLeftovers(log, leftovers));
             }
         }
@@ -4300,11 +4323,12 @@ public class JRock {
         // request before a single question has been asked, and the question is usually
         // the only reason the program was started at all. Said in the log, because a
         // line that is missing without explanation is worse than a slow one.
-        if (cliEcho) {
+        if (cliMode) {
             log.gray("Available models (mantle): (skipped for --cli)");
             log.gray("");
             log.gray("Ready.");
             log.gray("");
+            sessionReady = true;
             return;
         }
         // ONLY WHEN THERE IS SOMETHING NEW TO ASK. The list depends on exactly two things
