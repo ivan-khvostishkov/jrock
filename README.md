@@ -6520,6 +6520,7 @@ second variant** of its plain twin. The same list is in the window itself, behin
 | Ctrl+Shift+L | **Open** the file or folder the log's selection names, with whatever this desktop opens it with (desktop only; *L* for local) |
 | Ctrl+Space | Start recording from the microphone; again to stop and include it as `@audio` (or type it into the prompt, with Transcribe on) |
 | Ctrl+N | Narrate the selected text, or stop what is playing |
+| Ctrl+Up / Ctrl+Down | A page up or down, in the log and in the prompt alike |
 | Ctrl+S | Save prompt as (a copy) |
 | Ctrl+Shift+S | Save log as (a copy, or just the selected text) |
 | Ctrl+O | Load prompt from a file (any file; binary ones are refused on load) |

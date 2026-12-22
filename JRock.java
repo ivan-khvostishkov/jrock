@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.23.1";
+    private static final String VERSION = "6.23.2";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -4681,6 +4681,10 @@ public class JRock {
         input.setLineWrap(true);
         input.setWrapStyleWord(true);
         input.setMargin(new java.awt.Insets(8, 8, 8, 8));
+        // Ctrl+Up and Ctrl+Down page the prompt as they page the log: the same two keys
+        // in both panes, so a long prompt is read the way a long log is.
+        input.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_UP, InputEvent.CTRL_DOWN_MASK), "page-up");
+        input.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_DOWN, InputEvent.CTRL_DOWN_MASK), "page-down");
         UndoManager promptUndo = enableUndo(input);
 
         // Persist the initial text immediately (this also seeds/rewrites the
@@ -12567,6 +12571,8 @@ public class JRock {
             keys.add(new String[] {"Ctrl+N",
                     "Narrate the selected text, or stop what is playing"});
         }
+        keys.add(new String[] {"Ctrl+Up / Ctrl+Down",
+                "A page up or down, in the log and in the prompt"});
         keys.add(new String[] {"Ctrl+S", "Save prompt as (a copy)"});
         keys.add(new String[] {"Ctrl+Shift+S",
                 "Save log as (a copy, or just the selected text)"});
