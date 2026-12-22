@@ -5268,6 +5268,11 @@ request or an answer, and one exchange is two messages.*
   (`[HUMAN OPERATOR] · Ivan`): the time on a header is what marks a message as part of the
   conversation Append sends. Kept per folder as `operator$`, because a folder is often an agent's rather than a
   person's. Empty is the whole of "not set": nothing is sent, and nothing is shown.
+  **Under the two, in grey, is the `system` message they send**, word for word, at the time
+  the dialog was opened — *"The current date and time is 2026-12-21 22:57:05 +01:00
+  (Europe/Berlin). The operator you are talking to is called Ivan Khvostishkov."* — wrapped
+  over as many lines as it takes. It follows the name as you type it and the Clock box as you
+  tick it, and says *Nothing is sent* when neither is set.
 - **Messages and answers — the two words, and the difference.** A **message** is either side of
   the conversation: **yours** (the operator's message, a request) or **the assistant's** (its
   message, an answer). An **answer** is only ever the assistant's. So *4 messages* is two

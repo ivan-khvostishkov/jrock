@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.20.0";
+    private static final String VERSION = "6.21.0";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -2871,11 +2871,16 @@ public class JRock {
     // because the model reads them, and a model asked in Russian answers in Russian
     // whatever language it was told the time in. humanNow is the operator's copy.
     private static String contextMessage(boolean clock) {
-        String who = operatorName.trim();
+        return contextMessage(clock, operatorName, java.time.ZonedDateTime.now());
+    }
+
+    // The same, for a name and a moment given: what Configure shows under "Your name",
+    // for the name as it is being typed and the time the dialog opened.
+    static String contextMessage(boolean clock, String name, java.time.ZonedDateTime now) {
+        String who = name == null ? "" : name.replaceAll("\\s+", " ").trim();
         if (!clock && who.isEmpty()) return null;
         StringBuilder said = new StringBuilder();
         if (clock) {
-            java.time.ZonedDateTime now = java.time.ZonedDateTime.now();
             said.append("The current date and time is ").append(now.format(CLOCK_FMT))
                 .append(" (").append(now.getZone()).append(").");
         }
@@ -10159,6 +10164,33 @@ public class JRock {
         javax.swing.JPanel nameAndClock = new javax.swing.JPanel(new BorderLayout(24, 0));
         nameAndClock.add(operatorF, BorderLayout.CENTER);
         nameAndClock.add(clockF, BorderLayout.EAST);
+        // AND WHAT THE TWO SEND, under them, in grey: the system message itself, word for
+        // word as contextMessage writes it, at the time this dialog was opened - so the
+        // name and the clock are judged by what the model will read, not by a label. It
+        // follows the name as it is typed and the box as it is ticked, and wraps to the
+        // row's width over as many lines as it takes.
+        java.time.ZonedDateTime openedAt = java.time.ZonedDateTime.now();
+        javax.swing.JLabel systemPreview = where("");
+        systemPreview.setName("systemPreview");
+        systemPreview.setVerticalAlignment(javax.swing.SwingConstants.TOP);
+        int previewW = Math.max(200, nameAndClock.getPreferredSize().width);
+        Runnable showSystem = () -> {
+            String said = contextMessage(clockF.isSelected(), operatorF.getText(), openedAt);
+            String text = said == null ? "Nothing is sent: no clock and no name." : said;
+            systemPreview.setText("<html><body style='width:"
+                    + (previewW - browserTextSlack(previewW)) + "px'>"
+                    + text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                    + "</body></html>");
+            systemPreview.setToolTipText(said == null ? null
+                    : "The system message sent ahead of the conversation, as it reads now");
+        };
+        showSystem.run();
+        clockF.addActionListener(e -> showSystem.run());
+        operatorF.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            @Override public void insertUpdate(javax.swing.event.DocumentEvent e) { showSystem.run(); }
+            @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { showSystem.run(); }
+            @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { showSystem.run(); }
+        });
         javax.swing.JPanel historyRow = new javax.swing.JPanel(new BorderLayout(12, 0));
         historyRow.add(historyF, BorderLayout.WEST);
         // Extra answers on the same line (see historyExtra), greyed out while the limit
@@ -10311,6 +10343,7 @@ public class JRock {
         javax.swing.JPanel history = new javax.swing.JPanel(new java.awt.GridBagLayout());
         row = 0;
         addRow(history, c, row++, "Your name:", nameAndClock);
+        addRow(history, c, row++, "", systemPreview);
         addRow(history, c, row++, "Append limit:", historyRow);
         // The two words the row counts in, as the README's Glossary defines them: said
         // once, under the row, because "4 messages" reads as four of mine.
