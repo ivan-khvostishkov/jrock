@@ -270,7 +270,7 @@ public final class JRockClarkNova {
             case 413: return "too-large";
             case 422: return "bad-pages";
             case 502: return "model-failed";
-            case 503: return "declined";
+            case 503: return "no-answer";
             default:  return "agent-error";
         }
     }
@@ -420,13 +420,13 @@ public final class JRockClarkNova {
     }
 
     // HUMAN MODE: the pages on this window, and the operator's answer when they press
-    // Type it - or Decline.
+    // Type it - their own, or the model's after Fall back to A.I., as they left it.
     private static String askOperator(Exchange x) {
         java.util.concurrent.CompletableFuture<String> typed = new java.util.concurrent.CompletableFuture<>();
         later(() -> Window.askOperator(x, typed));
         try {
             String text = typed.get();
-            if (text == null) throw new Stop(503, "the operator declined to answer.");
+            if (text == null) throw new Stop(503, "the agent's window was closed before an answer was typed.");
             return text;
         } catch (java.util.concurrent.ExecutionException | InterruptedException ex) {
             throw new Stop(503, "the operator's answer was lost: " + ex);
@@ -1039,7 +1039,7 @@ public final class JRockClarkNova {
         private static javax.swing.JSlider speed, errors;
         private static javax.swing.JLabel speedValue, errorsValue, listeningLine, pageLabel, pageCount;
         private static javax.swing.JTextArea status, operatorAnswer;
-        private static javax.swing.JButton typeIt, decline, previous, next;
+        private static javax.swing.JButton typeIt, askModel, previous, next;
         private static javax.swing.DefaultListModel<String> exchanges;
         private static Exchange waiting;
         private static java.util.concurrent.CompletableFuture<String> waitingAnswer;
@@ -1075,7 +1075,7 @@ public final class JRockClarkNova {
             aiMode = new javax.swing.JRadioButton("The model (A.I.)", mode == Mode.AI);
             humanMode = new javax.swing.JRadioButton("The operator, at this window", mode == Mode.HUMAN);
             aiMode.setToolTipText("The pages go to this agent's JRock as images, and the model's answer is typed");
-            humanMode.setToolTipText("The pages are shown here, and what you write below is typed");
+            humanMode.setToolTipText("The pages are shown here, and what you write below - or the model's answer, reviewed - is typed");
             javax.swing.ButtonGroup who = new javax.swing.ButtonGroup();
             who.add(aiMode);
             who.add(humanMode);
@@ -1140,9 +1140,15 @@ public final class JRockClarkNova {
             operatorAnswer.setWrapStyleWord(true);
             operatorAnswer.setToolTipText("Type or paste the answer; it is typed into Clark Nova at the speed set, with the misses set");
             typeIt = new javax.swing.JButton("Type it");
-            decline = new javax.swing.JButton("Decline");
+            typeIt.setToolTipText("Type what is in the box into Clark Nova, at the speed and with the misses set");
+            // FALL BACK TO A.I.: the operator hands this turn to the model - the same pages,
+            // asked exactly as in A.I. mode - and its answer lands in the box, to be read
+            // before it goes: sent as it is, edited, or written over. Nothing goes to Clark
+            // Nova until Type it.
+            askModel = new javax.swing.JButton("Fall back to A.I.");
+            askModel.setToolTipText("Hand this turn to the model: its answer to these pages goes in the box, to review before Type it");
             typeIt.addActionListener(e -> answerOperator(operatorAnswer.getText()));
-            decline.addActionListener(e -> answerOperator(null));
+            askModel.addActionListener(e -> draftFromModel());
             waitingForOperator(false);
 
             exchanges = new javax.swing.DefaultListModel<>();
@@ -1188,7 +1194,7 @@ public final class JRockClarkNova {
             pagePanel.add(pager, java.awt.BorderLayout.SOUTH);
             javax.swing.JPanel buttons = new javax.swing.JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 6, 0));
             buttons.setOpaque(false);
-            buttons.add(decline);
+            buttons.add(askModel);
             buttons.add(typeIt);
             javax.swing.JPanel answerPanel = new javax.swing.JPanel(new java.awt.BorderLayout(0, 4));
             answerPanel.setOpaque(false);
@@ -1312,7 +1318,7 @@ public final class JRockClarkNova {
             java.util.concurrent.CompletableFuture<String> answer = waitingAnswer;
             if (answer == null) return;
             if (text != null && text.trim().isEmpty()) {
-                status.setText("Nothing to type: write the answer first, or Decline.");
+                status.setText("Nothing to type: write the answer first, or Fall back to A.I.");
                 return;
             }
             waitingAnswer = null;
@@ -1323,8 +1329,41 @@ public final class JRockClarkNova {
 
         private static void waitingForOperator(boolean on) {
             typeIt.setEnabled(on);
-            decline.setEnabled(on);
+            askModel.setEnabled(on);
             operatorAnswer.setEditable(true);
+        }
+
+        // Fall back to A.I.: the model's answer to the waiting pages, into the box. Off the event
+        // thread, since the model takes its time; the buttons wait with it.
+        private static void draftFromModel() {
+            Exchange x = waiting;
+            if (x == null) return;
+            typeIt.setEnabled(false);
+            askModel.setEnabled(false);
+            status.setText("Falling back to A.I.: the model is answering these pages...");
+            daemon(() -> {
+                String draft = null, why = null;
+                try {
+                    draft = JRockClarkNova.askModel(x);
+                } catch (Stop stop) {
+                    why = stop.getMessage();
+                } catch (RuntimeException failed) {
+                    why = String.valueOf(failed);
+                }
+                String text = draft, failure = why;
+                later(() -> {
+                    if (waiting != x) return;          // answered or gone meanwhile
+                    if (text != null) {
+                        operatorAnswer.setText(text.trim());
+                        operatorAnswer.setCaretPosition(0);
+                        status.setText("The model's answer is in the box: review it, edit it, then Type it.");
+                    } else {
+                        status.setText("The model did not answer: " + failure);
+                    }
+                    waitingForOperator(true);
+                    operatorAnswer.requestFocusInWindow();
+                });
+            }, "jrock-clarknova-draft").start();
         }
 
         private static void showPage(int index) {

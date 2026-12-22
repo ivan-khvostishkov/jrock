@@ -4777,9 +4777,10 @@ A4 at 300 dpi, every sheet Clark Nova pulls out. Anything else is refused with w
   It is told nothing about who reads the answer, or why. The folder needs a model that reads
   images. Append is turned off there, since the whole conversation comes every time.
 - **The operator, at this window.** The pages are shown on the agent's window, with a pager,
-  and a click opens one full size. The person there types or pastes the answer, and *Type it*
-  sends it into Clark Nova through the same typing as the model's. *Decline* answers with no
-  answer at all.
+  and a click opens one full size. The person there types or pastes the answer, or presses
+  **Fall back to A.I.** to hand the turn to the model: the same pages go to it exactly as above,
+  and its answer lands in the box to review, edit or write over. Nothing reaches Clark Nova until *Type it*,
+  which sends what is in the box through the same typing as the model's.
 
 **The answer is fitted to the keys before it is typed.** No character outside the layouts is
 ever sent, because a person could not have typed it:

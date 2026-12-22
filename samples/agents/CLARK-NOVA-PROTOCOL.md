@@ -131,7 +131,9 @@ Lets Clark Nova find out whether an agent is there, before the operator presses 
 Nothing else about the exchange is said to the model.
 
 **`mode: human`.** The pages are shown at the agent's window, and the operator there types or
-pastes the answer.
+pastes the answer, or presses **Fall back to A.I.** to hand the turn to the model: its answer
+(asked exactly as in `ai` mode) lands in the box, to review, edit or write over. Nothing is
+sent until they press **Type it**.
 
 Either way the answer is then **fitted to the keys**:
 
@@ -194,7 +196,7 @@ Errors come before the stream, as JSON: `{"error": "<code>", "message": "<one se
 | 413 | `too-large` | over 64 pages or 192 MB |
 | 422 | `bad-pages` | a page that is not an image, or not 2480 × 3508 portrait |
 | 502 | `model-failed` | the model did not answer, or nothing in its answer can be typed |
-| 503 | `declined` | human mode: the operator declined, or closed the window |
+| 503 | `no-answer` | human mode: the agent's window was closed before an answer was typed |
 
 Clark Nova SHOULD show `message` in the dialog and type nothing on the sheet.
 
