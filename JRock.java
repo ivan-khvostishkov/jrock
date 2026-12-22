@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.22.0";
+    private static final String VERSION = "6.23.0";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -1546,6 +1546,11 @@ public class JRock {
     // "Ivan" and the one a flow files letters in is nobody.
     private static final String CONFIG_OPERATOR = "operator";
     private static volatile String operatorName = "";
+    // THE OPERATOR'S OWN INSTRUCTIONS for the model, added to the system message after
+    // the clock and the name, as typed - "Answer only with lines strictly less than 70
+    // symbols wide." Empty by default, and then nothing is added. Per folder, like the name.
+    private static final String CONFIG_INSTRUCTIONS = "instructions";
+    static volatile String systemInstructions = "";
     // How many earlier messages Append sends (see historyLimit below). Per folder, like
     // the model it is usually a matter of - one model's context holds a long
     // conversation, another's does not.
@@ -1767,6 +1772,7 @@ public class JRock {
             clockOn = !"false".equalsIgnoreCase(settings.get(CONFIG_CLOCK));
             autoscrollLog = !"false".equalsIgnoreCase(settings.get(CONFIG_AUTOSCROLL));
             operatorName = trimmed(settings.get(CONFIG_OPERATOR));
+            systemInstructions = trimmed(settings.get(CONFIG_INSTRUCTIONS));
             historyLimit = parseAppendLimit(settings.get(CONFIG_HISTORY_LIMIT));
             historyExtra = parseHistoryLimit(settings.get(CONFIG_HISTORY_EXTRA), 0);
             displayLimit = parseHistoryLimit(settings.get(CONFIG_DISPLAY_LIMIT), 0);
@@ -1901,6 +1907,7 @@ public class JRock {
         appendSetting(text, CONFIG_CLOCK, String.valueOf(clockOn));
         appendSetting(text, CONFIG_AUTOSCROLL, String.valueOf(autoscrollLog));
         appendSetting(text, CONFIG_OPERATOR, operatorName);          // blank: left out
+        appendSetting(text, CONFIG_INSTRUCTIONS, systemInstructions); // blank: left out
         appendSetting(text, CONFIG_HISTORY, String.valueOf(historyOn));
         appendSetting(text, CONFIG_PROMPT_SCROLL, String.valueOf(promptLocked));
         appendSetting(text, CONFIG_LOG_SCROLL, String.valueOf(logScrollMode));
@@ -2877,14 +2884,20 @@ public class JRock {
     // because the model reads them, and a model asked in Russian answers in Russian
     // whatever language it was told the time in. humanNow is the operator's copy.
     private static String contextMessage(boolean clock) {
-        return contextMessage(clock, operatorName, java.time.ZonedDateTime.now());
+        return contextMessage(clock, operatorName, systemInstructions,
+                java.time.ZonedDateTime.now());
     }
 
-    // The same, for a name and a moment given: what Configure shows under "Your name",
-    // for the name as it is being typed and the time the dialog opened.
-    static String contextMessage(boolean clock, String name, java.time.ZonedDateTime now) {
+    // The same, for a name, instructions and a moment given: what Configure shows under
+    // "Instructions", for both as they are being typed and the time the dialog opened.
+    //
+    // THE INSTRUCTIONS GO LAST, AS TYPED: joined to what is before them by one space and
+    // nothing else - their own full stop is theirs to put, and JRock adds none.
+    static String contextMessage(boolean clock, String name, String instructions,
+                                 java.time.ZonedDateTime now) {
         String who = name == null ? "" : name.replaceAll("\\s+", " ").trim();
-        if (!clock && who.isEmpty()) return null;
+        String extra = instructions == null ? "" : instructions.replaceAll("\\s+", " ").trim();
+        if (!clock && who.isEmpty() && extra.isEmpty()) return null;
         StringBuilder said = new StringBuilder();
         if (clock) {
             said.append("The current date and time is ").append(now.format(CLOCK_FMT))
@@ -2893,6 +2906,10 @@ public class JRock {
         if (!who.isEmpty()) {
             if (said.length() > 0) said.append(' ');
             said.append("The operator you are talking to is called ").append(who).append('.');
+        }
+        if (!extra.isEmpty()) {
+            if (said.length() > 0) said.append(' ');
+            said.append(extra);
         }
         return said.toString();
     }
@@ -10226,13 +10243,22 @@ public class JRock {
         // follows the name as it is typed and the box as it is ticked, and wraps to the
         // row's width over as many lines as it takes.
         java.time.ZonedDateTime openedAt = java.time.ZonedDateTime.now();
+        // The operator's own instructions, which the system message ends with.
+        javax.swing.JTextField instructionsF = new javax.swing.JTextField(systemInstructions, 30);
+        instructionsF.setName("instructions");
+        instructionsF.setToolTipText("Added to the system message after the clock and your "
+                + "name, as typed - \"Answer only with lines strictly less than 70 symbols "
+                + "wide.\" Empty adds nothing.");
+        addCopyPasteMenu(instructionsF, null);
         javax.swing.JLabel systemPreview = where("");
         systemPreview.setName("systemPreview");
         systemPreview.setVerticalAlignment(javax.swing.SwingConstants.TOP);
         int previewW = Math.max(200, nameAndClock.getPreferredSize().width);
         Runnable showSystem = () -> {
-            String said = contextMessage(clockF.isSelected(), operatorF.getText(), openedAt);
-            String text = said == null ? "Nothing is sent: no clock and no name." : said;
+            String said = contextMessage(clockF.isSelected(), operatorF.getText(),
+                    instructionsF.getText(), openedAt);
+            String text = said == null
+                    ? "Nothing is sent: no clock, no name and no instructions." : said;
             systemPreview.setText("<html><body style='width:"
                     + (previewW - browserTextSlack(previewW)) + "px'>"
                     + text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
@@ -10242,11 +10268,13 @@ public class JRock {
         };
         showSystem.run();
         clockF.addActionListener(e -> showSystem.run());
-        operatorF.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+        javax.swing.event.DocumentListener retell = new javax.swing.event.DocumentListener() {
             @Override public void insertUpdate(javax.swing.event.DocumentEvent e) { showSystem.run(); }
             @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { showSystem.run(); }
             @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { showSystem.run(); }
-        });
+        };
+        operatorF.getDocument().addDocumentListener(retell);
+        instructionsF.getDocument().addDocumentListener(retell);
         javax.swing.JPanel historyRow = new javax.swing.JPanel(new BorderLayout(12, 0));
         historyRow.add(historyF, BorderLayout.WEST);
         // Extra answers on the same line (see historyExtra), greyed out while the limit
@@ -10399,6 +10427,7 @@ public class JRock {
         javax.swing.JPanel history = new javax.swing.JPanel(new java.awt.GridBagLayout());
         row = 0;
         addRow(history, c, row++, "Your name:", nameAndClock);
+        addRow(history, c, row++, "Instructions:", instructionsF);
         addRow(history, c, row++, "", systemPreview);
         addRow(history, c, row++, "Append limit:", historyRow);
         // The two words the row counts in, as the README's Glossary defines them: said
@@ -10751,6 +10780,7 @@ public class JRock {
         // One line, trimmed, and whatever is typed: a name is a name. Emptied, it is
         // unset again - and the next request carries no name and no header does either.
         operatorName = operatorF.getText().replaceAll("\\s+", " ").trim();
+        systemInstructions = instructionsF.getText().replaceAll("\\s+", " ").trim();
         if (demoModeF != null) {
             if (demoModeF.isSelected() != demoMode) modelsStale = true;   // another list
             demoMode = demoModeF.isSelected();

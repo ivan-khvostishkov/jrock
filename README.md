@@ -1277,8 +1277,8 @@ whatever language it was told the time in.
 **Your name is optional and off until you set it.** *Your name:* in Configure's History tab,
 kept per folder as `operator$` — because a folder is often an agent's rather than a person's: the
 push-to-talk folder is *Ivan* and the one a flow files letters in is nobody. Empty is the whole
-of "not set": no sentence is sent, and your header lines end at the time. With no name and Clock
-unticked there is no `system` message at all.
+of "not set": no sentence is sent, and your header lines end at the time. With no name, no
+instructions and Clock unticked there is no `system` message at all.
 
 The checkbox is kept per folder, as `clock$` in
 [`__JRock/jrock-config.txt`](#persistence-crash-recovery--full-local-history) §11, so a folder whose
@@ -5268,11 +5268,16 @@ request or an answer, and one exchange is two messages.*
   (`[HUMAN OPERATOR] · Ivan`): the time on a header is what marks a message as part of the
   conversation Append sends. Kept per folder as `operator$`, because a folder is often an agent's rather than a
   person's. Empty is the whole of "not set": nothing is sent, and nothing is shown.
-  **Under the two, in grey, is the `system` message they send**, word for word, at the time
-  the dialog was opened — *"The current date and time is 2026-12-21 22:57:05 +01:00
-  (Europe/Berlin). The operator you are talking to is called Ivan Khvostishkov."* — wrapped
-  over as many lines as it takes. It follows the name as you type it and the Clock box as you
-  tick it, and says *Nothing is sent* when neither is set.
+- **Instructions** — optional: your own words for the model, **added to the end of the
+  `system` message**, after the clock and the name, exactly as typed — JRock puts one space
+  before them and nothing after, so the full stop is yours to type. *Answer only with lines
+  strictly less than 70 symbols wide.* Empty adds nothing. Kept per folder as `instructions$`.
+  **Under them, in grey, is the whole `system` message**, word for word, at the time the dialog
+  was opened — *"The current date and time is 2026-12-21 22:57:05 +01:00 (Europe/Berlin). The
+  operator you are talking to is called Ivan. Answer only with lines strictly less than 70
+  symbols wide."* — wrapped over as many lines as it takes. It follows the name and the
+  instructions as you type them and the Clock box as you tick it, and says *Nothing is sent*
+  when none of the three is set.
 - **Messages and answers — the two words, and the difference.** A **message** is either side of
   the conversation: **yours** (the operator's message, a request) or **the assistant's** (its
   message, an answer). An **answer** is only ever the assistant's. So *4 messages* is two

@@ -24,14 +24,22 @@ class JRockSystemPreviewTest extends JRockGuiFixture {
     @DisplayName("the clock and the name make the system message, word for word")
     void writesTheSystemMessage() {
         ZonedDateTime at = ZonedDateTime.of(2026, 12, 21, 22, 57, 5, 0, ZoneId.of("Europe/Berlin"));
-        assertThat(JRock.contextMessage(true, "  Ivan   Khvostishkov ", at)).isEqualTo(
+        assertThat(JRock.contextMessage(true, "  Ivan   Khvostishkov ", "", at)).isEqualTo(
                 "The current date and time is 2026-12-21 22:57:05 +01:00 (Europe/Berlin). "
                 + "The operator you are talking to is called Ivan Khvostishkov.");
-        assertThat(JRock.contextMessage(false, "Ivan", at))
+        assertThat(JRock.contextMessage(false, "Ivan", null, at))
                 .isEqualTo("The operator you are talking to is called Ivan.");
-        assertThat(JRock.contextMessage(true, "", at))
+        assertThat(JRock.contextMessage(true, "", "", at))
                 .isEqualTo("The current date and time is 2026-12-21 22:57:05 +01:00 (Europe/Berlin).");
-        assertThat(JRock.contextMessage(false, " ", at)).isNull();
+        assertThat(JRock.contextMessage(false, " ", " ", at)).isNull();
+        // The instructions last, as typed: one space before them, and their own full
+        // stop - or none, if they have none.
+        assertThat(JRock.contextMessage(true, "Ivan", " Answer only with lines strictly "
+                + "less than 70 symbols wide. ", at)).isEqualTo(
+                "The current date and time is 2026-12-21 22:57:05 +01:00 (Europe/Berlin). "
+                + "The operator you are talking to is called Ivan. "
+                + "Answer only with lines strictly less than 70 symbols wide.");
+        assertThat(JRock.contextMessage(false, "", "Be brief", at)).isEqualTo("Be brief");
     }
 
     @Test
@@ -52,6 +60,12 @@ class JRockSystemPreviewTest extends JRockGuiFixture {
                         return "clock".equals(box.getName());
                     }
                 });
+        final JTextField instructions = robot.finder().find(configure.target(),
+                new GenericTypeMatcher<JTextField>(JTextField.class) {
+                    @Override protected boolean isMatching(JTextField f) {
+                        return "instructions".equals(f.getName());
+                    }
+                });
         final JLabel preview = robot.finder().find(configure.target(),
                 new GenericTypeMatcher<JLabel>(JLabel.class) {
                     @Override protected boolean isMatching(JLabel l) {
@@ -63,16 +77,19 @@ class JRockSystemPreviewTest extends JRockGuiFixture {
             @Override protected String executeInEDT() {
                 if (!clock.isSelected()) clock.doClick();
                 name.setText("Ada <Lovelace>");
+                instructions.setText("Be brief.");
                 return preview.getText();
             }
         });
         assertThat(withName).contains("The current date and time is ")
-                .contains("The operator you are talking to is called Ada &lt;Lovelace&gt;.");
+                .contains("The operator you are talking to is called Ada &lt;Lovelace&gt;. "
+                        + "Be brief.");
 
         String neither = GuiActionRunner.execute(new GuiQuery<String>() {
             @Override protected String executeInEDT() {
                 clock.doClick();
                 name.setText("");
+                instructions.setText("");
                 return preview.getText();
             }
         });
