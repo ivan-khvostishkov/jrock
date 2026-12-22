@@ -1,0 +1,24 @@
+I am doing an inventory of my documents.
+From the document below, extract the following fields and format them as a Markdown table, in English (translate if needed):
+
+1. Document number (10 digits)
+2. Title
+3. Original paper format, location
+4. Paper sheets, pcs.
+5. PDF pages, pcs.
+6. Document number (again)
+7. Description
+
+Document number - the internal document / archival asset / inventory number, e.g. 8220327919. It can be inside the document and/or in its file name. If it is in both and they disagree, take the one in the file name.
+
+Title - a short but unique title for the inventory description card, according to ISAD(G): General International Standard Archival Description. Description - a short description for the same purpose. Put into the title or the description: the corresponding organization, a person's name from that organization (first name, last name), their email, their title and their phone number - each only if present.
+
+Original paper format, location - A4 paper, etc. Leave it empty: you work with a digital surrogate, and this is for me to fill in later. The same for Paper sheets, pcs.
+
+PDF pages, pcs. - the number of pages of the document as provided.
+
+------ The document begin ------
+@txt
+------ The document end ------
+
+Answer only with the formatted table alone, and nothing else - no explanation, no quotes.

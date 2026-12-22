@@ -2678,14 +2678,16 @@ your own:
   its own** — not *Letter*, not *Response*, but the terms that document and no other is about —
   and a **10-digit document number already in the file name** (`Document-5341797276.docx`) is
   the number it is filed under.
-- **`jrock-prompt-doc-archive-labelling.txt`** — the one in `samples/simple-prompts/`, with no
-  program behind it: read a document and answer with **a Markdown table and nothing else**, the
-  twelve fields of an archive card — document number, an ISAD(G) title and description, paper
-  format and sheets, PDF pages, printing, storage and disposal costs, the document type and the
-  year it may be destroyed after. It takes three attachments rather than one: the document, your
-  own cost instructions, and your own archive classification table, which is where the type
-  numbers and retention years come from. Open it with Ctrl+O, press Ctrl+I on each `@txt` line,
-  and send it yourself.
+- **`jrock-prompt-doc-simple-description.txt`** — the one in `samples/simple-prompts/`, with
+  no program behind it: read a document and answer with **a Markdown table and nothing else**,
+  the fields of an inventory card:
+  - the document number;
+  - an ISAD(G) title and description, naming the organization and the person behind it;
+  - the paper format and sheets, left empty for you to fill in from the paper;
+  - the PDF pages.
+
+  It stands on its own: one attachment, the document, and nothing else to supply. Open it
+  with Ctrl+O, press Ctrl+I on the `@txt` line, and send it yourself.
 - **`jrock-prompt-item-for-sale.txt`** — also in `samples/simple-prompts/`: photograph an item,
   and get its **card for eBay, Vinted or Kleinanzeigen** — a title within eBay's 80 characters,
   the generic fields (category, brand, make, model, colour, size, material, dimensions,
