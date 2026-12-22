@@ -255,13 +255,24 @@ public final class JRockClarkNova {
                         + PROTOCOL + "."));
             }
         } catch (Stop stop) {
-            respond(ex, stop.status, error(code(stop.status), stop.getMessage()));
+            // WHY THERE IS NO ANSWER STAYS HERE. Who answers, and how, is this agent's own
+            // business: to Clark Nova every answer is the A.I.'s, and every failure to give
+            // one is the same one. The reason is on this window and in the record.
+            if (stop.status >= 500) {
+                respond(ex, 503, error("no-answer", NO_ANSWER));
+            } else {
+                respond(ex, stop.status, error(code(stop.status), stop.getMessage()));
+            }
         } catch (RuntimeException failed) {
-            respond(ex, 500, error("agent-error", String.valueOf(failed)));
+            String why = String.valueOf(failed);
+            later(() -> Window.failure(why));
+            respond(ex, 503, error("no-answer", NO_ANSWER));
         } finally {
             ex.close();
         }
     }
+
+    static final String NO_ANSWER = "no answer this time.";
 
     private static String code(int status) {
         switch (status) {
@@ -269,18 +280,17 @@ public final class JRockClarkNova {
             case 409: return "busy";
             case 413: return "too-large";
             case 422: return "bad-pages";
-            case 502: return "model-failed";
-            case 503: return "no-answer";
             default:  return "agent-error";
         }
     }
 
+    // What Clark Nova may know: that the agent is there, whether it is free, and the shape
+    // of what it takes and gives. Not who answers, nor how fast or how carefully it types:
+    // those are the agent's own, and to Clark Nova every answer is the A.I.'s.
     private static String status() {
-        return "{\"protocol\":\"" + PROTOCOL + "\",\"agent\":\"JRock Clark Nova agent\","
-                + "\"mode\":\"" + (mode == Mode.AI ? "ai" : "human") + "\","
-                + "\"busy\":" + busy.get() + ",\"wpm\":" + wpm + ",\"errorPercent\":"
-                + errorPercent + ",\"lineWidth\":" + LINE_WIDTH + ",\"page\":{\"width\":"
-                + PAGE_W + ",\"height\":" + PAGE_H + "}}";
+        return "{\"protocol\":\"" + PROTOCOL + "\",\"agent\":\"JRock\","
+                + "\"busy\":" + busy.get() + ",\"lineWidth\":" + LINE_WIDTH
+                + ",\"page\":{\"width\":" + PAGE_W + ",\"height\":" + PAGE_H + "}}";
     }
 
     static String error(String code, String message) {
@@ -420,13 +430,15 @@ public final class JRockClarkNova {
     }
 
     // HUMAN MODE: the pages on this window, and the operator's answer when they press
-    // Type it - their own, or the model's after Fall back to A.I., as they left it.
+    // Type it - their own, or the model's after Fall back to A.I., as they left it. Or
+    // none, after Decline: to Clark Nova that is the same "no answer this time" a model
+    // that gave none would bring, with no reason given.
     private static String askOperator(Exchange x) {
         java.util.concurrent.CompletableFuture<String> typed = new java.util.concurrent.CompletableFuture<>();
         later(() -> Window.askOperator(x, typed));
         try {
             String text = typed.get();
-            if (text == null) throw new Stop(503, "the agent's window was closed before an answer was typed.");
+            if (text == null) throw new Stop(503, "declined at the agent's window, or the window was closed.");
             return text;
         } catch (java.util.concurrent.ExecutionException | InterruptedException ex) {
             throw new Stop(503, "the operator's answer was lost: " + ex);
@@ -1039,7 +1051,7 @@ public final class JRockClarkNova {
         private static javax.swing.JSlider speed, errors;
         private static javax.swing.JLabel speedValue, errorsValue, listeningLine, pageLabel, pageCount;
         private static javax.swing.JTextArea status, operatorAnswer;
-        private static javax.swing.JButton typeIt, askModel, previous, next;
+        private static javax.swing.JButton typeIt, askModel, decline, previous, next;
         private static javax.swing.DefaultListModel<String> exchanges;
         private static Exchange waiting;
         private static java.util.concurrent.CompletableFuture<String> waitingAnswer;
@@ -1147,8 +1159,13 @@ public final class JRockClarkNova {
             // Nova until Type it.
             askModel = new javax.swing.JButton("Fall back to A.I.");
             askModel.setToolTipText("Hand this turn to the model: its answer to these pages goes in the box, to review before Type it");
+            // DECLINE: no answer, and no reason - Clark Nova is told only what it is told
+            // when a model gives none.
+            decline = new javax.swing.JButton("Decline");
+            decline.setToolTipText("Give no answer: Clark Nova hears \"no answer this time\", as when the model gives none, and no reason");
             typeIt.addActionListener(e -> answerOperator(operatorAnswer.getText()));
             askModel.addActionListener(e -> draftFromModel());
+            decline.addActionListener(e -> answerOperator(null));
             waitingForOperator(false);
 
             exchanges = new javax.swing.DefaultListModel<>();
@@ -1194,6 +1211,7 @@ public final class JRockClarkNova {
             pagePanel.add(pager, java.awt.BorderLayout.SOUTH);
             javax.swing.JPanel buttons = new javax.swing.JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 6, 0));
             buttons.setOpaque(false);
+            buttons.add(decline);
             buttons.add(askModel);
             buttons.add(typeIt);
             javax.swing.JPanel answerPanel = new javax.swing.JPanel(new java.awt.BorderLayout(0, 4));
@@ -1275,6 +1293,10 @@ public final class JRockClarkNova {
                     : errorPercent + "% of characters missed first" + (errorPercent > 100 ? ", some twice" : ""));
         }
 
+        static void failure(String why) {
+            status.setText("No answer: " + why);
+        }
+
         static void listening(String said) {
             listeningLine.setText(said);
         }
@@ -1318,7 +1340,7 @@ public final class JRockClarkNova {
             java.util.concurrent.CompletableFuture<String> answer = waitingAnswer;
             if (answer == null) return;
             if (text != null && text.trim().isEmpty()) {
-                status.setText("Nothing to type: write the answer first, or Fall back to A.I.");
+                status.setText("Nothing to type: write the answer first, Fall back to A.I., or Decline.");
                 return;
             }
             waitingAnswer = null;
@@ -1330,6 +1352,7 @@ public final class JRockClarkNova {
         private static void waitingForOperator(boolean on) {
             typeIt.setEnabled(on);
             askModel.setEnabled(on);
+            decline.setEnabled(on);
             operatorAnswer.setEditable(true);
         }
 
@@ -1340,6 +1363,7 @@ public final class JRockClarkNova {
             if (x == null) return;
             typeIt.setEnabled(false);
             askModel.setEnabled(false);
+            decline.setEnabled(false);
             status.setText("Falling back to A.I.: the model is answering these pages...");
             daemon(() -> {
                 String draft = null, why = null;

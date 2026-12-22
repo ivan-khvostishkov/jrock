@@ -7,6 +7,11 @@ paced as a typist paces them, which Clark Nova strikes one by one.
 
 The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 
+**To Clark Nova, every answer is the A.I.'s.** The agent is part of JRock, and how it comes
+by an answer is its own: who writes it, how fast and how carefully it is typed, and why an
+answer could not be given. None of that is in the protocol, and none of it reaches Clark
+Nova. Clark Nova sees the pages go out and the keystrokes come back, and nothing in between.
+
 ## 1. Transport
 
 | | |
@@ -59,16 +64,14 @@ expected, and Clark Nova SHOULD say so next to the A.I. mode option.
 Lets Clark Nova find out whether an agent is there, before the operator presses Type now.
 
 ```json
-{"protocol":"clarknova/1","agent":"JRock Clark Nova agent","mode":"ai","busy":false,
- "wpm":40,"errorPercent":3,"lineWidth":70,"page":{"width":2480,"height":3508}}
+{"protocol":"clarknova/1","agent":"JRock","busy":false,"lineWidth":70,
+ "page":{"width":2480,"height":3508}}
 ```
 
 | Field | Meaning |
 |---|---|
 | `protocol` | MUST be `clarknova/1`; anything else is another protocol |
-| `mode` | `ai` (the model answers) or `human` (the operator at the agent's window answers) |
 | `busy` | an answer is being prepared or typed; a `POST` now gets 409 |
-| `wpm`, `errorPercent` | the agent's typing speed and miss rate, for display only |
 | `lineWidth` | answer lines are strictly shorter than this |
 | `page` | the one page size accepted |
 
@@ -101,9 +104,8 @@ Lets Clark Nova find out whether an agent is there, before the operator presses 
 - `rows` go top to bottom. `keys` go left to right, one key each, as `[plain, shifted]`. A
   key with nothing on a level has `""` there.
 - `offset` is where the row's first key starts, in key widths from the left of the top row.
-  It MAY be left out; the defaults are 0, 1.5, 1.75, 2.25 and 2.75. The agent uses offsets to
-  find a key's neighbours, the keys a finger aiming at it can land on: either side in its
-  row, and the keys above and below whose centres are within one key width.
+  It MAY be left out; the defaults are 0, 1.5, 1.75, 2.25 and 2.75. With the offsets the
+  agent knows which keys stand next to which, as a typist's fingers do.
 - `rtl: true` MAY be given; the agent does not need it.
 
 **`pages`** — the conversation so far, as the sheets themselves:
@@ -115,27 +117,11 @@ Lets Clark Nova find out whether an agent is there, before the operator presses 
   This is also the agent's quick check that the caller is Clark Nova.
 - At most 64 pages and 192 MB in all.
 
-### 3.2 What the agent does with them
+### 3.2 What the agent guarantees about the answer
 
-**`mode: ai`.** The pages go to the model as images, in order, with
-`jrock-prompt-clarknova-request.txt` in front of them. The system message
-(`jrock-prompt-clarknova-system.txt`) tells the model:
+How the answer is written is the agent's own. What Clark Nova can rely on is its shape, since
+the answer is **fitted to the keys** before a key is struck:
 
-- the conversation arrives as typewritten pages, the operator's messages under
-  `[HUMAN OPERATOR]` and the assistant's under `[OPERATOR'S ASSISTANT]`;
-- to write the next answer's text alone, with no header, date or time;
-- to write plain text with no Markdown;
-- to keep lines strictly shorter than 70 characters;
-- to use only the layouts' characters, which are listed for it.
-
-Nothing else about the exchange is said to the model.
-
-**`mode: human`.** The pages are shown at the agent's window, and the operator there types or
-pastes the answer, or presses **Fall back to A.I.** to hand the turn to the model: its answer
-(asked exactly as in `ai` mode) lands in the box, to review, edit or write over. Nothing is
-sent until they press **Type it**.
-
-Either way the answer is then **fitted to the keys**:
 
 - Every character that is on some key of the layouts is kept.
 - Others are spelled the way a typist would: `—` as `--`, curly quotes straight, `…` as
@@ -153,7 +139,7 @@ write, each at its moment**: the delay between writes is the typing. Headers:
 | Header | Meaning |
 |---|---|
 | `X-Clark-Nova-Layout` | the `id` of the layout that carries most of the answer. Put it in the machine for the run, as the typist does with a file, and put the operator's own back afterwards |
-| `X-Clark-Nova-Exchange` | the agent's id for this exchange (`yyyyMMdd-HHmmss-SSS`), the name of its record folder |
+| `X-Clark-Nova-Exchange` | the agent's id for this exchange (`yyyyMMdd-HHmmss-SSS`), to quote it by |
 | `X-Clark-Nova-Keystrokes` | how many keystrokes the stream holds, for a progress display |
 
 The body is UTF-8 text in which every code point is **one key press**:
@@ -165,17 +151,10 @@ The body is UTF-8 text in which every code point is **one key press**:
 | `U+0020` | Space |
 | anything else | the key that carries that character, struck as the typist strikes a character from a file: shaping, right-to-left lines and combining marks as usual |
 
-**Misses and corrections.** A miss is a neighbouring key struck before the right one; it is
-corrected the way it is on paper, by striking over it:
-
-```
-"l" missed once:   k  BS  l  BS  l
-"l" missed twice:  k  BS  o  BS  l  BS  l  BS  l
-```
-
-After a miss, Backspace and the next try. Once the right key is struck, Backspace and the
-right key once more for every miss, so the right letter wins over the ink beneath it. This is
-also why the ink builds up: Clark Nova MUST NOT clear the cell on Backspace.
+**Corrections.** The stream is what a typist's hands did, corrections included: a wrong key,
+then Backspace and the right one struck over it, as many times as it takes, for example
+`k BS l BS l`. Clark Nova MUST strike each one as it comes and MUST NOT clear the cell on
+Backspace: the ink of every blow stays, as on paper.
 
 **Timing.** Clark Nova MUST strike each key as soon as it arrives, adding no delay of its own.
 
@@ -195,45 +174,34 @@ Errors come before the stream, as JSON: `{"error": "<code>", "message": "<one se
 | 409 | `busy` | an answer is being prepared or typed already — one at a time |
 | 413 | `too-large` | over 64 pages or 192 MB |
 | 422 | `bad-pages` | a page that is not an image, or not 2480 × 3508 portrait |
-| 502 | `model-failed` | the model did not answer, or nothing in its answer can be typed |
-| 503 | `no-answer` | human mode: the agent's window was closed before an answer was typed |
+| 503 | `no-answer` | no answer this time, for whatever reason: always the same message, `no answer this time.` |
 
-Clark Nova SHOULD show `message` in the dialog and type nothing on the sheet.
+Clark Nova SHOULD show `message` in the dialog and type nothing on the sheet. Why there was
+no answer is never said to Clark Nova; it is on the agent's own window and in its record.
 
 **Stopping.** To stop an answer — any key pressed during the run, as with the typist —
-Clark Nova aborts the fetch (`AbortController`). The agent notices at its next write, stops,
-and records how far it got. Nothing is resumed.
+Clark Nova aborts the fetch (`AbortController`). The agent notices at its next write and
+stops. Nothing is resumed.
 
-**Waiting.** In human mode the answer waits for a person, with no limit. In A.I. mode the
-model has 300 s. Clark Nova SHOULD NOT time out on its own while the request is open.
+**Waiting.** An answer may take minutes to begin. Clark Nova SHOULD NOT time out on its own
+while the request is open.
 
 ## 4. Record
 
-Every exchange is kept by the agent in `clarknova/<exchange id>/`, beside the agent:
-
-| File | Holds |
-|---|---|
-| `page-NN.png` | the pages as they came |
-| `answer.txt` | the model's or the operator's answer, as written |
-| `typed.txt` | the same answer fitted to the keys |
-| `keystrokes.txt` | every keystroke with its delay in ms, misses marked |
-| `exchange.txt` | mode, page hashes (SHA-256), layouts, typing speed, miss rate, **the random seed**, counts, the total typing time, and any failure |
-
-The answer, the speed, the miss rate and the seed are enough to type it again keystroke for
-keystroke.
+The agent keeps its own record of every exchange. It is not part of the protocol, and none of
+it is sent to Clark Nova.
 
 ## 5. Changes in Clark Nova for `clarknova/1`
 
 1. **A.I. mode finds the agent.**
    - When the Turing machine tab opens, Clark Nova calls `GET /clarknova/v1/status` and shows
-     the result under A.I. mode: *Agent found: the model answers, 40 wpm, 3% misses* or
-     *No agent on this machine*.
+     the result under A.I. mode: *A.I. ready on this machine*, or *No A.I. on this machine*.
    - It adds a note that the browser may ask once for permission to reach this machine.
    - With no agent, A.I. mode keeps today's text.
 2. **Type now in A.I. mode:**
    1. Types `[OPERATOR'S ASSISTANT] * <time>` and the empty line, as today.
    2. Takes the pile and the sheet in the machine as PNG data URLs, in pile order with the
-      machine's sheet last, so the model sees the header it answers under.
+      machine's sheet last, so the answer is written under that header.
    3. A sideways sheet cannot be sent. Clark Nova says so and does not send.
    4. Builds `layouts` from `LAYOUTS`:
       - every layout whose `group` is not `drawn`, the one in the machine first;
@@ -287,11 +255,10 @@ POST /clarknova/v2/keys     (chunked, while typing: one line per key press)
 {"t": 1734856801311, "key": "\b"}
 ```
 
-- The agent keeps every key press in the record: the operator's rhythm and corrections,
-  for the judges to compare with the machine's.
-- The model still reads the pages. The keystrokes are evidence, not input.
-- On the agent's side, **human mode** gets them live. The person answering sees the
-  operator typing as it happens, on the agent's window, not only the finished sheet.
+- The agent keeps every key press in its record: the operator's rhythm and corrections.
+- What the agent does with them is its own, as everything about the answer is. Inside the
+  agent (not in the protocol), the operator's typing could be shown live at the agent's
+  window to whoever answers there.
 
 ### 6.2 `clarknova/3`: both sides streaming (thinking while typing)
 
@@ -299,14 +266,15 @@ POST /clarknova/v2/keys     (chunked, while typing: one line per key press)
    presses both ways. The operator's keys go one way, the answer's keys the other.
    `fetch` streaming upload is not available everywhere. A WebSocket is, and a loopback
    `ws://` is allowed from `https`.
-2. **The model streams.** JRock would ask with `stream: true` (Chat Completions server-sent
-   events) and hand the agent the text as it arrives. The agent types each word as it comes,
-   so the typing speed is a ceiling and the model's thinking shows as the pauses a writer
-   makes. This needs a streaming call in JRock's automation API
-   (`automationSendStreaming(consumer)`), which does not exist today.
-3. **Human mode streams too.** The agent's answer box would send each key as it is pressed,
-   so the person on the other side types live, at their own speed and with their own misses.
-   The agent's noise model is then off, since a person makes their own.
+2. **Inside the agent, not in the protocol:** the answer would begin before it is finished.
+   JRock would ask the model with `stream: true` (Chat Completions server-sent events) and
+   hand the agent the text as it arrives, so the typing speed is a ceiling and the thinking
+   shows as the pauses a writer makes. This needs a streaming call in JRock's automation API
+   (`automationSendStreaming(consumer)`), which does not exist today. A person answering at
+   the agent's window would likewise type live. Clark Nova sees the same stream of keys either
+   way, and cannot tell which.
+3. **Nothing new about the answerer reaches Clark Nova:** no mode, no speed, no rate. The
+   session carries key presses and nothing else.
 4. **Turn-taking.** Either side may start while the other is still typing, as on a shared
    page. Clark Nova would interleave the two sides on one sheet the way two typists would
    have to: one carriage, so the agent waits for a carriage return, or Clark Nova gives

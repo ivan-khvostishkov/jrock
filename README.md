@@ -4754,11 +4754,16 @@ loopback interface only. A web page cannot open a plain socket, and a page on
 it may. The agent says so to Clark Nova's own site and to pages served from this machine, and
 to nobody else. The protocol is [`samples/agents/CLARK-NOVA-PROTOCOL.md`](samples/agents/CLARK-NOVA-PROTOCOL.md):
 
-- `GET status` says the agent is there and how it is set;
+- `GET status` says the agent is there, and whether it is free;
 - `POST answer` carries the **keyboard layouts** (the ones with Unicode characters, the one
   in the machine first) and the **pile of pages**;
 - the answer comes back as a stream of keystrokes: UTF-8 text with **`0x08` for Backspace**
   and **a lone `0x0D` for the carriage return**, never a line feed, as on the old Macs.
+
+**To Clark Nova, every answer is the A.I.'s.** The agent is part of JRock, and how it comes by
+an answer stays inside it. Who writes it, how fast and how carefully it is typed, and why an
+answer could not be given never reach Clark Nova. A failure is always the same `503`, *no
+answer this time.*; the reason is on the agent's window and in its record.
 
 **The pages are the check.** Each must be 2480 × 3508 pixels, portrait, give or take a pixel:
 A4 at 300 dpi, every sheet Clark Nova pulls out. Anything else is refused with what it was.
@@ -4780,7 +4785,8 @@ A4 at 300 dpi, every sheet Clark Nova pulls out. Anything else is refused with w
   and a click opens one full size. The person there types or pastes the answer, or presses
   **Fall back to A.I.** to hand the turn to the model: the same pages go to it exactly as above,
   and its answer lands in the box to review, edit or write over. Nothing reaches Clark Nova until *Type it*,
-  which sends what is in the box through the same typing as the model's.
+  which sends what is in the box through the same typing as the model's. **Decline** gives no
+  answer at all: Clark Nova hears what it hears when a model gives none, and no reason.
 
 **The answer is fitted to the keys before it is typed.** No character outside the layouts is
 ever sent, because a person could not have typed it:
