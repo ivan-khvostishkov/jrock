@@ -5513,7 +5513,9 @@ then the file types one by one.
   outside tool ([pandoc.org](https://pandoc.org/installing.html)). It decides what reads a DOCX
   that is included and what writes one that is exported (see
   [**pandoc**](#pandoc-tex-maths-html-and-mathml)). Beside it, whether pandoc is on `PATH` and
-  where. Kept per folder as `docx-engine$`; not offered in the browser, which runs no tools.
+  where. The menus do not name the engine: this row is where it is chosen. The HTML export and
+  the MathML copy are pandoc's whichever is set here, since JRock has no HTML writer of its own.
+  Kept per folder as `docx-engine$`; not offered in the browser, which runs no tools.
 
 - **Open an exported DOCX or RTF in the default program** — on, and the one thing on this tab
   about a file going *out* rather than coming in. A document written by
@@ -6009,10 +6011,10 @@ and uses it only where you ask:
   - **Including** a DOCX runs `pandoc -f docx` into Markdown, its maths coming out as `$…$`. Its
     pictures are written to `<name>.docx.media/` beside the Markdown and included as `@img`, as
     JRock's own reader does.
-- **Export selected Markdown as HTML (pandoc)...**, in the log's and the prompt's menus: the
+- **Export selected Markdown as HTML...**, in the log's and the prompt's menus: the
   selection as **one HTML page**, pictures inside it and maths as **MathML** (`--mathml`,
   `--embed-resources`). It opens afterwards, as an exported DOCX does.
-- **Copy selected TeX math as MathML (pandoc)**, in the log's menu: the selection's maths as
+- **Copy selected TeX math as MathML**, in the log's menu: the selection's maths as
   MathML on the clipboard, one `<math>` element per formula, ready to paste into a layout
   program's **Insert MathML** window. A selection with no `$`, `\(` or `\[` in it is taken as
   one formula. pandoc's `<semantics>` and `<annotation>` (the TeX again) are taken off, since
@@ -6374,8 +6376,8 @@ waiting for.*
   greyed out without one — and they act on the **log's** selection, the prompt's own menu having
   the same two items for the prompt's (see [**Markdown
   export**](#markdown-export-rtf-and-docx)). On the desktop two more, both by pandoc:
-  *Export selected Markdown as HTML (pandoc)...* (the prompt's menu has it too) and *Copy
-  selected TeX math as MathML (pandoc)* (see [**pandoc**](#pandoc-tex-maths-html-and-mathml)). On
+  *Export selected Markdown as HTML...* (the prompt's menu has it too) and *Copy
+  selected TeX math as MathML* (see [**pandoc**](#pandoc-tex-maths-html-and-mathml)). On
   **Windows**, *Narrate selected text* reads the selection aloud, and is *Stop narrating* while
   it does (see [**Narrate**](#narrate-and-record-the-speaker-and-the-microphone-windows-and-the-browser) §32). *Open URL in new tab* (**Ctrl+Shift+U**)
   opens the address the

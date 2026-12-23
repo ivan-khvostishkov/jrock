@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.26.0";
+    private static final String VERSION = "6.26.1";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -5926,10 +5926,10 @@ public class JRock {
         // HTML, and the selection's TeX maths as MathML: both by pandoc, the outside
         // tool, so neither in the browser (see pandocPath).
         javax.swing.JMenuItem exportHtmlItem = isCheerpJ() ? null
-                : addMenuItem(logMenu, "Export selected Markdown as HTML (pandoc)...",
+                : addMenuItem(logMenu, "Export selected Markdown as HTML...",
                         () -> exportSelectedMarkdownAsHtml(frame, log, logSelection(log)));
         javax.swing.JMenuItem mathMlItem = isCheerpJ() ? null
-                : addMenuItem(logMenu, "Copy selected TeX math as MathML (pandoc)",
+                : addMenuItem(logMenu, "Copy selected TeX math as MathML",
                         () -> copyTexAsMathMl(log, logSelection(log)));
         javax.swing.JMenuItem exportDocxItem =
                 addMenuItem(logMenu, "Export selected Markdown with images as DOCX...",
@@ -6083,7 +6083,7 @@ public class JRock {
                 addMenuItem(promptMenu, "Export selected Markdown with images as DOCX...",
                         () -> exportSelectedMarkdown(frame, log, promptSelection(input), true));
         javax.swing.JMenuItem exportPromptHtml = isCheerpJ() ? null
-                : addMenuItem(promptMenu, "Export selected Markdown as HTML (pandoc)...",
+                : addMenuItem(promptMenu, "Export selected Markdown as HTML...",
                         () -> exportSelectedMarkdownAsHtml(frame, log, promptSelection(input)));
         addMenuItem(promptMenu, "Load prompt from file...",
                 () -> loadPromptInto(frame, input, log));
@@ -10621,12 +10621,14 @@ public class JRock {
             docxEngineF.setFont(docxEngineF.getFont().deriveFont(java.awt.Font.PLAIN));
             docxEngineF.setToolTipText("What reads a DOCX that is included, and writes one "
                     + "that is exported. pandoc (pandoc.org, an outside tool) turns TeX maths "
-                    + "into Word's own equations; JRock's needs nothing installed.");
+                    + "into Word's own equations; JRock's needs nothing installed. The HTML "
+                    + "export and Copy selected TeX math as MathML are pandoc's either way.");
             String found = pandocPath();
             javax.swing.JLabel pandocState = hint(found != null ? "pandoc: " + found
                     : "pandoc is not on PATH");
-            pandocState.setToolTipText(found != null ? "Found on PATH"
-                    : "Install it from " + PANDOC_URL + ", then reopen Configure");
+            pandocState.setToolTipText((found != null ? "Found on PATH."
+                    : "Install it from " + PANDOC_URL + ", then reopen Configure.")
+                    + " pandoc also writes the HTML export and the MathML copy.");
             javax.swing.JPanel docxRow = new javax.swing.JPanel(new BorderLayout(10, 0));
             docxRow.add(docxEngineF, BorderLayout.WEST);
             docxRow.add(pandocState, BorderLayout.CENTER);
@@ -23866,8 +23868,8 @@ public class JRock {
     // ---- pandoc: DOCX both ways, HTML, and TeX maths as MathML ----------------
     // PANDOC (pandoc.org) is the outside tool for what JRock's own Markdown reader and
     // writer leave out: TeX maths above all. Asked for by name - the DOCX engine on
-    // Configure's Files tab, "Export selected Markdown as HTML (pandoc)", "Copy selected
-    // TeX math as MathML (pandoc)" - and never behind the operator's back. Found on PATH
+    // Configure's Files tab, "Export selected Markdown as HTML", "Copy selected
+    // TeX math as MathML" - and never behind the operator's back. Found on PATH
     // like Ghostscript and ffmpeg; not in the browser, which runs no tools.
     //
     // THE MARKDOWN JRock HANDS IT is pandoc's own, plus tex_math_single_backslash: so
@@ -24015,12 +24017,12 @@ public class JRock {
         }
     }
 
-    // "Export selected Markdown as HTML (pandoc)...": the selection as one HTML page,
+    // "Export selected Markdown as HTML...": the selection as one HTML page,
     // its maths as MathML, its pictures inside it, opened afterwards as a DOCX is.
     private static void exportSelectedMarkdownAsHtml(JFrame frame, LogView log, String selection) {
         if (selection == null || selection.isEmpty()) return;   // the item is disabled
         javax.swing.JFileChooser chooser = new javax.swing.JFileChooser(logChooserDir.start());
-        chooser.setDialogTitle("Export selected Markdown as HTML (pandoc)");
+        chooser.setDialogTitle("Export selected Markdown as HTML");
         chooser.setAcceptAllFileFilterUsed(false);
         chooser.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter(
                 "HTML page (*.html)", "html"));
@@ -24037,7 +24039,7 @@ public class JRock {
         }
     }
 
-    // "Copy selected TeX math as MathML (pandoc)": the TeX maths in the selection as
+    // "Copy selected TeX math as MathML": the TeX maths in the selection as
     // MathML on the clipboard, one <math> element per formula - ready for a layout
     // program's Insert MathML. A selection with no $, \( or \[ in it is taken as one
     // formula on its own. pandoc's <semantics> wrapper and its <annotation> (the TeX
