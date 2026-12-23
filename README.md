@@ -1785,7 +1785,8 @@ JPEGs):
    is copied under `__JRock/includes/` first and included from the copy
    ([why](#includes-that-outlive-the-session)) — and an image bigger than the page it will be
    read on is **downscaled as it is copied**, to the **Images DPI** Configure is set to, so the
-   copy is not always byte for byte. The conversions keep their results in its subfolders too.
+   copy is not always byte for byte. **Every type is copied**, text, recordings and documents
+   alike, and a document's conversion reads the copy; the results go beside it too.
    Turned **off**, files are included where they lie, and a PDF as page images, an RTF as
    Markdown, a DOCX, an XLSX, an MP4 or a HEIC — each of which has to write its result under `__JRock/includes/` — is
    refused, with a line in the log and a dialog naming the setting to turn back on.
@@ -2103,15 +2104,18 @@ Two different files of the same name both survive, the second as `IMG_4002-2.jpg
 file twice is not copied twice. A file already under `__JRock/includes/` is included where it is,
 and so is anything the conversions wrote: they write into that same folder themselves, each
 output named after the file it came from — so everything an
-include is made from is in one place, and in one flat list. **A PDF is copied too, before it is
-converted**, and Ghostscript or xpdf reads the copy: they are programs of their own, and a path
-JRock can read — a network share such as `\\server\scans\letter.pdf`, a mapped drive, a cloud
-folder — is not always one they can open. The pages keep the PDF's name, as before. A fetched URL is saved beside it, in `__JRock/urls/`. When the
+include is made from is in one place, and in one flat list. **Every type is copied, a document
+before it is converted** (PDF, RTF, DOCX, XLSX, MP4, HEIC), and the conversion reads the copy:
+Ghostscript, xpdf, ffmpeg and ImageMagick are programs of their own, and a path JRock can
+read — a network share such as `\\server\scans\letter.pdf`, a mapped drive, a cloud folder —
+is not always one they can open. **The reference names the copy**, as the log does: a file from
+*Include directory* is named by its path from the working directory, `__JRock/includes/…`,
+never by the absolute path of a folder somewhere else. The pages keep the PDF's name, as before. A fetched URL is saved beside it, in `__JRock/urls/`. When the
 system's own copy refuses — from a network share onto Google Drive's `G:`, Windows' CopyFileEx can
 stop at the file's attributes with *The parameter is incorrect* — the bytes are copied by hand
 instead. A copy that
-fails even then is reported and the original included anyway — the setting is there to keep a file within
-reach, not to refuse the include. It matters most in the [browser](#jrock-web-in-the-browser) §06,
+fails even then **is not included**, with a line saying why: the setting says the include is
+made from a copy, and an include that quietly was not would be the surprise it rules out. It matters most in the [browser](#jrock-web-in-the-browser) §06,
 where an uploaded file lands in CheerpJ's `/uploads` and is gone after a reload, taking the only
 path the log recorded with it. Turned off, every file is included where it lies — and a type
 whose conversion has to write under `__JRock/includes/` is refused instead (see
@@ -5482,9 +5486,10 @@ then the file types one by one.
 - **Markdown reference above each include** — on by default: every include gets a line above
   its token naming the file, with what the log says of it as its text (see
   [Multimodal includes](#multimodal-includes-ctrli) §14).
-- **Include from copies in __JRock/includes/** — on by default: each picked file is included
-  from a copy under `__JRock/includes/`, an image downscaled to **Images DPI** on the way; off, a
-  conversion that has to write under `__JRock/includes/` is refused (see
+- **Include from copies in __JRock/includes/** — on by default: **every** picked file, of any
+  type, is copied under `__JRock/includes/` first and included or converted from the copy, an
+  image downscaled to **Images DPI** on the way; a copy that fails is not included. Off, files
+  are included where they lie, and a type that needs converting is refused (see
   [Includes that outlive the session](#includes-that-outlive-the-session) §14).
 - **Stop a send on a missing include** — on by default: an included file that is gone, cannot be
   read or is not recorded in the log stops the send, each one named in the log; off, the send goes

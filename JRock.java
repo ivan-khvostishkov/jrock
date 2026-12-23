@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.26.1";
+    private static final String VERSION = "6.26.2";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -10253,11 +10253,11 @@ public class JRock {
                 "Include from copies in __JRock/includes/", includeProcessedCopies);
         copiesF.setName("includeProcessedCopies");
         copiesF.setFont(copiesF.getFont().deriveFont(java.awt.Font.PLAIN));
-        copiesF.setToolTipText("Each picked file is copied into __JRock/includes/ and "
-                + "included from there - an image downscaled to Images DPI on the way, so "
-                + "not always byte for byte - and conversions keep their results in its "
-                + "subfolders. Off: files are included where they are, and a PDF, RTF, DOCX "
-                + "or XLSX that needs converting into __JRock/includes/ is refused.");
+        copiesF.setToolTipText("Every picked file, of any type, is copied into "
+                + "__JRock/includes/ first and included or converted from the copy - an image "
+                + "downscaled to Images DPI on the way - and named by the copy; a copy that "
+                + "fails is not included. Off: files are included where they are, and a PDF, "
+                + "RTF, DOCX, XLSX, MP4 or HEIC that needs converting is refused.");
         // Autobackup, on a line of its own. The checkbox says what it is in its own
         // label, so the left column of its row stays empty rather than repeating it.
         javax.swing.JCheckBox autoBackupF =
@@ -17580,15 +17580,24 @@ public class JRock {
             }
             return;
         }
+        // ON, EVERY FILE IS COPIED FIRST, whatever its type, and everything after - the
+        // include itself or its conversion - is made from the copy: so a PDF's Ghostscript
+        // and a DOCX's reader alike read a local file under __JRock/includes/, and what the
+        // log, the prompt and the reference name is that copy, in the folder the operator
+        // owns. A copy that fails ends the include (see includeCopyOf). Off, nothing is
+        // copied, and what needs a copy to be processed has been refused above.
+        Path source = file;
+        if (includeProcessedCopies) {
+            source = includeCopyOf(file, act.log, kind.equals("img"), true);
+            if (source == null) return;
+        }
         switch (kind) {
             case "pdf": {
-                // Converted FROM A COPY under __JRock/includes/, not from where it lies:
-                // Ghostscript and xpdf are programs of their own, and a path JRock can
-                // read - a network share, a mapped drive, a cloud folder - is not always
-                // one they can open. The copy is a local file every one of them can, and
-                // it keeps the PDF's name, so the pages are named as they were. Processed
-                // copies are on here: a PDF is refused above when they are off.
-                Path pdf = includeCopyOf(file, act.log, false);
+                // Converted from the copy: Ghostscript and xpdf are programs of their own,
+                // and a path JRock can read - a network share, a mapped drive, a cloud
+                // folder - is not always one they can open. The copy keeps the PDF's name,
+                // so the pages are named as they were.
+                Path pdf = source;
                 if (pdfIncludeMode.equals(PDF_AS_IMAGES)) {
                     includePdf(act.frame, act.input, act.log, act.extend, pdf, act.namer());
                 } else {
@@ -17599,35 +17608,34 @@ public class JRock {
             }
             case "rtf":
                 if (rtfIncludeMode.equals(RTF_AS_MARKDOWN)) {
-                    includeRtfAsMarkdown(act.input, act.log, act.extend, file, act.namer());
+                    includeRtfAsMarkdown(act.input, act.log, act.extend, source, act.namer());
                     return;
                 }
                 kind = "txt";   // its markup, as it is
                 break;
             case "docx":
-                includeDocxAsMarkdown(act.input, act.log, act.extend, file, act.namer());
+                includeDocxAsMarkdown(act.input, act.log, act.extend, source, act.namer());
                 return;
             case "xlsx":
-                includeXlsxAsCsv(act.input, act.log, act.extend, file, act.namer());
+                includeXlsxAsCsv(act.input, act.log, act.extend, source, act.namer());
                 return;
             case "mp4":
-                includeMp4(act.frame, act.input, act.log, act.extend, file, act.namer());
+                includeMp4(act.frame, act.input, act.log, act.extend, source, act.namer());
                 return;
-            case "heic": {
-                // From a copy, as a PDF is: ImageMagick is a program of its own, and a
-                // network path JRock can read may not be one it can open.
-                Path photo = includeCopyOf(file, act.log, false);
-                includeHeic(act.frame, act.input, act.log, act.extend, photo, act.target(file));
+            case "heic":
+                // From the copy, as a PDF is: ImageMagick is a program of its own.
+                includeHeic(act.frame, act.input, act.log, act.extend, source, act.target(source));
                 return;
-            }
             default:
         }
         boolean image = kind.equals("img");
-        Path included = includeProcessedCopies ? includeCopyOf(file, act.log, image) : file;
+        Path included = source;
         String as = kind;
-        // Named after the file that was picked, not the copy: that is the one the operator
-        // knows by name.
-        String target = act.target(file);
+        // Named after the file that is included - the copy, with copies on - so the
+        // reference, the log and the token all name the same file, by its path from the
+        // working directory when the include names paths (a folder's files): one under
+        // __JRock/includes/, never the absolute path of a folder somewhere else.
+        String target = act.target(included);
         onEdt(() -> includeOne(act.input, act.log, act.extend, included, as, image, null,
                 target));
     }
@@ -17789,6 +17797,14 @@ public class JRock {
     // it can be made no larger than it needs to be - see downscaledCopy. isImage says
     // whether to try, the filter the operator chose being what decides that.
     private static Path includeCopyOf(Path file, LogView log, boolean isImage) {
+        return includeCopyOf(file, log, isImage, false);
+    }
+
+    // strict: a copy that fails is the end of the include - null, and the log says why -
+    // rather than the original included where it lies. For a file the operator picked,
+    // with "Include from copies" on: the setting says the include is made from a copy, and
+    // an include that quietly is not is the surprise it is there to rule out.
+    private static Path includeCopyOf(Path file, LogView log, boolean isImage, boolean strict) {
         Path dir = includesDir();
         try {
             // Already a copy (a re-include of something under __JRock/includes/, a file the
@@ -17820,6 +17836,12 @@ public class JRock {
             }
             return target;
         } catch (IOException | RuntimeException ex) {
+            if (strict) {
+                log.gray("Not included: " + shown(file) + " could not be copied into " + shown(dir)
+                        + ": " + ex.getMessage() + " - \"Include from copies\" is on, so it is "
+                        + "not included from where it is.");
+                return null;
+            }
             log.gray("Could not copy " + shown(file) + " into " + shown(dir) + ": " + ex.getMessage()
                     + " - including the file where it is.");
             return file;
