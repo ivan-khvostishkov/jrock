@@ -5509,6 +5509,11 @@ then the file types one by one.
   include only the first that many pages of a PDF, in any of the three readings: the first few
   pages of a long manual are often all a question needs, and you pay for none of the rest.
 - **Include RTF as** — *Markdown (converted)*, the default, or *Text as is (RTF markup)*.
+- **DOCX** — the DOCX engine, both ways: **JRock (built in)**, the default, or **pandoc**, the
+  outside tool ([pandoc.org](https://pandoc.org/installing.html)). It decides what reads a DOCX
+  that is included and what writes one that is exported (see
+  [**pandoc**](#pandoc-tex-maths-html-and-mathml)). Beside it, whether pandoc is on `PATH` and
+  where. Kept per folder as `docx-engine$`; not offered in the browser, which runs no tools.
 
 - **Open an exported DOCX or RTF in the default program** — on, and the one thing on this tab
   about a file going *out* rather than coming in. A document written by
@@ -5987,6 +5992,37 @@ words. For the same reason a file name in a sentence is a *Code inline* run rath
 happens to be in Consolas — a layout application's "replace this font everywhere" sweeps away an
 unnamed override and takes the meaning with it.
 
+#### pandoc: TeX maths, HTML and MathML
+
+[**pandoc**](https://pandoc.org/installing.html) is an outside tool for what JRock's own
+Markdown converters leave out, TeX maths above all. JRock finds it on `PATH`, like Ghostscript,
+and uses it only where you ask:
+
+- **The DOCX engine** on [Configure → Files](#configure-dialog-top-left-button) §30. Set to
+  *pandoc*, both directions go through it:
+  - **Exporting** a selection as DOCX runs `pandoc -f markdown+tex_math_single_backslash -t
+    docx`. Maths written `$…$`, `$$…$$`, `\(…\)` or `\[…\]`, as models write it, becomes
+    **Word's own equations**, which Word and Acrobat lay out. JRock's own DOCX goes along as the
+    reference document, so the result keeps JRock's paragraph styles and the A4 page you chose,
+    portrait or landscape. The session's pictures are found as they are for JRock's own
+    export.
+  - **Including** a DOCX runs `pandoc -f docx` into Markdown, its maths coming out as `$…$`. Its
+    pictures are written to `<name>.docx.media/` beside the Markdown and included as `@img`, as
+    JRock's own reader does.
+- **Export selected Markdown as HTML (pandoc)...**, in the log's and the prompt's menus: the
+  selection as **one HTML page**, pictures inside it and maths as **MathML** (`--mathml`,
+  `--embed-resources`). It opens afterwards, as an exported DOCX does.
+- **Copy selected TeX math as MathML (pandoc)**, in the log's menu: the selection's maths as
+  MathML on the clipboard, one `<math>` element per formula, ready to paste into a layout
+  program's **Insert MathML** window. A selection with no `$`, `\(` or `\[` in it is taken as
+  one formula. pandoc's `<semantics>` and `<annotation>` (the TeX again) are taken off, since
+  InDesign reads neither.
+
+A DOCX with Word's equations is right for Acrobat, which lays them out. InDesign drops Word's
+equations when a DOCX is placed, and for it MathML is what lets a formula be tuned by hand.
+None of this is in the browser, which runs no tools. Without pandoc each item says where to
+get it, and RTF stays JRock's own either way.
+
 #### Images in the DOCX
 
 The DOCX export is the one that carries pictures, which is what *with images* in its name means.
@@ -6337,7 +6373,9 @@ waiting for.*
   *Export selected Markdown with images as DOCX...*, need a selection to mean anything and are
   greyed out without one — and they act on the **log's** selection, the prompt's own menu having
   the same two items for the prompt's (see [**Markdown
-  export**](#markdown-export-rtf-and-docx)). On
+  export**](#markdown-export-rtf-and-docx)). On the desktop two more, both by pandoc:
+  *Export selected Markdown as HTML (pandoc)...* (the prompt's menu has it too) and *Copy
+  selected TeX math as MathML (pandoc)* (see [**pandoc**](#pandoc-tex-maths-html-and-mathml)). On
   **Windows**, *Narrate selected text* reads the selection aloud, and is *Stop narrating* while
   it does (see [**Narrate**](#narrate-and-record-the-speaker-and-the-microphone-windows-and-the-browser) §32). *Open URL in new tab* (**Ctrl+Shift+U**)
   opens the address the
@@ -6844,8 +6882,9 @@ Nine pages, in this order:
    in — editable for an agent, `Flows\<name>\` for a flow. Each is copied with the prompt files its own
    source names, and the **simple prompts** — the ones no agent and no flow reads — are offered
    their own tick into `SimplePrompts\`, together, as the library they are.
-5. **Ghostscript, xpdf, ffmpeg and sqlite3** — looked for on `PATH`, with where to get each and a
-   **Retry** when you have. After the agents, because which tools are wanted depends on which
+5. **Ghostscript, xpdf, ffmpeg, pandoc and sqlite3** — looked for on `PATH`, with where to get
+   each and a **Retry** when you have. pandoc is the DOCX engine that does TeX maths, and what
+   writes HTML and MathML. After the agents, because which tools are wanted depends on which
    agents are going in: `sqlite3` is only looked for when the **Thunderbird** agent is in the
    set, since nothing else here reads your calendar and mail index. Or continue without any of
    them: everything else works, and JRock or the agent names the missing tool when something is

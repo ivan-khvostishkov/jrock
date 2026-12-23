@@ -43,7 +43,7 @@
 //   1. finds jrock.jar and jrock-samples/ beside itself (samples/ in a clone);
 //   2. copies jrock.jar into the folder you choose, with its SHA-256 and MD5 beside it,
 //      as the release publishes them;
-//   3. looks for Ghostscript, xpdf and ffmpeg on PATH, and says where to get them;
+//   3. looks for Ghostscript, xpdf, ffmpeg and pandoc on PATH, and says where to get them;
 //   4. offers Start menu and Desktop shortcuts called "JRock Assistant";
 //   5. installs the agents and flows you tick, each with the prompt files its own source
 //      names, and - if you want them - the simple prompts, which belong to no sample at
@@ -171,6 +171,7 @@ public final class InstallJRock {
     private static final String GS_URL = "https://ghostscript.com/releases/gsdnld.html";
     private static final String XPDF_URL = "https://www.xpdfreader.com/download.html";
     private static final String FFMPEG_URL = "https://ffmpeg.org/download.html";
+    private static final String PANDOC_URL = "https://pandoc.org/installing.html";
     private static final String SQLITE_URL = "https://sqlite.org/download.html";
 
     // The registry names. This installer is the only thing that writes them - JRock
@@ -467,6 +468,8 @@ public final class InstallJRock {
         System.out.println("xpdf pdftotext:      " + or(onPath("pdftotext"), "NOT on PATH"));
         System.out.println("ffmpeg:              " + or(onPath("ffmpeg"), "NOT on PATH")
                 + "   (MP4 frames and sound)");
+        System.out.println("pandoc:              " + or(onPath("pandoc"), "NOT on PATH")
+                + "   (DOCX with TeX maths, HTML, MathML)");
         System.out.println("sqlite3:             " + or(onPath("sqlite3"), "NOT on PATH")
                 + "   (the Thunderbird agent's)");
         System.out.println("javaw/java:          " + or(launcher(), "NOT found"));
@@ -1039,16 +1042,18 @@ public final class InstallJRock {
 
         // 5. The outside tools - after the agents, because which ones are wanted
         // depends on which agents are going in.
-        steps.add(new Step("Ghostscript, xpdf, ffmpeg and sqlite3", panel -> {
+        steps.add(new Step("Ghostscript, xpdf, ffmpeg, pandoc and sqlite3", panel -> {
             Path gs = ghostscript();
             Path html = onPath("pdftohtml");
             Path txt = onPath("pdftotext");
             Path ffmpeg = onPath("ffmpeg");
+            Path pandoc = onPath("pandoc");
             boolean mail = installing(THUNDERBIRD);
             Path sqlite = mail ? onPath("sqlite3") : null;
-            panel.add(text("JRock converts PDFs with two tools it does not ship and MP4 "
-                    + "videos with a third, and the Thunderbird agent reads your calendar and "
-                    + "mail index with a fourth. Everything else works without them."));
+            panel.add(text("JRock converts PDFs with two tools it does not ship, MP4 videos "
+                    + "with a third, and documents with TeX maths with a fourth, and the "
+                    + "Thunderbird agent reads your calendar and mail index with a fifth. "
+                    + "Everything else works without them."));
             panel.add(found(gs != null, "Ghostscript" + (gs == null ? "" : " - " + gs)
                     + " - PDF pages as images, and merging duplex scans"));
             panel.add(found(html != null && txt != null, "xpdf"
@@ -1056,6 +1061,8 @@ public final class InstallJRock {
                     + " - PDF as HTML or as text"));
             panel.add(found(ffmpeg != null, "ffmpeg" + (ffmpeg == null ? "" : " - " + ffmpeg)
                     + " - an MP4 as frame images, each with its sound"));
+            panel.add(found(pandoc != null, "pandoc" + (pandoc == null ? "" : " - " + pandoc)
+                    + " - DOCX with TeX maths as Word's equations, HTML, and MathML"));
             if (mail) {
                 panel.add(found(sqlite != null, "sqlite3"
                         + (sqlite == null ? "" : " - " + sqlite)
@@ -1069,10 +1076,11 @@ public final class InstallJRock {
                 panel.add(link("xpdf command line tools", XPDF_URL));
             }
             if (ffmpeg == null) panel.add(link("ffmpeg downloads", FFMPEG_URL));
+            if (pandoc == null) panel.add(link("pandoc downloads", PANDOC_URL));
             if (mail && sqlite == null) {
                 panel.add(link("sqlite3 command line tools", SQLITE_URL));
             }
-            if (gs == null || html == null || txt == null || ffmpeg == null
+            if (gs == null || html == null || txt == null || ffmpeg == null || pandoc == null
                     || (mail && sqlite == null)) {
                 panel.add(note("Install what is missing, add it to PATH, then press Retry. "
                         + "Or press Next without them: JRock and the agents say which tool "
@@ -1090,6 +1098,11 @@ public final class InstallJRock {
             if (onPath("ffmpeg") == null) {
                 toolsSkipped = true;
                 say("ffmpeg not on PATH: an MP4 include will say so when asked.");
+            }
+            if (onPath("pandoc") == null) {
+                toolsSkipped = true;
+                say("pandoc not on PATH: the DOCX engine stays JRock's own, and the HTML "
+                        + "and MathML items say so when asked.");
             }
             if (installing(THUNDERBIRD) && onPath("sqlite3") == null) {
                 toolsSkipped = true;

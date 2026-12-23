@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.25.4";
+    private static final String VERSION = "6.26.0";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -1670,6 +1670,11 @@ public class JRock {
     // would be fifty windows (see writeMarkdownExport).
     private static final String CONFIG_OPEN_EXPORT = "open-export";
     private static volatile boolean openExportOn = true;
+    // THE DOCX ENGINE (Configure > Files): JRock's own reader and writer, or pandoc, the
+    // outside tool, both ways - including a DOCX and exporting one. Kept as docx-engine$,
+    // "jrock" or "pandoc"; absent is JRock's. Not in the browser, which runs no tools.
+    private static final String CONFIG_DOCX_ENGINE = "docx-engine";
+    static volatile boolean docxByPandoc = false;
 
     // EXTRA FIELDS FOR THE REQUEST BODY: a JSON object, on one line, whose fields are put
     // into every Chat Completions request beside "model" and "messages" - or absent, which
@@ -1805,6 +1810,7 @@ public class JRock {
                     !"false".equalsIgnoreCase(trimmed(settings.get(CONFIG_MISSING_STOPS_SEND)));
             promptCacheOn = !"false".equalsIgnoreCase(trimmed(settings.get(CONFIG_PROMPT_CACHE)));
             openExportOn = !"false".equalsIgnoreCase(trimmed(settings.get(CONFIG_OPEN_EXPORT)));
+            docxByPandoc = "pandoc".equalsIgnoreCase(trimmed(settings.get(CONFIG_DOCX_ENGINE)));
             requestExtra = trimmed(settings.get(CONFIG_REQUEST_EXTRA));
             logSaveDir = trimmed(settings.get(CONFIG_LOG_SAVE_DIR));
             if (!logSaveDir.isEmpty()) {
@@ -1934,6 +1940,7 @@ public class JRock {
         appendSetting(text, CONFIG_MISSING_STOPS_SEND, String.valueOf(missingIncludeStopsSend));
         appendSetting(text, CONFIG_PROMPT_CACHE, String.valueOf(promptCacheOn));
         appendSetting(text, CONFIG_OPEN_EXPORT, String.valueOf(openExportOn));
+        appendSetting(text, CONFIG_DOCX_ENGINE, docxByPandoc ? "pandoc" : "jrock");
         appendSetting(text, CONFIG_LOG_SAVE_DIR, logSaveDir);          // blank: left out
         // Written back as it was read, blank left out: no dialog sets it, so this is the
         // one thing that keeps a line nobody here understands from being dropped the next
@@ -5916,6 +5923,14 @@ public class JRock {
         javax.swing.JMenuItem exportRtfItem =
                 addMenuItem(logMenu, "Export selected Markdown as RTF...",
                         () -> exportSelectedMarkdown(frame, log, logSelection(log), false));
+        // HTML, and the selection's TeX maths as MathML: both by pandoc, the outside
+        // tool, so neither in the browser (see pandocPath).
+        javax.swing.JMenuItem exportHtmlItem = isCheerpJ() ? null
+                : addMenuItem(logMenu, "Export selected Markdown as HTML (pandoc)...",
+                        () -> exportSelectedMarkdownAsHtml(frame, log, logSelection(log)));
+        javax.swing.JMenuItem mathMlItem = isCheerpJ() ? null
+                : addMenuItem(logMenu, "Copy selected TeX math as MathML (pandoc)",
+                        () -> copyTexAsMathMl(log, logSelection(log)));
         javax.swing.JMenuItem exportDocxItem =
                 addMenuItem(logMenu, "Export selected Markdown with images as DOCX...",
                         () -> exportSelectedMarkdown(frame, log, logSelection(log), true));
@@ -5994,6 +6009,8 @@ public class JRock {
                 // where the correcting was done.
                 exportRtfItem.setEnabled(selected);
                 exportDocxItem.setEnabled(selected);
+                if (exportHtmlItem != null) exportHtmlItem.setEnabled(selected);
+                if (mathMlItem != null) mathMlItem.setEnabled(selected);
                 openUrlItem.setEnabled(selected && log.selectedUrl() != null);
                 qrUrlItem.setEnabled(openUrlItem.isEnabled());
                 barcodeItem.setEnabled(selected);
@@ -6065,6 +6082,9 @@ public class JRock {
         javax.swing.JMenuItem exportPromptDocx =
                 addMenuItem(promptMenu, "Export selected Markdown with images as DOCX...",
                         () -> exportSelectedMarkdown(frame, log, promptSelection(input), true));
+        javax.swing.JMenuItem exportPromptHtml = isCheerpJ() ? null
+                : addMenuItem(promptMenu, "Export selected Markdown as HTML (pandoc)...",
+                        () -> exportSelectedMarkdownAsHtml(frame, log, promptSelection(input)));
         addMenuItem(promptMenu, "Load prompt from file...",
                 () -> loadPromptInto(frame, input, log));
         addMenuItem(promptMenu, "Save prompt copy as...",
@@ -6149,6 +6169,7 @@ public class JRock {
                 copyItem.setEnabled(selected);
                 exportPromptRtf.setEnabled(promptSelection(input) != null);
                 exportPromptDocx.setEnabled(promptSelection(input) != null);
+                if (exportPromptHtml != null) exportPromptHtml.setEnabled(promptSelection(input) != null);
                 undoItem.setEnabled(promptUndo.canUndo());
                 redoItem.setEnabled(promptUndo.canRedo());
                 if (recordItem != null) {
@@ -10589,6 +10610,28 @@ public class JRock {
         addSection(fileTypes, c, row++, "PDF",  pdfModeRow);
         addRow(fileTypes, c, row++, "", pdfPageLimitRow);
         addSection(fileTypes, c, row++, "RTF",  rtfModeRow);
+        // THE DOCX ENGINE, both ways: JRock's own reader and writer, or pandoc - the one
+        // that does TeX maths, as Word's own equations. Said beside it whether pandoc is
+        // here. Not in the browser, which runs no tools.
+        javax.swing.JComboBox<String> docxEngineF = null;
+        if (!isCheerpJ()) {
+            docxEngineF = new javax.swing.JComboBox<>(new String[] { "JRock (built in)", "pandoc" });
+            docxEngineF.setName("docxEngine");
+            docxEngineF.setSelectedIndex(docxByPandoc ? 1 : 0);
+            docxEngineF.setFont(docxEngineF.getFont().deriveFont(java.awt.Font.PLAIN));
+            docxEngineF.setToolTipText("What reads a DOCX that is included, and writes one "
+                    + "that is exported. pandoc (pandoc.org, an outside tool) turns TeX maths "
+                    + "into Word's own equations; JRock's needs nothing installed.");
+            String found = pandocPath();
+            javax.swing.JLabel pandocState = hint(found != null ? "pandoc: " + found
+                    : "pandoc is not on PATH");
+            pandocState.setToolTipText(found != null ? "Found on PATH"
+                    : "Install it from " + PANDOC_URL + ", then reopen Configure");
+            javax.swing.JPanel docxRow = new javax.swing.JPanel(new BorderLayout(10, 0));
+            docxRow.add(docxEngineF, BorderLayout.WEST);
+            docxRow.add(pandocState, BorderLayout.CENTER);
+            addSection(fileTypes, c, row++, "DOCX", docxRow);
+        }
         addSection(fileTypes, c, row++, "MP4",  mp4FramesRow);
         addRow(fileTypes, c, row++, "", mp4AudioRow);
         // NO NOTES UNDER THE ROWS: where an include is written, and which types need
@@ -10931,6 +10974,7 @@ public class JRock {
         autoscrollLog = autoscrollF.isSelected();
         // Left as it was in a browser tab, where the box is not offered at all.
         if (openExportF != null) openExportOn = openExportF.isSelected();
+        if (docxEngineF != null) docxByPandoc = docxEngineF.getSelectedIndex() == 1;
 
         // Narrate's device: taken as it stands, empty included - unlike the model, an
         // empty field here means something, "no device", and is how one is unset.
@@ -22630,7 +22674,8 @@ public class JRock {
 
         DocxMarkdown.Converted converted;
         try {
-            converted = DocxMarkdown.of(docx, outDir);
+            converted = docxByPandoc && !isCheerpJ() ? docxWithPandoc(docx, outDir)
+                    : DocxMarkdown.of(docx, outDir);
         } catch (IOException | RuntimeException ex) {
             log.gray("Could not read DOCX " + shown(docx.getFileName()) + ": " + ex.getMessage());
             return;
@@ -23818,6 +23863,251 @@ public class JRock {
     // browser build - where "export" is how a phone gets a document out of JRock at
     // all.
 
+    // ---- pandoc: DOCX both ways, HTML, and TeX maths as MathML ----------------
+    // PANDOC (pandoc.org) is the outside tool for what JRock's own Markdown reader and
+    // writer leave out: TeX maths above all. Asked for by name - the DOCX engine on
+    // Configure's Files tab, "Export selected Markdown as HTML (pandoc)", "Copy selected
+    // TeX math as MathML (pandoc)" - and never behind the operator's back. Found on PATH
+    // like Ghostscript and ffmpeg; not in the browser, which runs no tools.
+    //
+    // THE MARKDOWN JRock HANDS IT is pandoc's own, plus tex_math_single_backslash: so
+    // maths written \(inline\) or \[displayed\], as models write it, is maths as well as
+    // $...$ and $$...$$. In a DOCX it becomes Word's own equations, which Word and Acrobat
+    // lay out; in HTML and on the clipboard, MathML, which a layout program can take.
+    static final String PANDOC_URL = "https://pandoc.org/installing.html";
+    static final String PANDOC_MARKDOWN = "markdown+tex_math_single_backslash";
+    // What a DOCX comes in as: pandoc's Markdown without its HTML, divs, spans and
+    // attributes - what a model reads, not what pandoc would need to write it back.
+    private static final String PANDOC_MARKDOWN_OUT = "markdown-raw_html-native_divs"
+            + "-native_spans-fenced_divs-bracketed_spans-link_attributes-header_attributes";
+    private static final long PANDOC_TIMEOUT_SECONDS = 120;
+
+    static String pandocPath() { return isCheerpJ() ? null : findOnPath("pandoc"); }
+
+    // Runs pandoc with args in cwd, stdin fed from input (or nothing), and returns what it
+    // wrote to stdout. A failure is an IOException that says why: pandoc missing, its
+    // own message, or the time it took.
+    static byte[] runPandoc(List<String> args, byte[] input, Path cwd) throws IOException {
+        String pandoc = pandocPath();
+        if (pandoc == null) {
+            throw new IOException("pandoc is not on PATH - install it from " + PANDOC_URL
+                    + ", or set the DOCX engine back to JRock in Configure > Files");
+        }
+        List<String> cmd = new ArrayList<>();
+        cmd.add(pandoc);
+        cmd.addAll(args);
+        ProcessBuilder pb = new ProcessBuilder(cmd);
+        if (cwd != null) pb.directory(cwd.toFile());
+        Process p = pb.start();
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        java.io.ByteArrayOutputStream err = new java.io.ByteArrayOutputStream();
+        Thread o = new Thread(() -> copyQuietly(p.getInputStream(), out), "jrock-pandoc-out");
+        Thread e = new Thread(() -> copyQuietly(p.getErrorStream(), err), "jrock-pandoc-err");
+        o.setDaemon(true); e.setDaemon(true); o.start(); e.start();
+        try (java.io.OutputStream in = p.getOutputStream()) {
+            if (input != null) in.write(input);
+        } catch (IOException closedEarly) {
+            // pandoc read what it wanted and closed its end: its exit code says the rest.
+        }
+        try {
+            if (!p.waitFor(PANDOC_TIMEOUT_SECONDS, java.util.concurrent.TimeUnit.SECONDS)) {
+                p.destroyForcibly();
+                throw new IOException("pandoc did not finish in " + PANDOC_TIMEOUT_SECONDS + " s");
+            }
+            o.join(2000); e.join(2000);
+        } catch (InterruptedException ex) {
+            p.destroyForcibly();
+            Thread.currentThread().interrupt();
+            throw new IOException("interrupted while pandoc ran");
+        }
+        if (p.exitValue() != 0) {
+            String said = new String(err.toByteArray(), StandardCharsets.UTF_8).trim();
+            throw new IOException("pandoc failed (exit " + p.exitValue() + ")"
+                    + (said.isEmpty() ? "" : ": " + said));
+        }
+        return out.toByteArray();
+    }
+
+    private static void copyQuietly(java.io.InputStream from, java.io.OutputStream to) {
+        try {
+            from.transferTo(to);
+        } catch (IOException ignored) {
+            // The process is gone; what came before is what there is.
+        }
+    }
+
+    // The selection as pandoc is to read it: the fence round the whole of it taken off,
+    // as JRock's own export does (see unfenced), and every "@img <hash>" this session
+    // knows written as the picture it stands for - the file's name, which the resource
+    // path below finds.
+    static String pandocMarkdown(String selection) {
+        String text = unfenced(selection);
+        java.util.regex.Matcher m = INCLUDE_TOKEN.matcher(text);
+        StringBuilder out = new StringBuilder();
+        while (m.find()) {
+            Path file = "img".equals(m.group(1)) ? INCLUDES.get(m.group(2)) : null;
+            m.appendReplacement(out, java.util.regex.Matcher.quoteReplacement(
+                    file == null ? m.group() : "![](" + file.getFileName() + ")"));
+        }
+        m.appendTail(out);
+        return out.toString();
+    }
+
+    // Where pandoc looks for a picture the Markdown names: the folders the session's
+    // includes are in, __JRock/includes/ and the working directory.
+    private static String pandocResourcePath() {
+        java.util.Set<String> dirs = new java.util.LinkedHashSet<>();
+        for (Path file : INCLUDES.values()) {
+            if (file != null && file.toAbsolutePath().getParent() != null) {
+                dirs.add(file.toAbsolutePath().getParent().toString());
+            }
+        }
+        dirs.add(includesDir().toAbsolutePath().toString());
+        dirs.add(workingDir.toAbsolutePath().toString());
+        return String.join(java.io.File.pathSeparator, dirs);
+    }
+
+    // Writes markdown to target as "docx" or "html" by pandoc, and logs it as
+    // writeMarkdownExport does. A DOCX takes JRock's own as its reference document, so
+    // it has the same paragraph styles - the names a layout program maps - and the same
+    // A4 page, portrait or landscape. An HTML page is one file, pictures and all, with
+    // its maths as MathML. Returns null, or why not.
+    private static String pandocExport(LogView log, String markdown, String format,
+                                       boolean landscape, String kind, Path target,
+                                       boolean mayOpen) {
+        Path reference = null;
+        try {
+            List<String> args = new ArrayList<>(java.util.Arrays.asList(
+                    "-f", PANDOC_MARKDOWN, "--resource-path=" + pandocResourcePath(),
+                    "-o", target.toAbsolutePath().toString()));
+            if ("docx".equals(format)) {
+                args.addAll(java.util.Arrays.asList("-t", "docx"));
+                try {
+                    reference = Files.createTempFile("jrock-reference-", ".docx");
+                    Files.write(reference, MarkdownExport.of("", INCLUDES, landscape).docx());
+                    args.add("--reference-doc=" + reference.toAbsolutePath());
+                } catch (IOException | RuntimeException noReference) {
+                    reference = null;    // pandoc's own styles, then
+                }
+            } else {
+                String title = target.getFileName().toString().replaceFirst("\\.[^.]*$", "");
+                args.addAll(java.util.Arrays.asList("-t", "html5", "--standalone",
+                        "--mathml", "--embed-resources", "--metadata", "title=" + title));
+            }
+            runPandoc(args, pandocMarkdown(markdown).getBytes(StandardCharsets.UTF_8), workingDir);
+            log.gray("Exported the selection as " + kind + ": " + shown(target) + " - "
+                    + fmtNum(Files.size(target)) + " bytes.");
+            if (mayOpen && openExportOn) {
+                String notOpened = openWithDesktop(target);
+                if (notOpened != null) {
+                    log.gray("Wrote it, but could not open it: " + notOpened
+                            + " - the file is there, at " + shown(target) + ".");
+                }
+            }
+            return null;
+        } catch (IOException | RuntimeException ex) {
+            log.gray("Could not export " + kind + " to " + shown(target) + ": " + ex.getMessage());
+            return ex.getMessage() == null ? ex.toString() : ex.getMessage();
+        } finally {
+            if (reference != null) {
+                try { Files.deleteIfExists(reference); } catch (IOException ignored) { }
+            }
+        }
+    }
+
+    // "Export selected Markdown as HTML (pandoc)...": the selection as one HTML page,
+    // its maths as MathML, its pictures inside it, opened afterwards as a DOCX is.
+    private static void exportSelectedMarkdownAsHtml(JFrame frame, LogView log, String selection) {
+        if (selection == null || selection.isEmpty()) return;   // the item is disabled
+        javax.swing.JFileChooser chooser = new javax.swing.JFileChooser(logChooserDir.start());
+        chooser.setDialogTitle("Export selected Markdown as HTML (pandoc)");
+        chooser.setAcceptAllFileFilterUsed(false);
+        chooser.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter(
+                "HTML page (*.html)", "html"));
+        chooser.setSelectedFile(logChooserDir.startFile("jrock-selection.html"));
+        addCopyPasteMenu(findFileNameField(chooser), log);
+        if (chooser.showSaveDialog(frame) != javax.swing.JFileChooser.APPROVE_OPTION) return;
+        rememberLogSaveDir(chooser);
+        Path target = withExtension(chooser.getSelectedFile().toPath(), "html");
+        String failure = pandocExport(log, selection, "html", false, "HTML, by pandoc", target, true);
+        if (failure != null) {
+            javax.swing.JOptionPane.showMessageDialog(frame,
+                    "Could not export to " + target + ":\n" + failure,
+                    "Export failed", javax.swing.JOptionPane.WARNING_MESSAGE);
+        }
+    }
+
+    // "Copy selected TeX math as MathML (pandoc)": the TeX maths in the selection as
+    // MathML on the clipboard, one <math> element per formula - ready for a layout
+    // program's Insert MathML. A selection with no $, \( or \[ in it is taken as one
+    // formula on its own. pandoc's <semantics> wrapper and its <annotation> (the TeX
+    // again) are taken off: InDesign reads neither.
+    private static void copyTexAsMathMl(LogView log, String selection) {
+        if (selection == null || selection.isBlank()) return;
+        String text = selection.trim();
+        if (!text.contains("$") && !text.contains("\\(") && !text.contains("\\[")) {
+            text = "$$" + text + "$$";
+        }
+        try {
+            byte[] html = runPandoc(java.util.Arrays.asList("-f", PANDOC_MARKDOWN, "-t", "html",
+                    "--mathml"), text.getBytes(StandardCharsets.UTF_8), workingDir);
+            String mathMl = mathMlOf(new String(html, StandardCharsets.UTF_8));
+            if (mathMl.isEmpty()) {
+                log.gray("No TeX math in the selection for pandoc to turn into MathML.");
+                return;
+            }
+            clipboardCopy(mathMl, log);
+            int formulas = mathMl.split("</math>", -1).length - 1;
+            log.gray("Copied " + formulas + " formula(s) as MathML, by pandoc.");
+        } catch (IOException ex) {
+            log.gray("Could not make MathML: " + ex.getMessage());
+        }
+    }
+
+    // Every <math> element in pandoc's HTML, without <semantics> and <annotation>, each
+    // on a line of its own and with the MathML namespace on it.
+    static String mathMlOf(String html) {
+        StringBuilder out = new StringBuilder();
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("<math\\b.*?</math>", java.util.regex.Pattern.DOTALL).matcher(html);
+        while (m.find()) {
+            String one = m.group()
+                    .replaceAll("(?s)<annotation(-xml)?\\b.*?</annotation(-xml)?>", "")
+                    .replaceAll("</?semantics>", "");
+            if (!one.contains("xmlns=")) {
+                one = one.replaceFirst("<math", "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"");
+            }
+            if (out.length() > 0) out.append('\n');
+            out.append(one);
+        }
+        return out.toString();
+    }
+
+    // A DOCX read by pandoc: Markdown in, the pictures written beside it under
+    // "<docxname>.media/", and the result in the shape DocxMarkdown gives, so the include
+    // goes on as it does (see includeDocxAsMarkdown). Run in __JRock/includes/, so the
+    // pictures' references in the Markdown are relative to the Markdown's own folder.
+    private static DocxMarkdown.Converted docxWithPandoc(Path docx, Path outDir) throws IOException {
+        String media = docx.getFileName().toString() + ".media";
+        byte[] md = runPandoc(java.util.Arrays.asList(docx.toAbsolutePath().toString(),
+                "-f", "docx", "-t", PANDOC_MARKDOWN_OUT, "--wrap=none", "--extract-media=" + media),
+                null, outDir);
+        List<Path> pictures = new ArrayList<>();
+        java.util.Set<String> skipped = new java.util.TreeSet<>();
+        Path mediaDir = outDir.resolve(media);
+        if (Files.isDirectory(mediaDir)) {
+            try (java.util.stream.Stream<Path> walk = Files.walk(mediaDir)) {
+                for (Path f : (Iterable<Path>) walk.filter(Files::isRegularFile).sorted()::iterator) {
+                    String name = f.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
+                    String ext = name.contains(".") ? name.substring(name.lastIndexOf('.') + 1) : "";
+                    if (ext.matches("png|jpe?g|gif|webp")) pictures.add(f);
+                    else skipped.add(ext.isEmpty() ? "unnamed" : ext.toUpperCase(java.util.Locale.ROOT));
+                }
+            }
+        }
+        return new DocxMarkdown.Converted(new String(md, StandardCharsets.UTF_8), pictures, skipped);
+    }
+
     // Exports the log's selection, read as Markdown, as an RTF or DOCX file.
     //
     // Offered only while text is selected, and the selection is what it exports: the
@@ -23928,6 +24218,10 @@ public class JRock {
     private static String writeMarkdownExport(LogView log, String markdown, boolean asDocx,
                                               boolean landscape, String kind, Path target,
                                               boolean mayOpen) {
+        // The DOCX ENGINE: pandoc when Configure > Files says so (see pandocExport).
+        if (asDocx && docxByPandoc && !isCheerpJ()) {
+            return pandocExport(log, markdown, "docx", landscape, kind + ", by pandoc", target, mayOpen);
+        }
         MarkdownExport document = asDocx
                 ? MarkdownExport.of(markdown, INCLUDES, landscape)
                 : MarkdownExport.of(markdown);
