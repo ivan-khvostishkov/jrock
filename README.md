@@ -5887,8 +5887,8 @@ the way to make a document out of an answer with a correction in it is to copy t
 the prompt, change the line that is wrong, select it and export **that**. The log is a transcript
 and cannot be edited at all.
 
-**Ctrl+Shift+D** and **Ctrl+Shift+R** still take either — the prompt's selection when it has one,
-the log's otherwise. One pair of keys cannot belong to two menus, and what they act on is
+**Ctrl+Shift+D**, **Ctrl+Shift+R** and, for HTML, **Ctrl+Shift+H** still take either — the prompt's selection when it has one,
+the log's otherwise. A key cannot belong to two menus, and what they act on is
 whichever selection there is.
 
 **Ctrl+Shift+A selects the previous message** — yours or the assistant's — which is the step
@@ -6016,7 +6016,7 @@ and uses it only where you ask:
   - **Including** a DOCX runs `pandoc -f docx` into Markdown, its maths coming out as `$…$`. Its
     pictures are written to `<name>.docx.media/` beside the Markdown and included as `@img`, as
     JRock's own reader does.
-- **Export selected Markdown as HTML...**, in the log's and the prompt's menus: the
+- **Export selected Markdown as HTML...** (**Ctrl+Shift+H**), in the log's and the prompt's menus: the
   selection as **one HTML page**, pictures inside it and maths as **MathML** (`--mathml`,
   `--embed-resources`). It opens afterwards, as an exported DOCX does.
 - **Copy selected TeX math as MathML**, in the log's menu: the selection's maths as
@@ -6727,6 +6727,7 @@ second variant** of its plain twin. The same list is in the window itself, behin
 | Ctrl+Shift+K | **Select the file or address above the cursor** — the nearest `_'name'_` the log shows, in its quotes; pressed again, the one before it. Then Ctrl+Shift+L opens the file, Ctrl+Shift+U the address |
 | Ctrl+Shift+D | Export the selection as **DOCX** — the prompt's selection, or the log's (each menu has its own item for its own side) |
 | Ctrl+Shift+R | The same selection as **RTF** |
+| Ctrl+Shift+H | The same selection as one **HTML** page, its maths as MathML, by [pandoc](#pandoc-tex-maths-html-and-mathml), opened afterwards as the DOCX is (desktop only) |
 | Ctrl+P | Print log (or the selected text) / save as PDF |
 | Ctrl+D | Dialog only, then Monolog only, then everything again |
 | Ctrl+E | Toggle Append (send the prior dialog too) |

@@ -118,7 +118,7 @@ public class JRock {
     // the header) and jrock-web/sw.js (VERSION), checked by JRockWebVersionTest: every
     // change goes out under a new one - the patch for a fix, the minor for a feature - so
     // whoever is looking at the page or the window knows which build it is.
-    private static final String VERSION = "6.26.2";
+    private static final String VERSION = "6.26.3";
 
     // What this program is called, where it says so to a person: the name written after
     // the time on every answer's header line (see dialog), which is the one place in a
@@ -5678,6 +5678,20 @@ public class JRock {
                 exportSelectedMarkdown(frame, log, exportEitherSelection(log, input), false);
             }
         });
+        // Ctrl+Shift+H, the third: the same selection as one HTML page, by pandoc, opened
+        // afterwards as the DOCX is. H for HTML - Ctrl+H alone is a text box's Backspace,
+        // and nothing claims it with Shift. Not in the browser, which runs no pandoc.
+        if (!isCheerpJ()) {
+            frame.getRootPane().getInputMap(javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW).put(
+                    KeyStroke.getKeyStroke(KeyEvent.VK_H,
+                            InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK),
+                    "jrock-export-html");
+            frame.getRootPane().getActionMap().put("jrock-export-html", new AbstractAction() {
+                @Override public void actionPerformed(ActionEvent e) {
+                    exportSelectedMarkdownAsHtml(frame, log, exportEitherSelection(log, input));
+                }
+            });
+        }
 
         // Ctrl+Shift+U and Ctrl+Shift+L: OPEN WHAT THE LOG'S SELECTION POINTS AT - an
         // address in a browser, a path with whatever this desktop opens it with. Both were
@@ -12728,6 +12742,10 @@ public class JRock {
         keys.add(new String[] {"Ctrl+Shift+D",
                 "Export the selected Markdown as DOCX (the prompt's selection, or the log's)"});
         keys.add(new String[] {"Ctrl+Shift+R", "The same selection as RTF"});
+        if (!isCheerpJ()) {
+            keys.add(new String[] {"Ctrl+Shift+H",
+                    "The same selection as one HTML page, maths as MathML, opened afterwards"});
+        }
         keys.add(new String[] {"Ctrl+P", "Print log (or the selected text) / save as PDF"});
         keys.add(new String[] {"Ctrl+D", "Dialog only, Monolog only, everything"});
         keys.add(new String[] {"Ctrl+E", "Toggle Append (send the prior dialog too)"});
